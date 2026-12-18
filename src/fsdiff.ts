@@ -30,9 +30,27 @@ const FIND_FMT = (k: string) => `'${k}\\t%y\\t%m\\t%s\\t%T@\\t%U\\t%P\\0%l\\0'`;
  */
 export const LIST_SCRIPT = ["U", "T", "S"].map((k) => `find ${KINDS[k].dir} -xdev -mindepth 1 -printf ${FIND_FMT(k)}`).join("\n");
 
-/** The run VM's /run, minus unpipe's and unkernel's own paths. */
+/**
+ * The run VM's /run, minus unpipe's and unkernel's own paths, the journal
+ * (systemd's, kept in memory: it changes in every run), what systemd
+ * rewrites on every daemon-reload (generator output, made from configuration
+ * the file diff covers, and a timestamp) and its per-service state (journal
+ * streams, invocation ids: the units diff reports those services). Transient
+ * units (systemd-run) stay in. All of /run is read by the run VM, so it is
+ * untrusted either way.
+ */
+const RUN_SKIP = [
+  "/run/kw*",
+  "/run/unpipe",
+  "/run/sudo",
+  "/run/log/journal",
+  "/run/systemd/generator*",
+  "/run/systemd/systemd-units-load",
+  "/run/systemd/journal",
+  "/run/systemd/units",
+];
 export const RUN_LIST_SCRIPT =
-  `find /run -xdev -mindepth 1 \\( -path '/run/kw*' -o -path /run/unpipe -o -path /run/sudo \\) -prune -o -printf ${FIND_FMT("R")}`;
+  `find /run -xdev -mindepth 1 \\( ${RUN_SKIP.map((p) => `-path '${p}'`).join(" -o ")} \\) -prune -o -printf ${FIND_FMT("R")}`;
 
 /**
  * Guest bash: for each NUL-terminated path on stdin, a line "0" if the

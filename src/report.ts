@@ -119,11 +119,23 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
       if (f.from && (f.op === "rename")) contentBy.set(f.from, who);
     }
   }
-  const attribute = (c: { path: string; content: boolean }) => contentBy.get(c.path) ?? (c.content ? undefined : metaBy.get(c.path));
+  // systemctl enable/mask/set-default ask PID 1, which makes the symlinks:
+  // credit those (and only those) to systemd, for the traced systemctl.
+  const SYSTEMCTL_LINKS = /^(enable|disable|reenable|mask|unmask|link|preset|preset-all|set-default|add-wants|add-requires)$/;
+  const linker = [...trace.procs.values()]
+    .filter((p) => p.execs.at(-1)?.path.split("/").pop() === "systemctl")
+    .map((p) => ({ pid: p.pid, verb: p.execs.at(-1)!.argv.slice(1).find((a) => !a.startsWith("-")) }))
+    .filter((p) => p.verb && SYSTEMCTL_LINKS.test(p.verb))
+    .at(-1);
+  const UNIT_LINK = /^\/(etc|run)\/systemd\/(system|user)\/([^/]+\.(wants|requires|upholds)\/[^/]+|[^/]+\.(service|socket|timer|path|target|mount)|default\.target)$/;
+  const viaSystemd = (c: { path: string; type?: string }) =>
+    linker && UNIT_LINK.test(c.path) && (c.type === undefined || c.type === "l") ? `systemd, for systemctl ${linker.verb} (pid ${linker.pid})` : undefined;
+  const attribute = (c: { path: string; content: boolean; type: string }) =>
+    contentBy.get(c.path) ?? (c.content ? undefined : metaBy.get(c.path)) ?? viaSystemd(c);
   // src is where the collector found the file: internal, not part of the report.
   const created = r.fs.created.map(({ src: _src, ...c }) => ({ ...c, by: attribute(c) }));
   const modified = r.fs.modified.map(({ src: _src, ...c }) => ({ ...c, by: attribute(c) }));
-  const deleted = r.fs.deleted.map((path) => ({ path, by: contentBy.get(path) }));
+  const deleted = r.fs.deleted.map((path) => ({ path, by: contentBy.get(path) ?? viaSystemd({ path }) }));
   const final = new Set([...created, ...modified].map((c) => c.path));
   const transient = [...new Set(trace.files.filter((f) => f.op === "create" && !final.has(f.path)).map((f) => f.path))]
     .filter((p) => !p.startsWith("/dev/") && !p.startsWith("/proc/"))
@@ -159,6 +171,15 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
   // A change the trace cannot attribute was made by a process strace never
   // saw: the kernel's helpers (core_pattern, modprobe), or anything after the
   // recording broke off. Only the clean machine's disk listing shows it.
+  // Services systemd started run outside the trace (until it moves into the
+  // kernel): their changes show up as untraced.
+  const units = r.runtime?.units ?? [];
+  add(
+    "notice",
+    "services.units",
+    "starts or changes systemd units (they run outside the trace: their file changes show as untraced)",
+    units.map((u) => `${u.unit}: ${u.before} → ${u.after} (read in the run VM)`),
+  );
   add("warn", "files.untraced", "changes files from a process the trace did not see", [
     ...[...created, ...modified].filter((c) => c.type !== "d" && !c.by).map((c) => c.path),
     ...deleted.filter((d) => !d.by).map((d) => `${d.path} (deleted)`),

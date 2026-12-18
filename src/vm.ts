@@ -1,5 +1,6 @@
-// The throwaway machine. A Debian guest boots on a copy-on-write layer over a
-// cached data disk (strace baked in); the script runs there under strace. The
+// The throwaway machine. A Debian guest boots systemd (guest.ts) on a
+// copy-on-write layer over a cached data disk (strace and systemd baked in);
+// the script runs there under strace. The
 // disk's changes are then read by a second, fresh VM booted from the pristine
 // image, so a script that became root cannot lie to the collection tools.
 import { createHash } from "node:crypto";
@@ -20,13 +21,15 @@ import {
   parseListing,
 } from "./fsdiff.ts";
 import type { FsDiff, KernelState, Listing, Lower, Mount } from "./fsdiff.ts";
+import { BASE_FILES, BASE_SETUP, UNITS_SCRIPT, diffUnits, parseUnits } from "./guest.ts";
+import type { Units } from "./guest.ts";
 import { createNet } from "./net.ts";
 import type { Connection, Lookup, NetOptions } from "./net.ts";
 import { TRACED, TraceParser } from "./strace.ts";
 import type { Trace } from "./strace.ts";
 
 /** Bump when the base disk's setup changes, to rebuild the cached image. */
-const BASE_RECIPE = "2";
+const BASE_RECIPE = "3";
 const MEMORY_MIB = 2048;
 const HASH_LIMIT = 64 * 1024 * 1024;
 const GUEST_USER = "user";
@@ -34,6 +37,8 @@ const GUEST_HOME = "/home/user";
 /** A kernel bundle to boot instead of the SDK's (nix build .#unkernel: result/unkernel.wasm). */
 const KERNEL = process.env.UNPIPE_KERNEL ? { kernel: process.env.UNPIPE_KERNEL } : {};
 const SYNC_TIMEOUT_MS = 30_000;
+/** How long systemd may take to finish booting. */
+const BOOT_TIMEOUT_MS = 120_000;
 
 const quiet = () => {};
 
@@ -58,7 +63,7 @@ async function ensureBase(progress: (m: string) => void) {
   const img = join(cacheDir(), `base-${key}.img`);
   if (await stat(img).catch(() => null)) return { distro, img };
 
-  progress("preparing the base disk (once): installing strace");
+  progress("preparing the base disk (once): installing strace and systemd");
   await mkdir(cacheDir(), { recursive: true });
   const tmp = `${img}.tmp`;
   await rm(tmp, { force: true });
@@ -71,11 +76,8 @@ async function ensureBase(progress: (m: string) => void) {
 
   const net = createNet({ allowAll: false, allow: ["deb.debian.org"] });
   const vm = await createKernel({ ...KERNEL, distro, net: net.backend, memoryMiB: MEMORY_MIB, log: quiet, disks: [{ kind: "file", path: tmp }] });
-  const r = await root(
-    vm,
-    "export DEBIAN_FRONTEND=noninteractive; apt-get -qq update && apt-get -qq install -y --no-install-recommends strace && apt-get -qq clean" +
-      ` && install -d -m 1777 ${DATA_TMP} ${DATA_SHM} && strace -V | head -1 && sync`,
-  );
+  await vm.mount("/run/unpipe-base", BASE_FILES, { readOnly: true });
+  const r = await root(vm, `${BASE_SETUP}\ninstall -d -m 1777 ${DATA_TMP} ${DATA_SHM}\nsync`);
   if (r.exitCode !== 0) {
     vm.stop();
     throw new Error(`base setup failed:\n${r.stdout}${r.stderr}`);
@@ -120,6 +122,8 @@ export interface RunResult {
   runtime?: {
     mountsAdded: Mount[];
     tunables: { name: string; before: string; after: string }[];
+    /** systemd units that appeared or changed state. */
+    units: { unit: string; before: string; after: string }[];
   };
   /** Whether the recording ran to the end untampered, as far as the host can tell. */
   integrity: { complete: boolean; problems: string[] };
@@ -161,7 +165,12 @@ export async function run(opts: RunOptions): Promise<RunResult> {
   let runAfter: Listing = new Map();
   let kBefore: KernelState | undefined;
   let kAfter: KernelState | undefined;
+  let uBefore: Units | undefined;
+  let uAfter: Units | undefined;
   try {
+    // Let systemd finish booting, so its own start-up is not in the diff.
+    const boot = await root(vm, "systemctl is-system-running --wait", undefined, AbortSignal.timeout(BOOT_TIMEOUT_MS));
+    if (boot.stdout.trim() !== "running") problems.push(`systemd finished booting as "${boot.stdout.trim()}", not "running"`);
     // Before the script runs, the guest is ours: put /tmp and /dev/shm on the
     // data disk (so they can be read afterwards) and take the baseline.
     const setup = await root(vm, `mount --bind ${DATA_TMP} /tmp && mount --bind ${DATA_SHM} /dev/shm`);
@@ -169,6 +178,7 @@ export async function run(opts: RunOptions): Promise<RunResult> {
     before = parseListing((await root(vm, `${LIST_SCRIPT}\n${RUN_LIST_SCRIPT}`)).stdout);
     await vm.mount("/run/unpipe", { "script.sh": opts.script }, { readOnly: true });
     kBefore = parseKernelState((await root(vm, KERNEL_STATE_SCRIPT)).stdout);
+    uBefore = parseUnits((await root(vm, UNITS_SCRIPT)).stdout);
     net.reset();
 
     const env = [
@@ -213,6 +223,8 @@ export async function run(opts: RunOptions): Promise<RunResult> {
     const quick = AbortSignal.timeout(SYNC_TIMEOUT_MS);
     const runList = await root(vm, RUN_LIST_SCRIPT, undefined, quick).catch(() => null);
     const kState = await root(vm, KERNEL_STATE_SCRIPT, undefined, quick).catch(() => null);
+    const units = await root(vm, UNITS_SCRIPT, undefined, quick).catch(() => null);
+    if (units?.exitCode === 0) uAfter = parseUnits(units.stdout);
     if (runList) runAfter = parseListing(runList.stdout);
     if (kState?.exitCode === 0) kAfter = parseKernelState(kState.stdout);
     else problems.push("could not read /run and kernel settings after the script");
@@ -285,12 +297,12 @@ export async function run(opts: RunOptions): Promise<RunResult> {
     durationMs,
     leftovers,
     image: vm.distro?.image ?? "debian",
-    runtime: kBefore && kAfter ? diffKernelState(kBefore, kAfter) : undefined,
+    runtime: kBefore && kAfter ? { ...diffKernelState(kBefore, kAfter), units: uBefore && uAfter ? diffUnits(uBefore, uAfter) : [] } : undefined,
     integrity: { complete: problems.length === 0, problems },
   };
 }
 
-function diffKernelState(before: KernelState, after: KernelState): NonNullable<RunResult["runtime"]> {
+function diffKernelState(before: KernelState, after: KernelState): Omit<NonNullable<RunResult["runtime"]>, "units"> {
   const key = (m: Mount) => `${m.fstype} ${m.point}`;
   const had = new Set(before.mounts.map(key));
   const tunables: { name: string; before: string; after: string }[] = [];
