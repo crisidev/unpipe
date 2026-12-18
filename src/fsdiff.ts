@@ -9,32 +9,91 @@ export const DATA_UPPER = "/data/distros/debian/upper";
 export const DATA_TMP = "/data/unpipe/tmp";
 export const DATA_SHM = "/data/unpipe/shm";
 const LOWERS = ["/run/kw-lower/kw/distro", "/run/kw-lower/kw/layer"];
-/** Listing kinds: the upper layer (U) and the two scratch trees, and where each appears in the run's root. */
-const KINDS: Record<string, { dir: string; at: string; upper: boolean }> = {
-  U: { dir: DATA_UPPER, at: "/", upper: true },
-  T: { dir: DATA_TMP, at: "/tmp/", upper: false },
-  S: { dir: DATA_SHM, at: "/dev/shm/", upper: false },
+/**
+ * Listing kinds and where each appears in the run's root: the upper layer (U)
+ * and the two scratch trees (T, S), read from the disk by the clean VM; and
+ * /run (R), a tmpfs that dies with the run VM, so it can only be read there,
+ * by a machine the script may control: untrusted.
+ */
+const KINDS: Record<string, { dir: string; at: string; upper: boolean; trusted: boolean }> = {
+  U: { dir: DATA_UPPER, at: "/", upper: true, trusted: true },
+  T: { dir: DATA_TMP, at: "/tmp/", upper: false, trusted: true },
+  S: { dir: DATA_SHM, at: "/dev/shm/", upper: false, trusted: true },
+  R: { dir: "/run", at: "/run/", upper: false, trusted: false },
 };
+const FIND_FMT = (k: string) => `'${k}\\t%y\\t%m\\t%s\\t%T@\\t%U\\t%P\\0%l\\0'`;
 
 /**
  * Guest shell that lists the three trees. Names can hold any byte but NUL and
  * "/", so each record is "KIND\tTYPE\tMODE\tSIZE\tMTIME\tUID\tPATH\0LINK\0": the
  * fixed fields never hold a tab, and PATH (relative) and LINK end at a NUL.
  */
-export const LIST_SCRIPT = Object.entries(KINDS)
-  .map(([k, { dir }]) => `find ${dir} -xdev -mindepth 1 -printf '${k}\\t%y\\t%m\\t%s\\t%T@\\t%U\\t%P\\0%l\\0'`)
-  .join("\n");
+export const LIST_SCRIPT = ["U", "T", "S"].map((k) => `find ${KINDS[k].dir} -xdev -mindepth 1 -printf ${FIND_FMT(k)}`).join("\n");
 
-/** Guest bash: for each NUL-terminated path on stdin, a line "1" if the read-only image has it, else "0". */
+/** The run VM's /run, minus unpipe's and unkernel's own paths. */
+export const RUN_LIST_SCRIPT =
+  `find /run -xdev -mindepth 1 \\( -path '/run/kw*' -o -path /run/unpipe -o -path /run/sudo \\) -prune -o -printf ${FIND_FMT("R")}`;
+
+/**
+ * Guest bash: for each NUL-terminated path on stdin, a line "0" if the
+ * read-only image lacks it, else "1\tSIZE\tMTIME" of the image's copy (so a
+ * copy-up that only changed metadata can be told from a rewrite).
+ */
 export const LOWER_SCRIPT = `
 while IFS= read -r -d '' p; do
   f=0
   for l in ${LOWERS.join(" ")}; do
-    if [ -e "$l$p" ] || [ -L "$l$p" ]; then f=1; break; fi
+    if [ -e "$l$p" ] || [ -L "$l$p" ]; then f="1\t$(find "$l$p" -maxdepth 0 -printf '%s\t%T@')"; break; fi
   done
-  echo $f
+  printf '%s\n' "$f"
 done
 `;
+
+/**
+ * Guest shell: the mount table, then kernel settings that let a process run
+ * code outside its own tree (core_pattern, modprobe, hotplug helpers,
+ * binfmt_misc handlers) or weaken the system. NUL-separated.
+ */
+export const KERNEL_STATE_SCRIPT = `
+cat /proc/self/mountinfo
+printf '\\0'
+for t in kernel/core_pattern kernel/modprobe kernel/hotplug kernel/poweroff_cmd kernel/randomize_va_space \\
+         kernel/kptr_restrict kernel/dmesg_restrict fs/suid_dumpable fs/protected_symlinks fs/protected_hardlinks net/ipv4/ip_forward; do
+  [ -r /proc/sys/$t ] && printf '%s\\t%s\\0' "$t" "$(head -c 1024 /proc/sys/$t)"
+done
+[ -r /sys/kernel/uevent_helper ] && printf 'uevent_helper\\t%s\\0' "$(head -c 1024 /sys/kernel/uevent_helper)"
+printf 'binfmt_misc\\t%s\\0' "$(ls /proc/sys/fs/binfmt_misc 2>/dev/null | grep -vx -e register -e status | tr '\\n' ' ')"
+`;
+
+export interface Mount {
+  point: string;
+  fstype: string;
+}
+
+export interface KernelState {
+  mounts: Mount[];
+  tunables: Map<string, string>;
+}
+
+/** mountinfo escapes space, tab, newline and backslash as \ooo. */
+const unoctal = (s: string) => s.replace(/\\([0-7]{3})/g, (_, o: string) => String.fromCharCode(parseInt(o, 8)));
+
+export function parseKernelState(text: string): KernelState {
+  const [mountinfo = "", ...rest] = text.split("\0");
+  const mounts: Mount[] = [];
+  for (const line of mountinfo.split("\n")) {
+    const f = line.split(" ");
+    const dash = f.indexOf("-");
+    if (f.length < 7 || dash < 0) continue;
+    mounts.push({ point: unoctal(f[4]), fstype: f[dash + 1] ?? "?" });
+  }
+  const tunables = new Map<string, string>();
+  for (const rec of rest) {
+    const tab = rec.indexOf("\t");
+    if (tab > 0) tunables.set(rec.slice(0, tab), rec.slice(tab + 1).trim());
+  }
+  return { mounts, tunables };
+}
 
 export interface Entry {
   /** Path in the merged root. */
@@ -50,6 +109,8 @@ export interface Entry {
   upper: boolean;
   /** Where the file is on the collecting VM (under /data). */
   src: string;
+  /** Read by the clean VM (true) or by the run VM after the script (false). */
+  trusted: boolean;
 }
 
 export type Listing = Map<string, Entry>;
@@ -69,6 +130,7 @@ export function parseListing(text: string): Listing {
     const path = kind.at + rel;
     out.set(path, {
       src: `${kind.dir}/${rel}`,
+      trusted: kind.trusted,
       path,
       type: f[1],
       mode: f[2],
@@ -85,6 +147,10 @@ export function parseListing(text: string): Listing {
 export interface Change {
   path: string;
   src: string;
+  /** Its content changed (new, or a different size, mtime, type or link target), not only its metadata. */
+  content: boolean;
+  /** Read by the clean VM (true) or by the run VM after the script ran (false). */
+  trusted: boolean;
   type: string;
   mode: string;
   size: number;
@@ -99,16 +165,29 @@ export interface FsDiff {
   deleted: string[];
 }
 
-const change = (e: Entry): Change => ({ path: e.path, src: e.src, type: e.type, mode: e.mode, size: e.size, uid: e.uid, link: e.link });
+const change = (e: Entry, content: boolean): Change => ({
+  path: e.path,
+  src: e.src,
+  content,
+  trusted: e.trusted,
+  type: e.type,
+  mode: e.mode,
+  size: e.size,
+  uid: e.uid,
+  link: e.link,
+});
+
+/** What the read-only image has at a path: nothing, or its size and mtime. */
+export type Lower = { size: number; mtime: string } | null;
 
 /**
- * Diff two listings. `inLower(paths)` says which of the paths that are new in
- * the upper layer the read-only image already had (a copy-up = modified).
+ * Diff two listings. `inLower(paths)` says what the read-only image has at
+ * the paths that are new in the upper layer (present: a copy-up = modified).
  */
 export async function diffListings(
   before: Listing,
   after: Listing,
-  inLower: (paths: string[]) => Promise<boolean[]>,
+  inLower: (paths: string[]) => Promise<Lower[]>,
 ): Promise<FsDiff> {
   const created: Change[] = [];
   const modified: Change[] = [];
@@ -124,22 +203,27 @@ export async function diffListings(
     }
     if (!b || (b.upper && b.type === "c")) {
       if (e.upper) newUpper.push(e);
-      else created.push(change(e));
+      else created.push(change(e, true));
       continue;
     }
     if (e.type === "d" && b.type === "d") {
-      if (e.mode !== b.mode || e.uid !== b.uid) modified.push(change(e));
+      if (e.mode !== b.mode || e.uid !== b.uid) modified.push(change(e, false));
       continue;
     }
-    if (e.size !== b.size || e.mtime !== b.mtime || e.mode !== b.mode || e.uid !== b.uid || e.link !== b.link || e.type !== b.type)
-      modified.push(change(e));
+    const content = e.size !== b.size || e.mtime !== b.mtime || e.link !== b.link || e.type !== b.type;
+    if (content || e.mode !== b.mode || e.uid !== b.uid) modified.push(change(e, content));
   }
   // A tmpfs file gone, or an upper-layer file gone back to the image's.
   for (const [path, b] of before) if (!after.has(path) && !(b.upper && b.type === "c")) deleted.push(path);
 
   if (newUpper.length) {
-    const flags = await inLower(newUpper.map((e) => e.path));
-    newUpper.forEach((e, i) => (flags[i] ? modified : created).push(change(e)));
+    const lower = await inLower(newUpper.map((e) => e.path));
+    newUpper.forEach((e, i) => {
+      const l = lower[i];
+      if (!l) created.push(change(e, true));
+      // A copy-up keeps the image's mtime: same size and mtime = metadata only.
+      else modified.push(change(e, e.type !== "d" && (e.size !== l.size || e.mtime !== l.mtime)));
+    });
   }
   const byPath = (a: { path: string }, b: { path: string }) => a.path.localeCompare(b.path);
   return { created: created.sort(byPath), modified: modified.sort(byPath), deleted: deleted.sort() };

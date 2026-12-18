@@ -8,8 +8,18 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { bundledBoot, createImageFromKwsparse, createKernel, fetchDistro, openDisk } from "unkernel";
 import type { BlockDevice, KernelInstance } from "unkernel";
-import { DATA_SHM, DATA_TMP, LIST_SCRIPT, LOWER_SCRIPT, diffListings, parseListing } from "./fsdiff.ts";
-import type { FsDiff, Listing } from "./fsdiff.ts";
+import {
+  DATA_SHM,
+  DATA_TMP,
+  KERNEL_STATE_SCRIPT,
+  LIST_SCRIPT,
+  LOWER_SCRIPT,
+  RUN_LIST_SCRIPT,
+  diffListings,
+  parseKernelState,
+  parseListing,
+} from "./fsdiff.ts";
+import type { FsDiff, KernelState, Listing, Lower, Mount } from "./fsdiff.ts";
 import { createNet } from "./net.ts";
 import type { Connection, Lookup, NetOptions } from "./net.ts";
 import { TRACED, TraceParser } from "./strace.ts";
@@ -101,6 +111,14 @@ export interface RunResult {
   /** Processes still alive when unpipe stopped watching. */
   leftovers: number[];
   image: string;
+  /**
+   * Runtime state the disk does not hold, read in the run VM before it
+   * stopped (after the script ran: untrusted). Undefined if it could not be read.
+   */
+  runtime?: {
+    mountsAdded: Mount[];
+    tunables: { name: string; before: string; after: string }[];
+  };
   /** Whether the recording ran to the end untampered, as far as the host can tell. */
   integrity: { complete: boolean; problems: string[] };
 }
@@ -138,13 +156,17 @@ export async function run(opts: RunOptions): Promise<RunResult> {
   let timedOut = false;
   let durationMs = 0;
   let before: Listing = new Map();
+  let runAfter: Listing = new Map();
+  let kBefore: KernelState | undefined;
+  let kAfter: KernelState | undefined;
   try {
     // Before the script runs, the guest is ours: put /tmp and /dev/shm on the
     // data disk (so they can be read afterwards) and take the baseline.
     const setup = await root(vm, `mount --bind ${DATA_TMP} /tmp && mount --bind ${DATA_SHM} /dev/shm`);
     if (setup.exitCode !== 0) throw new Error(`setup failed: ${setup.stderr}`);
-    before = parseListing((await root(vm, LIST_SCRIPT)).stdout);
+    before = parseListing((await root(vm, `${LIST_SCRIPT}\n${RUN_LIST_SCRIPT}`)).stdout);
     await vm.mount("/run/unpipe", { "script.sh": opts.script }, { readOnly: true });
+    kBefore = parseKernelState((await root(vm, KERNEL_STATE_SCRIPT)).stdout);
     net.reset();
 
     const env = [
@@ -184,6 +206,15 @@ export async function run(opts: RunOptions): Promise<RunResult> {
       await new Promise((ok) => setTimeout(ok, opts.graceMs));
     }
 
+    // What the disk will not hold: /run (a tmpfs), the mount table and kernel
+    // settings. Only the run VM can read them, after the script: untrusted.
+    const quick = AbortSignal.timeout(SYNC_TIMEOUT_MS);
+    const runList = await root(vm, RUN_LIST_SCRIPT, undefined, quick).catch(() => null);
+    const kState = await root(vm, KERNEL_STATE_SCRIPT, undefined, quick).catch(() => null);
+    if (runList) runAfter = parseListing(runList.stdout);
+    if (kState?.exitCode === 0) kAfter = parseKernelState(kState.stdout);
+    else problems.push("could not read /run and kernel settings after the script");
+
     // Flush the guest's page cache to the disk. A script that is root can
     // stop this; then the disk may lack its last changes, and we say so.
     const flushed = await root(vm, "sync", undefined, AbortSignal.timeout(SYNC_TIMEOUT_MS)).catch(() => null);
@@ -203,11 +234,16 @@ export async function run(opts: RunOptions): Promise<RunResult> {
     // kw.root=initramfs: this VM's root is the plain image; the run's disk is
     // only mounted at /data, and listed with this VM's own (pristine) tools.
     const after = parseListing((await root(fx, LIST_SCRIPT)).stdout);
+    for (const [path, e] of runAfter) after.set(path, e);
     fs = await diffListings(before, after, async (paths) => {
       const out = (await fx.exec("bash", ["-c", LOWER_SCRIPT], { user: "root", input: paths.map((p) => p + "\0").join(""), timeout: 600_000 })).stdout.split("\n");
-      return paths.map((_, i) => out[i] === "1");
+      return paths.map((_, i): Lower => {
+        const [flag, size, mtime] = (out[i] ?? "0").split("\t");
+        return flag === "1" ? { size: Number(size), mtime } : null;
+      });
     });
-    const hashable = [...fs.created, ...fs.modified].filter((c) => c.type === "f" && c.size <= HASH_LIMIT);
+    // Only what the clean VM can read; /run died with the run VM.
+    const hashable = [...fs.created, ...fs.modified].filter((c) => c.trusted && c.type === "f" && c.size <= HASH_LIMIT);
     if (hashable.length) {
       // --zero: NUL-terminated output lines, so names with newlines stay whole.
       const out = (await root(fx, "xargs -0 -r sha256sum --zero --", hashable.map((c) => c.src).join("\0"))).stdout;
@@ -247,6 +283,19 @@ export async function run(opts: RunOptions): Promise<RunResult> {
     durationMs,
     leftovers,
     image: vm.distro?.image ?? "debian",
+    runtime: kBefore && kAfter ? diffKernelState(kBefore, kAfter) : undefined,
     integrity: { complete: problems.length === 0, problems },
   };
+}
+
+function diffKernelState(before: KernelState, after: KernelState): NonNullable<RunResult["runtime"]> {
+  const key = (m: Mount) => `${m.fstype} ${m.point}`;
+  const had = new Set(before.mounts.map(key));
+  const tunables: { name: string; before: string; after: string }[] = [];
+  for (const name of new Set([...before.tunables.keys(), ...after.tunables.keys()])) {
+    const b = before.tunables.get(name) ?? "";
+    const a = after.tunables.get(name) ?? "";
+    if (a !== b) tunables.push({ name, before: b, after: a });
+  }
+  return { mountsAdded: after.mounts.filter((m) => !had.has(key(m))), tunables };
 }

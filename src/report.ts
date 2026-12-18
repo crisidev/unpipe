@@ -104,18 +104,26 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
   };
   const processes = [...trace.procs.values()].filter((p) => !p.thread && p.execs.length).map((p) => proc(p.pid));
 
-  // Who last wrote each path (the strace side of the file diff); a later
-  // chmod/chown does not take the credit from the writer.
-  const by = new Map<string, string>();
+  // Who changed each path, from the trace. Content changes (writes, creates,
+  // renames, links, deletions) and metadata changes (chmod, chown) are kept
+  // apart: a traced chmod must not take the credit for an untraced write.
+  const contentBy = new Map<string, string>();
+  const metaBy = new Map<string, string>();
   for (const f of trace.files) {
-    if ((f.op === "chmod" || f.op === "chown") && by.has(f.path)) continue;
     const exe = procExe(trace, f.pid);
-    if (exe) by.set(f.path, `${exe.split("/").pop()} (pid ${f.pid})`);
+    if (!exe) continue;
+    const who = `${exe.split("/").pop()} (pid ${f.pid})`;
+    if (f.op === "chmod" || f.op === "chown") metaBy.set(f.path, who);
+    else {
+      contentBy.set(f.path, who);
+      if (f.from && (f.op === "rename")) contentBy.set(f.from, who);
+    }
   }
+  const attribute = (c: { path: string; content: boolean }) => contentBy.get(c.path) ?? (c.content ? undefined : metaBy.get(c.path));
   // src is where the collector found the file: internal, not part of the report.
-  const created = r.fs.created.map(({ src: _src, ...c }) => ({ ...c, by: by.get(c.path) }));
-  const modified = r.fs.modified.map(({ src: _src, ...c }) => ({ ...c, by: by.get(c.path) }));
-  const deleted = r.fs.deleted.map((path) => ({ path, by: by.get(path) }));
+  const created = r.fs.created.map(({ src: _src, ...c }) => ({ ...c, by: attribute(c) }));
+  const modified = r.fs.modified.map(({ src: _src, ...c }) => ({ ...c, by: attribute(c) }));
+  const deleted = r.fs.deleted.map((path) => ({ path, by: contentBy.get(path) }));
   const final = new Set([...created, ...modified].map((c) => c.path));
   const transient = [...new Set(trace.files.filter((f) => f.op === "create" && !final.has(f.path)).map((f) => f.path))]
     .filter((p) => !p.startsWith("/dev/") && !p.startsWith("/proc/"))
@@ -135,21 +143,26 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
   }
   for (const rule of RULES) add(rule.severity, rule.kind, rule.message, hits.get(rule.kind) ?? []);
 
+  // Kernel settings: writes to sysctl files under any procfs mount (not only
+  // /proc), or to sysfs; and any change in the values read after the run.
+  const SYSCTL = /(^|\/)sys\/(kernel|vm|fs|net|dev|abi|user|debug)\/|^\/sys\//;
+  add("warn", "kernel.tunables", "changes kernel settings", [
+    ...new Set(trace.files.filter((f) => (f.op === "write" || f.op === "create") && SYSCTL.test(f.path)).map((f) => f.path)),
+    ...(r.runtime?.tunables ?? []).map((t) => `${t.name}: ${JSON.stringify(t.before)} → ${JSON.stringify(t.after)} (read in the run VM)`),
+  ]);
   add(
     "warn",
-    "kernel.tunables",
-    "changes kernel settings (/proc/sys)",
-    [...new Set(trace.files.filter((f) => (f.op === "write" || f.op === "create") && f.path.startsWith("/proc/sys/")).map((f) => f.path))],
+    "runtime.mounts",
+    "mounts file systems (their contents are not in the file diff)",
+    (r.runtime?.mountsAdded ?? []).map((m) => `${m.fstype} on ${m.point} (read in the run VM)`),
   );
   // A change the trace cannot attribute was made by a process strace never
   // saw: the kernel's helpers (core_pattern, modprobe), or anything after the
   // recording broke off. Only the clean machine's disk listing shows it.
-  add(
-    "warn",
-    "files.untraced",
-    "changes files from a process the trace did not see",
-    [...created, ...modified].filter((c) => c.type !== "d" && !c.by).map((c) => c.path),
-  );
+  add("warn", "files.untraced", "changes files from a process the trace did not see", [
+    ...[...created, ...modified].filter((c) => c.type !== "d" && !c.by).map((c) => c.path),
+    ...deleted.filter((d) => !d.by).map((d) => `${d.path} (deleted)`),
+  ]);
   add(
     "warn",
     "files.setuid",
@@ -266,7 +279,8 @@ export function renderReport(rep: Report): string {
 
   const f = rep.files;
   out.push(bold("files") + dim(`  ${f.created.length} created, ${f.modified.length} modified, ${f.deleted.length} deleted, ${f.transient.length} transient`));
-  const fmt = (x: Omit<Change, "src"> & { by?: string }) => `${short(x.path)}${x.type === "d" ? "/" : ""}${x.by ? dim(`  ← ${esc(x.by)}`) : ""}`;
+  const fmt = (x: Omit<Change, "src"> & { by?: string }) =>
+    `${short(x.path)}${x.type === "d" ? "/" : ""}${x.by ? dim(`  ← ${esc(x.by)}`) : ""}${x.trusted ? "" : dim("  (read in the run VM)")}`;
   const section = (label: string, xs: (Omit<Change, "src"> & { by?: string })[]) => {
     if (!xs.length) return;
     const files = xs.filter((x) => x.type !== "d");
