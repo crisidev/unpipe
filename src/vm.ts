@@ -31,6 +31,8 @@ const MEMORY_MIB = 2048;
 const HASH_LIMIT = 64 * 1024 * 1024;
 const GUEST_USER = "user";
 const GUEST_HOME = "/home/user";
+/** A kernel bundle to boot instead of the SDK's (nix build .#unkernel: result/unkernel.wasm). */
+const KERNEL = process.env.UNPIPE_KERNEL ? { kernel: process.env.UNPIPE_KERNEL } : {};
 const SYNC_TIMEOUT_MS = 30_000;
 
 const quiet = () => {};
@@ -61,14 +63,14 @@ async function ensureBase(progress: (m: string) => void) {
   const tmp = `${img}.tmp`;
   await rm(tmp, { force: true });
   // The empty data disk template ships inside the kernel module.
-  const probe = await createKernel({ log: quiet });
+  const probe = await createKernel({ ...KERNEL, log: quiet });
   const template = bundledBoot(probe.module).datadisk;
   probe.stop();
   if (!template) throw new Error("this unkernel build has no bundled data disk");
   await createImageFromKwsparse(tmp, template);
 
   const net = createNet({ allowAll: false, allow: ["deb.debian.org"] });
-  const vm = await createKernel({ distro, net: net.backend, memoryMiB: MEMORY_MIB, log: quiet, disks: [{ kind: "file", path: tmp }] });
+  const vm = await createKernel({ ...KERNEL, distro, net: net.backend, memoryMiB: MEMORY_MIB, log: quiet, disks: [{ kind: "file", path: tmp }] });
   const r = await root(
     vm,
     "export DEBIAN_FRONTEND=noninteractive; apt-get -qq update && apt-get -qq install -y --no-install-recommends strace && apt-get -qq clean" +
@@ -149,7 +151,7 @@ export async function run(opts: RunOptions): Promise<RunResult> {
   // The run's writes land in this overlay; it outlives the VM for collection.
   const disk: BlockDevice = await openDisk(base.img, { snapshot: true });
   progress("booting the machine");
-  const vm = await createKernel({ distro: base.distro, disks: [disk], net: net.backend, commands, memoryMiB: MEMORY_MIB, log: quiet });
+  const vm = await createKernel({ ...KERNEL, distro: base.distro, disks: [disk], net: net.backend, commands, memoryMiB: MEMORY_MIB, log: quiet });
   const problems: string[] = [];
   let r: Awaited<ReturnType<typeof root>> | undefined;
   let detachRequested = false;
@@ -228,7 +230,7 @@ export async function run(opts: RunOptions): Promise<RunResult> {
   if (!r) throw new Error("the script did not run");
   progress("collecting changes from a clean machine");
   const cmdline = `${vm.cmdline} kw.root=initramfs`;
-  const fx = await createKernel({ distro: base.distro, disks: [disk], memoryMiB: MEMORY_MIB, log: quiet, cmdline });
+  const fx = await createKernel({ ...KERNEL, distro: base.distro, disks: [disk], memoryMiB: MEMORY_MIB, log: quiet, cmdline });
   let fs: FsDiff;
   try {
     // kw.root=initramfs: this VM's root is the plain image; the run's disk is

@@ -1,0 +1,168 @@
+# unkernel's kernel, built from its pinned upstream with unpipe's kernel
+# patches (kernel/patches/*.patch, GPL-2.0) on top: no fork.
+#
+# Upstream's kernel/build.sh fetches its inputs and keeps state in git
+# checkouts; here each step is a derivation with the same pins:
+#   lld     nixpkgs' lld 22.1.8 with unkernel's wasm-ld patches
+#   kwemu   the aarch64 user-mode emulator (zig build, Zig 0.16)
+#   kernel  Linux v7.3.8 + unkernel's series + ours: vmlinux and the
+#           32-bit-memory vmlinux32.wasm the runtime loads
+#   bundle  that kernel with the released bundle's base initramfs and data
+#           disk template: what createKernel({ kernel }) takes. Distro
+#           images stay the released ones.
+# Only the UP kernel: the bundle carries no SMP patch (unpipe uses one CPU).
+{
+  lib,
+  stdenv,
+  stdenvNoCC,
+  fetchFromGitHub,
+  fetchurl,
+  runCommand,
+  llvmPackages_22,
+  zig_0_16,
+  binaryen,
+  nodejs_24,
+  python3,
+  flex,
+  bison,
+  bc,
+  perl,
+  gitMinimal,
+  # Patches on top of unkernel's series, applied in order.
+  patches ? [ ],
+}:
+let
+  # The commit npm's unkernel@0.3.0-261211-8c60aa6 was built from, so the
+  # released distro images and initramfs match this kernel.
+  version = "0.3.0-261211-8c60aa6";
+  rev = "8c60aa603a3e57e385b2abc7217702faf9a6cf81";
+  src = fetchFromGitHub {
+    owner = "pithings";
+    repo = "unkernel";
+    inherit rev;
+    hash = "sha256-TZ01Sp2znYfrOsE9b/sR6yLoJXFLhR2hHT2R0MAtrgw=";
+  };
+  # kernel/build.sh: LINUX_BASE 5c986616994475d0e5f56f22dfddd2fadcd2c07b = v7.3.8.
+  linuxSrc = fetchurl {
+    url = "https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.3.8.tar.xz";
+    hash = "sha256-kuEY837JlxuyD5EUTMWQf6xK94mfYBCWgc4kYuDiLuw=";
+  };
+  released = fetchurl {
+    url = "https://registry.npmjs.org/unkernel/-/unkernel-${version}.tgz";
+    hash = "sha256-gXGIllenSpUdgk8byauLA0ez8SSqMTo89Pas1k7HWnQ=";
+  };
+
+  llvm = llvmPackages_22;
+
+  lld = llvm.lld.overrideAttrs (old: {
+    pname = "lld-unkernel";
+    # The patches are against the monorepo (a/lld/wasm/...); the source root is lld/.
+    postPatch = (old.postPatch or "") + ''
+      for p in ${src}/kernel/patches/llvm/*.patch; do
+        patch -p2 < "$p"
+      done
+    '';
+    doCheck = false;
+  });
+
+  kwemu = stdenvNoCC.mkDerivation {
+    pname = "kwemu";
+    inherit version src;
+    nativeBuildInputs = [ zig_0_16 ];
+    dontConfigure = true;
+    dontInstall = true;
+    # Wasm objects and test ELFs: nothing to strip or patch.
+    dontFixup = true;
+    buildPhase = ''
+      runHook preBuild
+      export ZIG_GLOBAL_CACHE_DIR=$TMPDIR/zig-global ZIG_LOCAL_CACHE_DIR=$TMPDIR/zig-local
+      zig build -Dkwemu-jit=true --prefix $out
+      runHook postBuild
+    '';
+  };
+
+  # The REAL_LLVM directory the Kbuild wrapper (kernel/tools/fake-llvm) execs.
+  toolchain = runCommand "unkernel-toolchain" { } ''
+    mkdir -p $out
+    ln -s ${llvm.clang-unwrapped}/bin/clang $out/clang
+    for t in llvm-ar llvm-nm llvm-objcopy llvm-objdump llvm-ranlib llvm-readelf llvm-strip; do
+      ln -s ${llvm.llvm}/bin/$t $out/$t
+    done
+    ln -s ${lld}/bin/wasm-ld $out/wasm-ld
+  '';
+
+  # The banner's build "number" (kernel/build.sh: a hash of what went into
+  # the kernel; a snapshot is matched against it).
+  buildId = builtins.substring 0 12 (
+    builtins.hashString "sha256" (lib.concatStringsSep "\n" ([ rev ] ++ map builtins.readFile patches))
+  );
+
+  kernel = stdenv.mkDerivation {
+    pname = "unkernel-kernel";
+    inherit version;
+    src = linuxSrc;
+    nativeBuildInputs = [
+      python3
+      flex
+      bison
+      bc
+      perl
+      gitMinimal
+    ];
+    hardeningDisable = [ "all" ];
+    patchPhase = ''
+      runHook prePatch
+      while read -r p; do
+        git apply --whitespace=nowarn "${src}/kernel/patches/linux/$p"
+      done < ${src}/kernel/patches/linux/series
+      ${lib.concatMapStrings (p: "git apply --whitespace=nowarn ${p}\n") patches}
+      # kernel/build.sh: include/kw_emu.h is the emulator contract's source of truth.
+      cp ${src}/include/kw_emu.h arch/wasm/include/asm/kw_emu.h
+      cp -a ${src}/kernel/tools/fake-llvm $TMPDIR/fake-llvm
+      chmod -R u+w $TMPDIR/fake-llvm
+      patchShebangs $TMPDIR/fake-llvm
+      patchShebangs scripts
+      runHook postPatch
+    '';
+    configurePhase = ''
+      runHook preConfigure
+      # HOSTLDFLAGS: with LLVM= Kbuild links host tools with lld unless told otherwise.
+      makeFlags=(O=$PWD/out ARCH=wasm LLVM=$TMPDIR/fake-llvm/ REAL_LLVM=${toolchain}/
+        CROSS_COMPILE=wasm64-unknown-unknown- HOSTCC=gcc HOSTLDFLAGS=-fuse-ld=bfd KWEMU=${kwemu}/lib/libkwemu.a)
+      export KBUILD_BUILD_USER=unkernel KBUILD_BUILD_HOST=unkernel
+      export KBUILD_BUILD_VERSION=${buildId}
+      export KBUILD_BUILD_TIMESTAMP="Thu Dec 11 01:36:46 UTC 2026"
+      make "''${makeFlags[@]}" kw_defconfig
+      runHook postConfigure
+    '';
+    buildPhase = ''
+      runHook preBuild
+      make "''${makeFlags[@]}" -j$NIX_BUILD_CORES vmlinux
+      ${binaryen}/bin/wasm-opt out/vmlinux -g --memory64-lowering --table64-lowering -O2 -o out/vmlinux32.wasm
+      runHook postBuild
+    '';
+    installPhase = ''
+      runHook preInstall
+      mkdir -p $out
+      cp out/vmlinux out/vmlinux32.wasm out/.config $out/
+      runHook postInstall
+    '';
+  };
+
+  bundle = runCommand "unkernel-bundle-${version}" { nativeBuildInputs = [ nodejs_24 ]; } ''
+    mkdir parts $out
+    tar xzf ${released} package/dist/unkernel.wasm
+    node ${./bundle-parts.mjs} package/dist/unkernel.wasm parts
+    node ${src}/kernel/tools/bundle.mjs ${kernel}/vmlinux32.wasm parts/base.cpio -o $out/unkernel.wasm \
+      --cmdline "$(cat parts/cmdline)" --no-gzip --datadisk parts/kwdata.kwsparse.gz
+  '';
+in
+{
+  inherit
+    src
+    lld
+    kwemu
+    kernel
+    bundle
+    ;
+}

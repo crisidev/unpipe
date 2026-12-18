@@ -18,8 +18,31 @@
         pkgs = import nixpkgs { inherit system; };
         # unkernel needs Node >= 24.20 (JSPI).
         nodejs = pkgs.nodejs_24;
+        # unkernel built from its pinned upstream with our kernel patches on
+        # top (nix/unkernel.nix). Only the files git tracks are seen.
+        kernelPatches =
+          let
+            dir = ./kernel/patches;
+          in
+          if builtins.pathExists dir then
+            map (n: dir + "/${n}") (
+              builtins.sort builtins.lessThan (
+                builtins.filter (pkgs.lib.hasSuffix ".patch") (builtins.attrNames (builtins.readDir dir))
+              )
+            )
+          else
+            [ ];
+        unkernel = pkgs.callPackage ./nix/unkernel.nix { patches = kernelPatches; };
       in
       {
+        packages = {
+          # The kernel bundle for createKernel({ kernel }).
+          unkernel = unkernel.bundle;
+          unkernel-kernel = unkernel.kernel;
+          unkernel-kwemu = unkernel.kwemu;
+          unkernel-lld = unkernel.lld;
+        };
+
         # `nix develop` / direnv. packages.default (buildNpmPackage, for
         # `nix run github:crisidev/unpipe`) comes once the CLI has a build.
         devShells.default = pkgs.mkShell {
