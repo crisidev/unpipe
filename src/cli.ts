@@ -17,7 +17,8 @@ usage:
   unpipe [options] URL|FILE [-- script args]
 
 The script runs as an unprivileged user (with passwordless sudo, like most
-desktops) in a throwaway Debian arm64 VM (unkernel), traced with strace.
+desktops) in a throwaway Debian arm64 VM (unkernel), traced by its kernel,
+out of the script's reach.
 Network is limited to an allowlist of common download hosts plus the
 script's own host; every other name is sinkholed and logged.
 

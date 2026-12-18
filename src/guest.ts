@@ -95,7 +95,7 @@ const TIMERS = ["apt-daily.timer", "apt-daily-upgrade.timer", "dpkg-db-backup.ti
 export const BASE_SETUP = `set -e
 export DEBIAN_FRONTEND=noninteractive
 apt-get -qq update
-apt-get -qq install -y --no-install-recommends strace systemd kmod >/dev/null
+apt-get -qq install -y --no-install-recommends systemd kmod >/dev/null
 apt-get -qq clean
 cp -p /usr/local/sbin/kw-init /usr/local/sbin/kw-init.sysv
 install -m 755 /run/unpipe-base/kw-init /usr/local/sbin/kw-init

@@ -1,12 +1,16 @@
 // The throwaway machine. A Debian guest boots systemd (guest.ts) on a
-// copy-on-write layer over a cached data disk (strace and systemd baked in);
-// the script runs there under strace. The
-// disk's changes are then read by a second, fresh VM booted from the pristine
-// image, so a script that became root cannot lie to the collection tools.
-import { createHash } from "node:crypto";
+// copy-on-write layer over a cached data disk (systemd baked in), on our
+// kernel (kernel/patches), which records the syscalls of the whole machine
+// into a ring the host reads (ktrace.ts): nothing in the guest can see or
+// stop it. The disk's changes are then read by a second, fresh VM booted
+// from the pristine image, so a script that became root cannot lie to the
+// collection tools.
+import { createHash, randomBytes } from "node:crypto";
+import { existsSync } from "node:fs";
 import { mkdir, rename, rm, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { bundledBoot, createImageFromKwsparse, createKernel, fetchDistro, openDisk } from "unkernel";
 import type { BlockDevice, KernelInstance } from "unkernel";
 import {
@@ -23,19 +27,36 @@ import {
 import type { FsDiff, KernelState, Listing, Lower, Mount } from "./fsdiff.ts";
 import { BASE_FILES, BASE_SETUP, UNITS_SCRIPT, diffUnits, parseUnits } from "./guest.ts";
 import type { Units } from "./guest.ts";
+import { KernelTrace } from "./ktrace.ts";
 import { createNet } from "./net.ts";
 import type { Connection, Lookup, NetOptions } from "./net.ts";
-import { TRACED, TraceParser } from "./strace.ts";
-import type { Trace } from "./strace.ts";
+import type { Trace } from "./trace.ts";
 
 /** Bump when the base disk's setup changes, to rebuild the cached image. */
-const BASE_RECIPE = "3";
+const BASE_RECIPE = "4";
 const MEMORY_MIB = 2048;
 const HASH_LIMIT = 64 * 1024 * 1024;
 const GUEST_USER = "user";
 const GUEST_HOME = "/home/user";
-/** A kernel bundle to boot instead of the SDK's (nix build .#unkernel: result/unkernel.wasm). */
-const KERNEL = process.env.UNPIPE_KERNEL ? { kernel: process.env.UNPIPE_KERNEL } : {};
+/** Where the package ships our kernel (nix build .#unkernel, copied there to pack). */
+const SHIPPED_KERNEL = fileURLToPath(new URL("../dist/unkernel.wasm", import.meta.url));
+
+/**
+ * Our kernel bundle: UNPIPE_KERNEL, else the one the package ships. The
+ * SDK's stock kernel has no trace ring, so there is no running without it.
+ */
+function kernel(): { kernel: string } {
+  const path = process.env.UNPIPE_KERNEL || SHIPPED_KERNEL;
+  if (!existsSync(path))
+    throw new Error(
+      `no unpipe kernel at ${path}: build it with \`nix build .#unkernel\` and set UNPIPE_KERNEL=result/unkernel.wasm (or copy it to dist/unkernel.wasm)`,
+    );
+  return { kernel: path };
+}
+/** The bundle's own command line (the SDK's default, which cmdline replaces), with the trace ring. */
+const BOOT_CMDLINE = "console=hvc0 rdinit=/init";
+const TRACE_CMDLINE = `${BOOT_CMDLINE} kwtrace=16`;
+const DRAIN_MS = 20;
 const SYNC_TIMEOUT_MS = 30_000;
 /** How long systemd may take to finish booting. */
 const BOOT_TIMEOUT_MS = 120_000;
@@ -53,7 +74,7 @@ async function root(vm: KernelInstance, cmd: string, input?: string, signal?: Ab
 }
 
 /**
- * The cached base data disk: the guest's root changes (strace installed) and
+ * The cached base data disk: the guest's root changes (systemd installed) and
  * the /tmp and /dev/shm stand-ins. Built once (~30 s), then only read: each
  * run writes to an in-memory overlay over it.
  */
@@ -63,19 +84,19 @@ async function ensureBase(progress: (m: string) => void) {
   const img = join(cacheDir(), `base-${key}.img`);
   if (await stat(img).catch(() => null)) return { distro, img };
 
-  progress("preparing the base disk (once): installing strace and systemd");
+  progress("preparing the base disk (once): installing systemd");
   await mkdir(cacheDir(), { recursive: true });
   const tmp = `${img}.tmp`;
   await rm(tmp, { force: true });
   // The empty data disk template ships inside the kernel module.
-  const probe = await createKernel({ ...KERNEL, log: quiet });
+  const probe = await createKernel({ ...kernel(), log: quiet });
   const template = bundledBoot(probe.module).datadisk;
   probe.stop();
   if (!template) throw new Error("this unkernel build has no bundled data disk");
   await createImageFromKwsparse(tmp, template);
 
   const net = createNet({ allowAll: false, allow: ["deb.debian.org"] });
-  const vm = await createKernel({ ...KERNEL, distro, net: net.backend, memoryMiB: MEMORY_MIB, log: quiet, disks: [{ kind: "file", path: tmp }] });
+  const vm = await createKernel({ ...kernel(), distro, net: net.backend, memoryMiB: MEMORY_MIB, log: quiet, disks: [{ kind: "file", path: tmp }] });
   await vm.mount("/run/unpipe-base", BASE_FILES, { readOnly: true });
   const r = await root(vm, `${BASE_SETUP}\ninstall -d -m 1777 ${DATA_TMP} ${DATA_SHM}\nsync`);
   if (r.exitCode !== 0) {
@@ -133,32 +154,24 @@ export async function run(opts: RunOptions): Promise<RunResult> {
   const { progress } = opts;
   const base = await ensureBase(progress);
   const net = createNet(opts.net);
-  const parser = new TraceParser(GUEST_HOME);
-  let sinkDone: Promise<void> = Promise.resolve();
-  const commands = {
-    "unpipe-sink": (c: { stdin: ReadableStream<Uint8Array> }) => {
-      sinkDone = (async () => {
-        const reader = c.stdin.getReader();
-        const dec = new TextDecoder();
-        for (;;) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          parser.push(dec.decode(value, { stream: true }));
-        }
-        parser.push(dec.decode());
-        parser.end();
-      })();
-      return sinkDone;
-    },
-  };
 
   // The run's writes land in this overlay; it outlives the VM for collection.
   const disk: BlockDevice = await openDisk(base.img, { snapshot: true });
   progress("booting the machine");
-  const vm = await createKernel({ ...KERNEL, distro: base.distro, disks: [disk], net: net.backend, commands, memoryMiB: MEMORY_MIB, log: quiet });
+  const vm = await createKernel({ ...kernel(), cmdline: TRACE_CMDLINE, distro: base.distro, disks: [disk], net: net.backend, memoryMiB: MEMORY_MIB, log: quiet });
   const problems: string[] = [];
+  // The script's shell execs with this marker as its $0: that process is
+  // the trace's root.
+  const marker = `unpipe-${randomBytes(8).toString("hex")}`;
+  let kt: KernelTrace;
+  try {
+    kt = new KernelTrace(vm.kernel, marker);
+  } catch (e) {
+    vm.stop();
+    throw e;
+  }
+  let drainer: ReturnType<typeof setInterval> | undefined;
   let r: Awaited<ReturnType<typeof root>> | undefined;
-  let detachRequested = false;
   let timedOut = false;
   let durationMs = 0;
   let before: Listing = new Map();
@@ -190,33 +203,35 @@ export async function run(opts: RunOptions): Promise<RunResult> {
       `TERM=dumb`,
       `LANG=C.UTF-8`,
     ];
+    // The marker is $0 of a shell that execs on, so the script never sees it.
     const cmd =
-      `cd ${GUEST_HOME} && exec strace -f -q -I1 -tt -y -s 1024 --seccomp-bpf -e trace=${TRACED.join(",")} ` +
-      `-o '|unpipe-sink' -u ${GUEST_USER} -- env -i ${env.map(shq).join(" ")} ${opts.shell} -s -- ` +
-      `${opts.args.map(shq).join(" ")} < /run/unpipe/script.sh`;
+      `cd ${GUEST_HOME} && exec /bin/sh -c ${shq(
+        `exec setpriv --reuid=${GUEST_USER} --regid=${GUEST_USER} --init-groups -- env -i ${env.map(shq).join(" ")} ` +
+          `${opts.shell} -s -- "$@" < /run/unpipe/script.sh`,
+      )} ${marker} ${opts.args.map(shq).join(" ")}`;
 
     progress("running the script");
     const t0 = Date.now();
-    // SIGINT makes strace detach and exit (needs -I1: by default it blocks fatal signals).
-    const detach = () => {
-      detachRequested = true;
-      return root(vm, "pkill -INT -x strace").catch(() => {});
-    };
-    parser.onRootExit = () => setTimeout(detach, opts.graceMs);
+    kt.enable(true);
+    drainer = setInterval(() => kt.drain(), DRAIN_MS);
+    const ac = new AbortController();
     const timer = setTimeout(() => {
       timedOut = true;
-      void detach();
+      ac.abort();
     }, opts.timeoutMs);
-    r = await root(vm, cmd);
+    r = await root(vm, cmd, undefined, ac.signal).catch((e: unknown) => {
+      if (!timedOut) throw e;
+      return { stdout: "", stderr: "", exitCode: null, signal: null } as unknown as Awaited<ReturnType<typeof root>>;
+    });
     clearTimeout(timer);
-    await sinkDone;
     durationMs = Date.now() - t0;
-    if (!detachRequested) {
-      // strace ended without us asking (killed?): the script may still be
-      // running, untraced. Give it the grace period to finish, so whatever it
-      // does next still lands on the disk the clean machine reads.
-      await new Promise((ok) => setTimeout(ok, opts.graceMs));
-    }
+    // Daemons it started go on: keep recording for the grace period.
+    if (!timedOut) await new Promise((ok) => setTimeout(ok, opts.graceMs));
+    clearInterval(drainer);
+    kt.drain();
+    kt.enable(false);
+    kt.drain();
+    kt.finish();
 
     // What the disk will not hold: /run (a tmpfs), the mount table and kernel
     // settings. Only the run VM can read them, after the script: untrusted.
@@ -234,6 +249,7 @@ export async function run(opts: RunOptions): Promise<RunResult> {
     const flushed = await root(vm, "sync", undefined, AbortSignal.timeout(SYNC_TIMEOUT_MS)).catch(() => null);
     if (!flushed || flushed.exitCode !== 0) problems.push("the disk could not be flushed before collection: recent changes may be missing");
   } finally {
+    if (drainer) clearInterval(drainer);
     // Stop the machine: nothing the script started survives into collection.
     vm.stop();
     await vm.exited.catch(() => {});
@@ -241,8 +257,9 @@ export async function run(opts: RunOptions): Promise<RunResult> {
 
   if (!r) throw new Error("the script did not run");
   progress("collecting changes from a clean machine");
-  const cmdline = `${vm.cmdline} kw.root=initramfs`;
-  const fx = await createKernel({ ...KERNEL, distro: base.distro, disks: [disk], memoryMiB: MEMORY_MIB, log: quiet, cmdline });
+  // No trace ring here: this machine only reads the disk.
+  const cmdline = `${BOOT_CMDLINE} kw.root=initramfs`;
+  const fx = await createKernel({ ...kernel(), distro: base.distro, disks: [disk], memoryMiB: MEMORY_MIB, log: quiet, cmdline });
   let fs: FsDiff;
   try {
     // kw.root=initramfs: this VM's root is the plain image; the run's disk is
@@ -273,19 +290,16 @@ export async function run(opts: RunOptions): Promise<RunResult> {
     net.close();
   }
 
-  const rootProc = parser.trace.root !== undefined ? parser.trace.procs.get(parser.trace.root) : undefined;
-  const leftovers = [...parser.trace.procs.values()].filter((p) => !p.thread && !p.exit).map((p) => p.pid);
-
-  // The trace runs inside the guest, where a script with sudo is root: it
-  // can kill or blind strace. Flag every way the recording can end early.
+  const trace = kt.trace;
+  const rootProc = trace.root !== undefined ? trace.procs.get(trace.root) : undefined;
+  // The kernel records everything, out of the guest's reach: what can go
+  // wrong is a full ring, or a script that never started.
+  const leftovers = kt.alive();
   if (!rootProc) problems.push("the trace recorded nothing");
-  else if (!rootProc.exit && !detachRequested) problems.push("the trace stopped before the script finished");
-  if (r.signal !== null && !(detachRequested && r.signal === 2)) problems.push(`strace was killed by signal ${r.signal}`);
-  else if (r.exitCode !== 0 && !detachRequested && rootProc?.exit?.code === undefined) problems.push(`strace exited with status ${r.exitCode}`);
-  if (!detachRequested && leftovers.length) problems.push("processes were still traced when strace exited");
+  if (kt.lost) problems.push(`the kernel dropped ${kt.lost} trace records (its ring was full)`);
 
   return {
-    trace: parser.trace,
+    trace,
     fs,
     lookups: [...net.lookups],
     connections: [...net.connections],

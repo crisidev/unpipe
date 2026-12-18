@@ -1,0 +1,1159 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: unpipe <unpipe@localhost>
+Date: Fri, 18 Dec 2026 22:11:33 +0100
+Subject: [PATCH] wasm: kwtrace, a syscall trace ring for the host
+
+With kwtrace=<MiB> on the command line setup_arch() takes a ring from
+memblock and, while the host sets kw_trace.enabled, the kernel writes a
+record for every syscall that touches files, programs, processes, mounts
+or sockets (built at entry, finished at exit: absolute paths, argv, the
+returned fd's file, the new executable and cgroup, the child of a
+clone), one for every exec (arch_setup_new_exec, so also the programs
+the kernel starts itself: core_pattern, modprobe, usermode helpers) and
+one for every task that exits. The host reads the ring from the kernel's
+memory by the exported symbol kw_trace. Guest user space cannot see,
+stop or forge it; kw_defconfig turns /dev/mem off so that root cannot
+reach it either.
+---
+ arch/wasm/Kconfig               |  10 +
+ arch/wasm/Makefile              |   1 +
+ arch/wasm/configs/kw_defconfig  |   2 +
+ arch/wasm/include/asm/kwtrace.h | 112 ++++
+ arch/wasm/kernel/Makefile       |   1 +
+ arch/wasm/kernel/kwtrace.c      | 884 ++++++++++++++++++++++++++++++++
+ arch/wasm/kernel/process.c      |   3 +
+ arch/wasm/kernel/setup.c        |   2 +
+ arch/wasm/kernel/traps.c        |   5 +
+ 9 files changed, 1020 insertions(+)
+ create mode 100644 arch/wasm/include/asm/kwtrace.h
+ create mode 100644 arch/wasm/kernel/kwtrace.c
+
+diff --git a/arch/wasm/Kconfig b/arch/wasm/Kconfig
+index ec1eda88f..f184b4256 100644
+--- a/arch/wasm/Kconfig
++++ b/arch/wasm/Kconfig
+@@ -73,6 +73,16 @@ config SMP
+ 
+ # Parking every task on demand (arch/wasm/kernel/park.c, linux/kw_park.h),
+ # and the snapshots built on it (kernel.md, Parking).
++config KW_TRACE
++	bool "Syscall trace ring for the host"
++	default y
++	select HAVE_EXIT_THREAD
++	help
++	  With kwtrace=<MiB> on the command line, a ring in kernel memory
++	  that the host reads (the exported symbol kw_trace): a record for
++	  every syscall that touches files, programs, processes, mounts or
++	  sockets, and for every task that exits, invisible to the guest.
++
+ config KW_PARK
+ 	def_bool y
+ 
+diff --git a/arch/wasm/Makefile b/arch/wasm/Makefile
+index 69d4ff934..efcbc5992 100644
+--- a/arch/wasm/Makefile
++++ b/arch/wasm/Makefile
+@@ -46,6 +46,7 @@ LDFLAGS_vmlinux += --export-if-defined=kw_secondary_entry
+ LDFLAGS_vmlinux += --export-if-defined=kw_secondary_resume
+ LDFLAGS_vmlinux += --export-if-defined=__wasm_init_memory_flag
+ LDFLAGS_vmlinux += --export-if-defined=kw_abi_version
++LDFLAGS_vmlinux += --export-if-defined=kw_trace
+ LDFLAGS_vmlinux += --export-if-defined=kw_debug_stats
+ LDFLAGS_vmlinux += --export-if-defined=kw_debug_cpu_of_jit_buf
+ 
+diff --git a/arch/wasm/configs/kw_defconfig b/arch/wasm/configs/kw_defconfig
+index 8d592ed59..759eab02d 100644
+--- a/arch/wasm/configs/kw_defconfig
++++ b/arch/wasm/configs/kw_defconfig
+@@ -287,3 +287,5 @@ CONFIG_MAGIC_SYSRQ=y
+ # CONFIG_SECTION_MISMATCH_WARN_ONLY is not set
+ # CONFIG_RUNTIME_TESTING_MENU is not set
+ # CONFIG_DEBUG_MISC is not set
++# No /dev/mem: kernel memory (the kwtrace ring) is out of root's reach.
++# CONFIG_DEVMEM is not set
+diff --git a/arch/wasm/include/asm/kwtrace.h b/arch/wasm/include/asm/kwtrace.h
+new file mode 100644
+index 000000000..1c25a0f98
+--- /dev/null
++++ b/arch/wasm/include/asm/kwtrace.h
+@@ -0,0 +1,112 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/*
++ * Syscall trace for the host (kwtrace.c). With kwtrace=<MiB> on the command
++ * line the kernel allocates a ring of that size and, while the host sets
++ * kw_trace.enabled, writes a record into it for every syscall of interest
++ * (and for every task that exits). The host finds struct kw_trace by the
++ * exported symbol kw_trace, reads records between its tail and the kernel's
++ * head, and writes only `enabled` and `tail`. Guest user space cannot see
++ * or touch any of it: unlike ptrace, there is nothing to detect or kill.
++ *
++ * Records are 8-byte aligned and start with struct kw_trace_hdr; `len`
++ * covers the whole record. A record never wraps: one that does not fit
++ * before the end of the ring follows a KW_TRACE_PAD record filling the rest.
++ */
++
++#ifndef _ASM_WASM_KWTRACE_H
++#define _ASM_WASM_KWTRACE_H
++
++#include <linux/compiler.h>
++#include <linux/types.h>
++
++/* The layout below; the host refuses another. */
++#define KW_TRACE_VERSION	1
++
++/* kw_trace_hdr.type */
++#define KW_TRACE_PAD		0	/* skip to the start of the ring */
++#define KW_TRACE_SYSCALL	1	/* struct kw_trace_sys + fields */
++#define KW_TRACE_EXIT		2	/* struct kw_trace_exit: a task exited */
++/*
++ * Every exec, also those the kernel starts (core_pattern, modprobe and
++ * other usermode helpers, which never make an exec syscall): laid out as
++ * KW_TRACE_SYSCALL with nr, ret and args 0, and the fields EXE and CGROUP.
++ * An exec syscall's own record follows it (with argv) when there is one.
++ */
++#define KW_TRACE_EXEC		3
++
++/* kw_trace_hdr.flags */
++#define KW_TRACE_TRUNC		1	/* a field was cut short or left out (no room) */
++
++/*
++ * Fields after struct kw_trace_sys: u8 tag, u8 0, u16 len, then len bytes,
++ * padded to 4. Strings carry no NUL; ARGV's arguments are NUL-separated.
++ * Paths are absolute (from the root of the task's mount namespace), made
++ * from the task's root, cwd or dirfd and the path it passed.
++ */
++#define KW_TRACE_F_PATH		1	/* the path argument */
++#define KW_TRACE_F_PATH2	2	/* the second path (rename, link, pivot_root) */
++#define KW_TRACE_F_TARGET	3	/* symlinkat's target, as given */
++#define KW_TRACE_F_ARGV		4	/* after a successful exec: argv, from the new image */
++#define KW_TRACE_F_ADDR		5	/* connect/bind/sendto/sendmsg's sockaddr, raw */
++#define KW_TRACE_F_FDPATH	6	/* the file of the fd argument, or of the fd returned */
++#define KW_TRACE_F_EXE		7	/* after a successful exec: the new executable */
++#define KW_TRACE_F_CGROUP	8	/* after a successful exec: the task's cgroup (v2) path */
++#define KW_TRACE_F_CHILD	9	/* clone: u32 pid, u32 tgid of the new task */
++#define KW_TRACE_F_STR		10	/* another string argument (mount's source and type, memfd's name) */
++#define KW_TRACE_F_FLAGS	11	/* u64: clone3's clone_args.flags, openat2's open_how.flags */
++
++struct kw_trace_hdr {
++	u16 len;
++	u8 type;
++	u8 flags;
++	u32 tid;	/* global ids, as the host sees them */
++	u32 tgid;
++	u32 uid;	/* effective, at entry */
++	u64 ns;		/* CLOCK_MONOTONIC at entry */
++	u64 cgroup;	/* cgroup v2 id at entry */
++};
++
++struct kw_trace_sys {
++	struct kw_trace_hdr h;
++	u32 nr;		/* arm64's syscall number */
++	u32 nfields;
++	u64 dur_ns;
++	s64 ret;
++	u64 args[6];
++};
++
++struct kw_trace_exit {
++	struct kw_trace_hdr h;
++	s32 code;	/* wait status: exit code << 8, or the signal */
++	u32 group_dead;	/* the last thread of its process */
++};
++
++struct kw_trace {
++	u32 version;
++	u32 enabled;	/* host: 1 records, 0 does not */
++	u32 size;	/* bytes in the ring, a power of two; 0: no ring */
++	u32 _pad0;
++	u64 data;	/* address of the ring */
++	u64 head;	/* kernel: bytes written (after the record's bytes) */
++	u64 tail;	/* host: bytes read */
++	u64 lost;	/* records dropped: no room even after a yield, or no memory */
++	u64 records;	/* records written */
++	u32 _pad1[4];
++};
++
++extern struct kw_trace kw_trace;
++
++#ifdef CONFIG_KW_TRACE
++struct pt_regs;
++void kw_trace_setup(void);
++void kw_trace_exec(void);
++void *kw_trace_enter(struct pt_regs *regs, long nr);
++void kw_trace_exit(void *rec, struct pt_regs *regs, long ret);
++#else
++static inline void kw_trace_setup(void) {}
++static inline void kw_trace_exec(void) {}
++static inline void *kw_trace_enter(struct pt_regs *regs, long nr) { return NULL; }
++static inline void kw_trace_exit(void *rec, struct pt_regs *regs, long ret) {}
++#endif
++
++#endif
+diff --git a/arch/wasm/kernel/Makefile b/arch/wasm/kernel/Makefile
+index b772b6c7a..bd2ad0e15 100644
+--- a/arch/wasm/kernel/Makefile
++++ b/arch/wasm/kernel/Makefile
+@@ -10,6 +10,7 @@ obj-y += irqflags.o
+ obj-$(CONFIG_KW_PARK) += park.o
+ obj-y += process.o
+ obj-y += prof.o
++obj-$(CONFIG_KW_TRACE) += kwtrace.o
+ obj-y += ptrace.o
+ obj-y += random.o
+ obj-y += reboot.o
+diff --git a/arch/wasm/kernel/kwtrace.c b/arch/wasm/kernel/kwtrace.c
+new file mode 100644
+index 000000000..acb7a1020
+--- /dev/null
++++ b/arch/wasm/kernel/kwtrace.c
+@@ -0,0 +1,884 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Syscall trace for the host (asm/kwtrace.h): one record per syscall of
++ * interest, written when it returns, and one per exiting task, into a ring
++ * the host reads from the kernel's memory. The ring comes from memblock at
++ * boot (setup_arch), so it is contiguous whatever its size, and with
++ * PAGE_OFFSET 0 its address is the host's offset.
++ *
++ * Records are built in a scratch buffer at entry (the path and argv
++ * arguments, while they are still the caller's: exec replaces them) and
++ * finished at exit (the result, the file of a returned fd, the new
++ * executable), then copied into the ring under a lock. With the ring full,
++ * a process-context writer on UP yields to the host once, which drains it;
++ * after that a record is counted as lost.
++ *
++ * What comes from user memory at entry (paths, sockaddrs) can be raced by
++ * another thread between this copy and the kernel's own. Where there is a
++ * kernel object afterwards, the record also carries it and that is the
++ * authority: the file of a returned fd, and for an exec the new
++ * executable and the argv in the new image (other threads are gone by
++ * then). For unlink, rename, mkdir and the like the host must check the
++ * file system itself (unpipe diffs the disk from a clean machine); a raced
++ * change then shows there with no record that explains it. Recording path
++ * operations from the LSM path hooks (kernel dentries) would close that.
++ *
++ * kwt_kind() is the registry. It fails closed: every syscall is recorded,
++ * with its arguments, except an explicit list of hot calls with no effect
++ * beyond the caller (or I/O on a file or socket whose open or connect is
++ * recorded). Calls that name files, fds or addresses get a kind that
++ * resolves them. A call added to the kernel later is recorded by default.
++ */
++
++#include <linux/cgroup.h>
++#include <linux/cred.h>
++#include <linux/dcache.h>
++#include <linux/fcntl.h>
++#include <linux/file.h>
++#include <linux/fs.h>
++#include <linux/fs_struct.h>
++#include <linux/init.h>
++#include <linux/log2.h>
++#include <linux/memblock.h>
++#include <linux/mm.h>
++#include <linux/pid.h>
++#include <linux/sched.h>
++#include <linux/sched/signal.h>
++#include <linux/sched/task.h>
++#include <linux/slab.h>
++#include <linux/socket.h>
++#include <linux/spinlock.h>
++#include <linux/string.h>
++#include <linux/timekeeping.h>
++#include <linux/uio.h>
++#include <linux/uaccess.h>
++#include <uapi/linux/sched.h>
++#include <asm/irq.h>
++#include <asm/kwtrace.h>
++#include <asm/ptrace.h>
++#include <asm/unistd.h>
++
++struct kw_trace kw_trace __aligned(64) = { .version = KW_TRACE_VERSION };
++
++static DEFINE_RAW_SPINLOCK(kwt_lock);
++static unsigned long kwt_mib;
++
++/*
++ * Scratch: the record, then two path buffers for building paths; with
++ * struct kwt_scratch in front, under 32 KiB (one kmalloc bucket). An exec's
++ * record is the largest: two paths, argv and the cgroup.
++ */
++#define KWT_REC_MAX	(20 * 1024)
++#define KWT_ARGV_MAX	(8 * 1024)
++#define KWT_SCRATCH	(KWT_REC_MAX + 2 * PATH_MAX)
++
++/* kwtrace=<MiB>: an early parameter, read before memblock has the memory. */
++static int __init kwt_param(char *s)
++{
++	if (!s || kstrtoul(s, 0, &kwt_mib))
++		kwt_mib = 0;
++	return 0;
++}
++early_param("kwtrace", kwt_param);
++
++/* setup_arch(), once memblock knows the memory: the ring, if asked for. */
++void __init kw_trace_setup(void)
++{
++	unsigned long size;
++	void *buf;
++
++	if (!kwt_mib)
++		return;
++	size = roundup_pow_of_two(min(kwt_mib, 1024UL) << 20);
++	buf = memblock_alloc(size, PAGE_SIZE);
++	if (!buf) {
++		pr_warn("kwtrace: no memory for a %lu MiB ring\n", size >> 20);
++		return;
++	}
++	kw_trace.data = (u64)(unsigned long)buf;
++	kw_trace.size = size;
++	pr_info("kwtrace: %lu MiB ring\n", size >> 20);
++}
++
++/* What a syscall's arguments are, for the ones recorded. */
++enum kwt_kind {
++	KWT_NONE,
++	KWT_AT,		/* a0 dirfd, a1 path */
++	KWT_AT_OPEN,	/* KWT_AT, and the returned fd's file */
++	KWT_AT2,	/* a0 dirfd, a1 path, a2 dirfd, a3 path */
++	KWT_SYMLINK,	/* a0 target, a1 dirfd, a2 path */
++	KWT_PATH,	/* a0 path */
++	KWT_PATH2,	/* a0 path, a1 path */
++	KWT_MOUNT,	/* a0 source, a1 target path, a2 type */
++	KWT_FD,		/* a0 fd */
++	KWT_EXEC,	/* a0 path; argv from the new image */
++	KWT_EXECAT,	/* a0 dirfd, a1 path; argv from the new image */
++	KWT_SOCK,	/* a0 fd, a1 sockaddr, a2 its length */
++	KWT_SENDTO,	/* a0 fd, a4 sockaddr, a5 its length; only with an address */
++	KWT_SENDMSG,	/* a0 fd, a1 msghdr: always, its address if it has one */
++	KWT_SENDMMSG,	/* a0 fd, a1 mmsghdr[a2]: always, their addresses */
++	KWT_XATTR,	/* a0 path, a1 name */
++	KWT_FXATTR,	/* a0 fd, a1 name */
++	KWT_XATTRAT,	/* a0 dirfd, a1 path, a3 name */
++	KWT_FD_OPEN,	/* a0 fd; returns an fd */
++	KWT_STR,	/* a0 string */
++	KWT_CLONE,	/* a0 flags; returns the child */
++	KWT_CLONE3,	/* a0 struct clone_args; returns the child */
++	KWT_MEMFD,	/* a0 name; returns an fd */
++	KWT_ARGS,	/* the arguments only */
++};
++
++static enum kwt_kind kwt_kind(long nr)
++{
++	switch (nr) {
++	case __NR_openat:
++	case __NR_openat2:
++		return KWT_AT_OPEN;
++	case __NR_mkdirat:
++	case __NR_mknodat:
++	case __NR_unlinkat:
++	case __NR_fchmodat:
++	case __NR_fchmodat2:
++	case __NR_fchownat:
++	case __NR_utimensat:
++	case __NR_name_to_handle_at:
++	case __NR_mount_setattr:
++	case __NR_fspick:
++		return KWT_AT;
++	case __NR_setxattr:
++	case __NR_lsetxattr:
++	case __NR_removexattr:
++	case __NR_lremovexattr:
++		return KWT_XATTR;
++	case __NR_fsetxattr:
++	case __NR_fremovexattr:
++		return KWT_FXATTR;
++	case __NR_setxattrat:
++	case __NR_removexattrat:
++		return KWT_XATTRAT;
++	case __NR_open_tree:
++		return KWT_AT_OPEN;
++	case __NR_renameat:
++	case __NR_renameat2:
++	case __NR_linkat:
++	case __NR_move_mount:
++		return KWT_AT2;
++	case __NR_symlinkat:
++		return KWT_SYMLINK;
++	case __NR_chdir:
++	case __NR_chroot:
++	case __NR_truncate:
++	case __NR_umount2:
++		return KWT_PATH;
++	case __NR_pivot_root:
++		return KWT_PATH2;
++	case __NR_mount:
++		return KWT_MOUNT;
++	case __NR_fchdir:
++	case __NR_fchmod:
++	case __NR_fchown:
++	case __NR_ftruncate:
++	case __NR_fallocate:
++	case __NR_finit_module:
++	case __NR_setns:
++		return KWT_FD;
++	case __NR_execve:
++		return KWT_EXEC;
++	case __NR_execveat:
++		return KWT_EXECAT;
++	case __NR_connect:
++	case __NR_bind:
++		return KWT_SOCK;
++	case __NR_sendto:
++		return KWT_SENDTO;
++	case __NR_sendmsg:
++		return KWT_SENDMSG;
++	case __NR_sendmmsg:
++		return KWT_SENDMMSG;
++	case __NR_open_by_handle_at:
++	case __NR_fsmount:
++	case __NR_pidfd_getfd:
++		return KWT_FD_OPEN;
++	case __NR_fsopen:
++	case __NR_delete_module:
++		return KWT_STR;
++	case __NR_clone:
++		return KWT_CLONE;
++	case __NR_clone3:
++		return KWT_CLONE3;
++	case __NR_memfd_create:
++		return KWT_MEMFD;
++	/*
++	 * Hot calls with no effect beyond the caller, or I/O on a file or
++	 * socket whose open, connect or address is recorded: not recorded.
++	 * Every other call is (fail closed: a call missing from both lists,
++	 * or added to the kernel later, shows up with its arguments).
++	 */
++	case __NR_getcwd:
++	case __NR_dup:
++	case __NR_dup3:
++	case __NR_fcntl:
++	case __NR_flock:
++	case __NR_statfs:
++	case __NR_fstatfs:
++	case __NR_faccessat:
++	case __NR_faccessat2:
++	case __NR_close:
++	case __NR_close_range:
++	case __NR_pipe2:
++	case __NR_getdents64:
++	case __NR_lseek:
++	case __NR_read:
++	case __NR_write:
++	case __NR_readv:
++	case __NR_writev:
++	case __NR_pread64:
++	case __NR_pwrite64:
++	case __NR_preadv:
++	case __NR_pwritev:
++	case __NR_preadv2:
++	case __NR_pwritev2:
++	case __NR_sendfile:
++	case __NR_splice:
++	case __NR_tee:
++	case __NR_vmsplice:
++	case __NR_copy_file_range:
++	case __NR_readahead:
++	case __NR_fadvise64:
++	case __NR_pselect6:
++	case __NR_ppoll:
++	case __NR_epoll_create1:
++	case __NR_epoll_ctl:
++	case __NR_epoll_pwait:
++	case __NR_epoll_pwait2:
++	case __NR_eventfd2:
++	case __NR_signalfd4:
++	case __NR_timerfd_create:
++	case __NR_timerfd_settime:
++	case __NR_timerfd_gettime:
++	case __NR_readlinkat:
++	case __NR_newfstatat:
++	case __NR_fstat:
++	case __NR_statx:
++	case __NR_sync:
++	case __NR_fsync:
++	case __NR_fdatasync:
++	case __NR_sync_file_range:
++	case __NR_capget:
++	case __NR_exit:
++	case __NR_exit_group:
++	case __NR_waitid:
++	case __NR_wait4:
++	case __NR_set_tid_address:
++	case __NR_futex:
++	case __NR_futex_waitv:
++	case __NR_set_robust_list:
++	case __NR_get_robust_list:
++	case __NR_rseq:
++	case __NR_membarrier:
++	case __NR_nanosleep:
++	case __NR_clock_nanosleep:
++	case __NR_clock_gettime:
++	case __NR_clock_getres:
++	case __NR_gettimeofday:
++	case __NR_getitimer:
++	case __NR_setitimer:
++	case __NR_timer_create:
++	case __NR_timer_gettime:
++	case __NR_timer_getoverrun:
++	case __NR_timer_settime:
++	case __NR_timer_delete:
++	case __NR_sched_getparam:
++	case __NR_sched_getscheduler:
++	case __NR_sched_getaffinity:
++	case __NR_sched_yield:
++	case __NR_sched_get_priority_max:
++	case __NR_sched_get_priority_min:
++	case __NR_sched_rr_get_interval:
++	case __NR_restart_syscall:
++	case __NR_sigaltstack:
++	case __NR_rt_sigsuspend:
++	case __NR_rt_sigaction:
++	case __NR_rt_sigprocmask:
++	case __NR_rt_sigpending:
++	case __NR_rt_sigtimedwait:
++	case __NR_rt_sigreturn:
++	case __NR_getpriority:
++	case __NR_times:
++	case __NR_getpgid:
++	case __NR_getsid:
++	case __NR_getgroups:
++	case __NR_uname:
++	case __NR_getrusage:
++	case __NR_umask:
++	case __NR_getcpu:
++	case __NR_sysinfo:
++	case __NR_getpid:
++	case __NR_getppid:
++	case __NR_getuid:
++	case __NR_geteuid:
++	case __NR_getgid:
++	case __NR_getegid:
++	case __NR_gettid:
++	case __NR_getresuid:
++	case __NR_getresgid:
++	case __NR_socketpair:
++	case __NR_getsockname:
++	case __NR_getpeername:
++	case __NR_getsockopt:
++	case __NR_recvfrom:
++	case __NR_recvmsg:
++	case __NR_recvmmsg:
++	case __NR_shutdown:
++	case __NR_brk:
++	case __NR_mmap:
++	case __NR_munmap:
++	case __NR_mremap:
++	case __NR_mprotect:
++	case __NR_msync:
++	case __NR_mlock:
++	case __NR_mlock2:
++	case __NR_munlock:
++	case __NR_mincore:
++	case __NR_madvise:
++	case __NR_get_mempolicy:
++	case __NR_getrandom:
++	case __NR_pidfd_open:
++	case __NR_inotify_init1:
++	case __NR_inotify_add_watch:
++	case __NR_inotify_rm_watch:
++	case __NR_getxattr:
++	case __NR_lgetxattr:
++	case __NR_fgetxattr:
++	case __NR_listxattr:
++	case __NR_llistxattr:
++	case __NR_flistxattr:
++	case __NR_getxattrat:
++	case __NR_listxattrat:
++		return KWT_NONE;
++	default:
++		return KWT_ARGS;
++	}
++}
++
++struct kwt_scratch {
++	u32 len;	/* bytes of the record so far */
++	u32 cap;
++	u8 *pa, *pb;	/* PATH_MAX each */
++	struct kw_trace_sys *sys;
++};
++
++/* Reserve a field of @len bytes; NULL (and the record marked) if it does not fit. */
++static void *kwt_field(struct kwt_scratch *s, u8 tag, u32 len)
++{
++	u32 sz = ALIGN(4 + len, 4);
++	u8 *f;
++
++	if (len > 0xffff || s->len + sz > s->cap) {
++		s->sys->h.flags |= KW_TRACE_TRUNC;
++		return NULL;
++	}
++	f = (u8 *)s->sys + s->len;
++	f[0] = tag;
++	f[1] = 0;
++	*(u16 *)(f + 2) = len;
++	memset(f + 4 + len, 0, sz - 4 - len);
++	s->len += sz;
++	s->sys->nfields++;
++	return f + 4;
++}
++
++static void kwt_bytes(struct kwt_scratch *s, u8 tag, const void *p, u32 len)
++{
++	void *f = kwt_field(s, tag, len);
++
++	if (f)
++		memcpy(f, p, len);
++}
++
++static void kwt_str(struct kwt_scratch *s, u8 tag, const char *p)
++{
++	kwt_bytes(s, tag, p, strlen(p));
++}
++
++/* @p's path from the root of its mount namespace, else as d_path() names it (pipes, sockets). */
++static char *kwt_dpath(const struct path *p, char *buf)
++{
++	char *r = d_absolute_path(p, buf, PATH_MAX);
++
++	if (IS_ERR(r))
++		r = d_path(p, buf, PATH_MAX);
++	return IS_ERR(r) ? NULL : r;
++}
++
++static void kwt_fdpath(struct kwt_scratch *s, u8 tag, long fd)
++{
++	struct fd f;
++	char *p;
++
++	if (fd < 0 || fd > INT_MAX)
++		return;
++	f = fdget(fd);
++	if (!fd_file(f))
++		return;
++	p = kwt_dpath(&fd_file(f)->f_path, s->pb);
++	fdput(f);
++	if (p)
++		kwt_str(s, tag, p);
++}
++
++/*
++ * The path the task named with @dfd and @up, made absolute: from its root
++ * for an absolute path, else from its cwd (AT_FDCWD) or the dirfd's file.
++ * Unresolved (as given) if the base cannot be named.
++ */
++static void kwt_upath(struct kwt_scratch *s, u8 tag, long dfd, const char __user *up)
++{
++	char *name = s->pa, *base;
++	struct path p;
++	long n;
++
++	if (!up) {	/* utimensat(fd, NULL, ...) */
++		kwt_fdpath(s, tag, dfd);
++		return;
++	}
++	n = strncpy_from_user(name, up, PATH_MAX);
++	if (n < 0)
++		return;
++	if (n == PATH_MAX) {
++		name[PATH_MAX - 1] = 0;
++		s->sys->h.flags |= KW_TRACE_TRUNC;
++	}
++	if (name[0] == '/') {
++		get_fs_root(current->fs, &p);
++	} else if ((int)dfd == AT_FDCWD) {
++		get_fs_pwd(current->fs, &p);
++	} else {
++		struct fd f = fdget(dfd);
++
++		if (!fd_file(f)) {
++			kwt_str(s, tag, name);
++			return;
++		}
++		p = fd_file(f)->f_path;
++		path_get(&p);
++		fdput(f);
++	}
++	base = kwt_dpath(&p, s->pb);
++	path_put(&p);
++	if (!base) {
++		kwt_str(s, tag, name);
++	} else {
++		size_t bl = strcmp(base, "/") ? strlen(base) : 0;
++		const char *rel = name[0] == '/' ? name + 1 : name;
++		size_t rl = strlen(rel);
++		u8 *f = kwt_field(s, tag, bl + (rl ? 1 + rl : (bl ? 0 : 1)));
++
++		if (f) {
++			memcpy(f, base, bl);
++			if (rl) {
++				f[bl] = '/';
++				memcpy(f + bl + 1, rel, rl);
++			} else if (!bl) {
++				f[0] = '/';
++			}
++		}
++	}
++}
++
++static void kwt_addr(struct kwt_scratch *s, const void __user *up, u64 len)
++{
++	u32 n = min_t(u64, len, 128);
++	u8 *f = n && up ? kwt_field(s, KW_TRACE_F_ADDR, n) : NULL;
++
++	if (f && copy_from_user(f, up, n))
++		memset(f, 0, n);
++}
++
++static void kwt_ustr(struct kwt_scratch *s, u8 tag, const char __user *up)
++{
++	long n;
++
++	if (!up)
++		return;
++	n = strncpy_from_user(s->pa, up, PATH_MAX);
++	if (n >= 0)
++		kwt_bytes(s, tag, s->pa, n == PATH_MAX ? PATH_MAX - 1 : n);
++}
++
++/*
++ * argv as the new image has it (what /proc/PID/cmdline shows), read right
++ * after a successful exec: the kernel's copy, which no other thread of the
++ * caller can change any more.
++ */
++static void kwt_exec_argv(struct kwt_scratch *s)
++{
++	struct mm_struct *mm = current->mm;
++	unsigned long start, end, n;
++	u8 *f;
++
++	if (!mm)
++		return;
++	spin_lock(&mm->arg_lock);
++	start = mm->arg_start;
++	end = mm->arg_end;
++	spin_unlock(&mm->arg_lock);
++	if (end <= start)
++		return;
++	n = end - start;
++	if (n > KWT_ARGV_MAX) {
++		n = KWT_ARGV_MAX;
++		s->sys->h.flags |= KW_TRACE_TRUNC;
++	}
++	f = kwt_field(s, KW_TRACE_F_ARGV, n);
++	if (!f)
++		return;
++	if (copy_from_user(f, (const void __user *)start, n))
++		memset(f, 0, n);
++	/*
++	 * No NUL after the last argument: shorten the field, which is the
++	 * record's last, and the record with it (the host steps over fields by
++	 * their length, so the padding must follow the new one).
++	 */
++	if (f[n - 1] == 0) {
++		u32 at = f - 4 - (u8 *)s->sys;
++
++		n--;
++		*(u16 *)(f - 2) = n;
++		s->len = at + ALIGN(4 + n, 4);
++		memset(f + n, 0, ALIGN(4 + n, 4) - 4 - n);
++	}
++}
++
++static void kwt_header(struct kw_trace_hdr *h, u8 type, struct task_struct *t)
++{
++	h->type = type;
++	h->tid = task_pid_nr(t);
++	h->tgid = task_tgid_nr(t);
++	h->uid = from_kuid_munged(&init_user_ns, current_euid());	/* t is current */
++	h->ns = ktime_get_ns();
++	rcu_read_lock();
++	h->cgroup = cgroup_id(task_dfl_cgroup(t));
++	rcu_read_unlock();
++}
++
++/* Copy a record into the ring. */
++static void kwt_commit(const void *rec, u32 len, bool may_yield)
++{
++	struct kw_trace *t = &kw_trace;
++	u64 size = READ_ONCE(t->size);
++	u8 *data = (u8 *)(unsigned long)t->data;
++	unsigned long fl;
++	int tries;
++
++	for (tries = 0;; tries++) {
++		u64 head, pos, room, need;
++
++		raw_spin_lock_irqsave(&kwt_lock, fl);
++		head = t->head;
++		pos = head & (size - 1);
++		room = size - pos;
++		need = len <= room ? len : room + len;
++		if (size - (head - READ_ONCE(t->tail)) >= need) {
++			if (len > room) {
++				struct kw_trace_hdr *pad = (void *)(data + pos);
++
++				pad->len = room;
++				pad->type = KW_TRACE_PAD;
++				head += room;
++				pos = 0;
++			}
++			memcpy(data + pos, rec, len);
++			smp_wmb();	/* the bytes before the head that covers them */
++			WRITE_ONCE(t->head, head + len);
++			t->records++;
++			raw_spin_unlock_irqrestore(&kwt_lock, fl);
++			return;
++		}
++		raw_spin_unlock_irqrestore(&kwt_lock, fl);
++		if (tries || !may_yield || IS_ENABLED(CONFIG_SMP) || irqs_disabled() || in_interrupt())
++			break;
++		kw_yield_now();	/* the host drains the ring */
++	}
++	raw_spin_lock_irqsave(&kwt_lock, fl);
++	t->lost++;
++	raw_spin_unlock_irqrestore(&kwt_lock, fl);
++}
++
++/*
++ * A scratch record of @type, its header filled in; NULL (counted as lost)
++ * without memory. @small: the arguments only, no fields (no path buffers).
++ */
++static struct kwt_scratch *kwt_alloc(u8 type, bool small)
++{
++	size_t size = small ? sizeof(struct kw_trace_sys) : KWT_SCRATCH;
++	struct kwt_scratch *s = kmalloc(sizeof(*s) + size, GFP_KERNEL | __GFP_NOWARN);
++
++	if (!s) {
++		unsigned long fl;
++
++		raw_spin_lock_irqsave(&kwt_lock, fl);
++		kw_trace.lost++;
++		raw_spin_unlock_irqrestore(&kwt_lock, fl);
++		return NULL;
++	}
++	s->sys = (void *)(s + 1);
++	if (small) {
++		s->pa = s->pb = NULL;
++		s->cap = sizeof(struct kw_trace_sys);
++	} else {
++		s->pa = (u8 *)s->sys + KWT_REC_MAX;
++		s->pb = s->pa + PATH_MAX;
++		s->cap = KWT_REC_MAX;
++	}
++	s->len = sizeof(struct kw_trace_sys);
++	memset(s->sys, 0, sizeof(struct kw_trace_sys));
++	kwt_header(&s->sys->h, type, current);
++	return s;
++}
++
++/* The new executable and the task's cgroup. */
++static void kwt_exe_cgroup(struct kwt_scratch *s)
++{
++	struct file *exe = get_task_exe_file(current);
++	char *p;
++
++	if (exe) {
++		p = kwt_dpath(&exe->f_path, s->pb);
++		if (p)
++			kwt_str(s, KW_TRACE_F_EXE, p);
++		fput(exe);
++	}
++	rcu_read_lock();
++	if (cgroup_path(task_dfl_cgroup(current), s->pb, PATH_MAX) > 0) {
++		rcu_read_unlock();
++		kwt_str(s, KW_TRACE_F_CGROUP, s->pb);
++	} else {
++		rcu_read_unlock();
++	}
++}
++
++/* Finish a scratch record and copy it into the ring. */
++static void kwt_finish(struct kwt_scratch *s)
++{
++	struct kw_trace_sys *sys = s->sys;
++
++	sys->h.len = ALIGN(s->len, 8);
++	memset((u8 *)sys + s->len, 0, sys->h.len - s->len);
++	kwt_commit(sys, sys->h.len, true);
++	kfree(s);
++}
++
++static bool kwt_on(void)
++{
++	return READ_ONCE(kw_trace.enabled) && READ_ONCE(kw_trace.size);
++}
++
++void *kw_trace_enter(struct pt_regs *regs, long nr)
++{
++	enum kwt_kind kind;
++	struct kwt_scratch *s;
++	u64 *a = regs->user.x;
++	int i;
++
++	if (!kwt_on() || (current->flags & PF_KTHREAD))
++		return NULL;
++	kind = kwt_kind(nr);
++	if (kind == KWT_NONE)
++		return NULL;
++	/*
++	 * send() on a connected socket: data on a recorded connect. The
++	 * address is a register, the same value the kernel goes on to use.
++	 */
++	if (kind == KWT_SENDTO && !a[4])
++		return NULL;
++	s = kwt_alloc(KW_TRACE_SYSCALL, kind == KWT_ARGS);
++	if (!s)
++		return NULL;
++	s->sys->nr = nr;
++	for (i = 0; i < 6; i++)
++		s->sys->args[i] = a[i];
++
++	switch (kind) {
++	case KWT_AT:
++	case KWT_AT_OPEN:
++		kwt_upath(s, KW_TRACE_F_PATH, a[0], (const char __user *)a[1]);
++		if (nr == __NR_openat2) {	/* its flags are in struct open_how */
++			u64 flags;
++
++			if (a[2] && !get_user(flags, (const u64 __user *)a[2]))
++				kwt_bytes(s, KW_TRACE_F_FLAGS, &flags, sizeof(flags));
++		}
++		break;
++	case KWT_AT2:
++		kwt_upath(s, KW_TRACE_F_PATH, a[0], (const char __user *)a[1]);
++		kwt_upath(s, KW_TRACE_F_PATH2, a[2], (const char __user *)a[3]);
++		break;
++	case KWT_SYMLINK:
++		kwt_ustr(s, KW_TRACE_F_TARGET, (const char __user *)a[0]);
++		kwt_upath(s, KW_TRACE_F_PATH, a[1], (const char __user *)a[2]);
++		break;
++	case KWT_PATH:
++		kwt_upath(s, KW_TRACE_F_PATH, AT_FDCWD, (const char __user *)a[0]);
++		break;
++	case KWT_PATH2:
++		kwt_upath(s, KW_TRACE_F_PATH, AT_FDCWD, (const char __user *)a[0]);
++		kwt_upath(s, KW_TRACE_F_PATH2, AT_FDCWD, (const char __user *)a[1]);
++		break;
++	case KWT_MOUNT:
++		kwt_ustr(s, KW_TRACE_F_STR, (const char __user *)a[0]);
++		kwt_upath(s, KW_TRACE_F_PATH, AT_FDCWD, (const char __user *)a[1]);
++		kwt_ustr(s, KW_TRACE_F_STR, (const char __user *)a[2]);
++		break;
++	case KWT_FD:
++		kwt_fdpath(s, KW_TRACE_F_FDPATH, a[0]);
++		break;
++	case KWT_EXEC:
++		kwt_upath(s, KW_TRACE_F_PATH, AT_FDCWD, (const char __user *)a[0]);
++		break;
++	case KWT_EXECAT:
++		kwt_upath(s, KW_TRACE_F_PATH, a[0], (const char __user *)a[1]);
++		break;
++	case KWT_SOCK:
++		kwt_fdpath(s, KW_TRACE_F_FDPATH, a[0]);
++		kwt_addr(s, (const void __user *)a[1], a[2]);
++		break;
++	case KWT_SENDTO:
++		kwt_fdpath(s, KW_TRACE_F_FDPATH, a[0]);
++		kwt_addr(s, (const void __user *)a[4], a[5]);
++		break;
++	/*
++	 * Recorded whatever the msghdr says: the kernel reads it again after
++	 * us, so a racing thread can change msg_name in between. The address
++	 * here is what it held at entry; where packets really went, the
++	 * host's network stack sees.
++	 */
++	case KWT_SENDMSG: {
++		struct user_msghdr m;
++
++		kwt_fdpath(s, KW_TRACE_F_FDPATH, a[0]);
++		if (!copy_from_user(&m, (const void __user *)a[1], sizeof(m)) && m.msg_name)
++			kwt_addr(s, m.msg_name, m.msg_namelen);
++		break;
++	}
++	case KWT_SENDMMSG: {
++		struct mmsghdr __user *v = (struct mmsghdr __user *)a[1];
++		struct user_msghdr m;
++		unsigned int n;
++
++		kwt_fdpath(s, KW_TRACE_F_FDPATH, a[0]);
++		for (n = 0; n < min_t(u64, a[2], UIO_MAXIOV); n++) {
++			if (copy_from_user(&m, &v[n].msg_hdr, sizeof(m)))
++				break;
++			if (m.msg_name)
++				kwt_addr(s, m.msg_name, m.msg_namelen);
++		}
++		break;
++	}
++	case KWT_XATTR:
++		kwt_upath(s, KW_TRACE_F_PATH, AT_FDCWD, (const char __user *)a[0]);
++		kwt_ustr(s, KW_TRACE_F_STR, (const char __user *)a[1]);
++		break;
++	case KWT_FXATTR:
++		kwt_fdpath(s, KW_TRACE_F_FDPATH, a[0]);
++		kwt_ustr(s, KW_TRACE_F_STR, (const char __user *)a[1]);
++		break;
++	case KWT_XATTRAT:
++		kwt_upath(s, KW_TRACE_F_PATH, a[0], (const char __user *)a[1]);
++		kwt_ustr(s, KW_TRACE_F_STR, (const char __user *)a[3]);
++		break;
++	case KWT_FD_OPEN:
++		kwt_fdpath(s, KW_TRACE_F_FDPATH, a[0]);
++		break;
++	case KWT_STR:
++		kwt_ustr(s, KW_TRACE_F_STR, (const char __user *)a[0]);
++		break;
++	case KWT_CLONE3: {
++		u64 flags;
++
++		if (a[0] && !get_user(flags, &((struct clone_args __user *)a[0])->flags))
++			kwt_bytes(s, KW_TRACE_F_FLAGS, &flags, sizeof(flags));
++		break;
++	}
++	case KWT_MEMFD:
++		kwt_ustr(s, KW_TRACE_F_STR, (const char __user *)a[0]);
++		break;
++	default:
++		break;
++	}
++	return s;
++}
++
++void kw_trace_exit(void *rec, struct pt_regs *regs, long ret)
++{
++	struct kwt_scratch *s = rec;
++	struct kw_trace_sys *sys;
++
++	if (!s)
++		return;
++	sys = s->sys;
++	sys->ret = ret;
++	sys->dur_ns = ktime_get_ns() - sys->h.ns;
++	switch (kwt_kind(sys->nr)) {
++	case KWT_AT_OPEN:
++	case KWT_MEMFD:
++	case KWT_FD_OPEN:
++		if (ret >= 0)
++			kwt_fdpath(s, KW_TRACE_F_FDPATH, ret);
++		break;
++	case KWT_EXEC:
++	case KWT_EXECAT:
++		if (ret == 0) {
++			kwt_exec_argv(s);
++			kwt_exe_cgroup(s);
++		}
++		break;
++	case KWT_CLONE:
++	case KWT_CLONE3:
++		if (ret > 0) {
++			struct task_struct *c;
++			u32 ids[2] = { 0, 0 };
++
++			rcu_read_lock();
++			c = find_task_by_vpid(ret);
++			if (c) {
++				ids[0] = task_pid_nr(c);
++				ids[1] = task_tgid_nr(c);
++			}
++			rcu_read_unlock();
++			kwt_bytes(s, KW_TRACE_F_CHILD, ids, sizeof(ids));
++		}
++		break;
++	default:
++		break;
++	}
++	kwt_finish(s);
++}
++
++/* setup_new_exec() of every exec (arch_setup_new_exec), the kernel's own included. */
++void kw_trace_exec(void)
++{
++	struct kwt_scratch *s;
++
++	if (!kwt_on())
++		return;
++	s = kwt_alloc(KW_TRACE_EXEC, false);
++	if (!s)
++		return;
++	kwt_exe_cgroup(s);
++	kwt_finish(s);
++}
++
++/* do_exit() of every task (HAVE_EXIT_THREAD): its exit status. */
++void exit_thread(struct task_struct *tsk)
++{
++	struct kw_trace_exit e = {};
++
++	if (!kwt_on() || (tsk->flags & PF_KTHREAD))
++		return;
++	kwt_header(&e.h, KW_TRACE_EXIT, tsk);
++	e.h.len = sizeof(e);
++	e.code = tsk->exit_code;
++	e.group_dead = !atomic_read(&tsk->signal->live);
++	kwt_commit(&e, sizeof(e), true);
++}
+diff --git a/arch/wasm/kernel/process.c b/arch/wasm/kernel/process.c
+index 1a63b4ef8..2d1a9417f 100644
+--- a/arch/wasm/kernel/process.c
++++ b/arch/wasm/kernel/process.c
+@@ -23,6 +23,7 @@
+ #include <linux/seq_file.h>
+ #include <linux/sizes.h>
+ #include <linux/slab.h>
++#include <asm/kwtrace.h>
+ #include <asm/entry.h>
+ #include <asm/kw_emu.h>
+ #include <asm/kwcpu.h>
+@@ -480,6 +481,8 @@ void arch_setup_new_exec(void)
+ 	struct mm_struct *mm = current->mm;
+ 	unsigned long gap;
+ 
++	kw_trace_exec();
++
+ 	if ((current->flags & PF_RANDOMIZE) || !mm_flags_test(MMF_TOPDOWN, mm))
+ 		return;
+ 	gap = STACK_TOP - mm->mmap_base;
+diff --git a/arch/wasm/kernel/setup.c b/arch/wasm/kernel/setup.c
+index 6b58421e0..9e97dd225 100644
+--- a/arch/wasm/kernel/setup.c
++++ b/arch/wasm/kernel/setup.c
+@@ -6,6 +6,7 @@
+ #include <linux/module.h>
+ #include <linux/mm.h>
+ #include <linux/sched/task.h>
++#include <asm/kwtrace.h>
+ #include <asm/processor.h>
+ #include <asm/random.h>
+ #include <asm/sections.h>
+@@ -56,6 +57,7 @@ void __init setup_arch(char **cmdline_p)
+ #ifdef CONFIG_BLK_DEV_INITRD
+ 	wasm_load_initrd();
+ #endif
++	kw_trace_setup();
+ 
+ 	max_pfn = PFN_DOWN(memory_end);
+ 	min_low_pfn = PFN_DOWN(memory_start);
+diff --git a/arch/wasm/kernel/traps.c b/arch/wasm/kernel/traps.c
+index a888239ae..77b2bf4bc 100644
+--- a/arch/wasm/kernel/traps.c
++++ b/arch/wasm/kernel/traps.c
+@@ -19,6 +19,7 @@
+ #include <asm/kw_emu.h>
+ #include <asm/kwcpu.h>
+ #include <asm/kwprof.h>
++#include <asm/kwtrace.h>
+ #include <asm/park.h>
+ #include <asm/syscall.h>
+ #include <asm/tlbflush.h>
+@@ -67,8 +68,12 @@ static void do_syscall(struct pt_regs *regs)
+ 	if (syscall_enter_from_user_mode_randomize_stack(regs, &nr) &&
+ 	    nr != NO_SYSCALL) {
+ 		if (nr >= 0 && nr < NR_syscalls) {
++			/* After ptrace and seccomp: what really runs, with its final arguments. */
++			void *rec = kw_trace_enter(regs, nr);
++
+ 			nr = array_index_nospec(nr, NR_syscalls);
+ 			regs->user.x[0] = ((syscall_t)sys_call_table[nr])(regs);
++			kw_trace_exit(rec, regs, regs->user.x[0]);
+ 		} else {
+ 			regs->user.x[0] = -ENOSYS;
+ 		}

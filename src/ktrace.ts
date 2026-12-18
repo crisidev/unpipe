@@ -1,0 +1,388 @@
+// Read the kernel's syscall trace (kernel/patches: kwtrace) from its memory
+// and turn it into a Trace (src/trace.ts). The kernel writes a record per
+// syscall outside its hot list into a ring in kernel memory; the host finds
+// the ring by the exported symbol kw_trace and drains it. Guest user space
+// cannot see it, stop it or write to it.
+import type { Proc, Trace } from "./trace.ts";
+
+// struct kw_trace (asm/kwtrace.h)
+const VERSION = 1;
+const T_VERSION = 0, T_ENABLED = 4, T_SIZE = 8, T_DATA = 16, T_HEAD = 24, T_TAIL = 32, T_LOST = 40, T_RECORDS = 48;
+// struct kw_trace_hdr, kw_trace_sys, kw_trace_exit
+const H_LEN = 0, H_TYPE = 2, H_FLAGS = 3, H_TID = 4, H_TGID = 8, H_UID = 12, H_NS = 16;
+const S_NR = 32, S_NFIELDS = 36, S_RET = 48, S_ARGS = 56, S_FIELDS = 104;
+const E_CODE = 32, E_GROUP_DEAD = 36;
+const TYPE_PAD = 0, TYPE_SYSCALL = 1, TYPE_EXIT = 2, TYPE_EXEC = 3;
+const FLAG_TRUNC = 1;
+const F = { PATH: 1, PATH2: 2, TARGET: 3, ARGV: 4, ADDR: 5, FDPATH: 6, EXE: 7, CGROUP: 8, CHILD: 9, STR: 10, FLAGS: 11 } as const;
+
+/** arm64's (asm-generic) syscall numbers (include/uapi/asm-generic/unistd.h, Linux 7.3). */
+const NAMES: Record<number, string> = {
+  0: "io_setup", 1: "io_destroy", 2: "io_submit", 3: "io_cancel", 4: "io_getevents", 5: "setxattr",
+  6: "lsetxattr", 7: "fsetxattr", 8: "getxattr", 9: "lgetxattr", 10: "fgetxattr", 11: "listxattr",
+  12: "llistxattr", 13: "flistxattr", 14: "removexattr", 15: "lremovexattr", 16: "fremovexattr", 17: "getcwd",
+  18: "lookup_dcookie", 19: "eventfd2", 20: "epoll_create1", 21: "epoll_ctl", 22: "epoll_pwait", 23: "dup",
+  24: "dup3", 25: "fcntl", 26: "inotify_init1", 27: "inotify_add_watch", 28: "inotify_rm_watch", 29: "ioctl",
+  30: "ioprio_set", 31: "ioprio_get", 32: "flock", 33: "mknodat", 34: "mkdirat", 35: "unlinkat",
+  36: "symlinkat", 37: "linkat", 38: "renameat", 39: "umount2", 40: "mount", 41: "pivot_root",
+  42: "nfsservctl", 43: "statfs", 44: "fstatfs", 45: "truncate", 46: "ftruncate", 47: "fallocate",
+  48: "faccessat", 49: "chdir", 50: "fchdir", 51: "chroot", 52: "fchmod", 53: "fchmodat", 54: "fchownat",
+  55: "fchown", 56: "openat", 57: "close", 58: "vhangup", 59: "pipe2", 60: "quotactl", 61: "getdents64",
+  62: "lseek", 63: "read", 64: "write", 65: "readv", 66: "writev", 67: "pread64", 68: "pwrite64", 69: "preadv",
+  70: "pwritev", 71: "sendfile", 72: "pselect6", 73: "ppoll", 74: "signalfd4", 75: "vmsplice", 76: "splice",
+  77: "tee", 78: "readlinkat", 79: "fstatat", 80: "fstat", 81: "sync", 82: "fsync", 83: "fdatasync",
+  84: "sync_file_range", 85: "timerfd_create", 86: "timerfd_settime", 87: "timerfd_gettime", 88: "utimensat",
+  89: "acct", 90: "capget", 91: "capset", 92: "personality", 93: "exit", 94: "exit_group", 95: "waitid",
+  96: "set_tid_address", 97: "unshare", 98: "futex", 99: "set_robust_list", 100: "get_robust_list",
+  101: "nanosleep", 102: "getitimer", 103: "setitimer", 104: "kexec_load", 105: "init_module",
+  106: "delete_module", 107: "timer_create", 108: "timer_gettime", 109: "timer_getoverrun",
+  110: "timer_settime", 111: "timer_delete", 112: "clock_settime", 113: "clock_gettime", 114: "clock_getres",
+  115: "clock_nanosleep", 116: "syslog", 117: "ptrace", 118: "sched_setparam", 119: "sched_setscheduler",
+  120: "sched_getscheduler", 121: "sched_getparam", 122: "sched_setaffinity", 123: "sched_getaffinity",
+  124: "sched_yield", 125: "sched_get_priority_max", 126: "sched_get_priority_min",
+  127: "sched_rr_get_interval", 128: "restart_syscall", 129: "kill", 130: "tkill", 131: "tgkill",
+  132: "sigaltstack", 133: "rt_sigsuspend", 134: "rt_sigaction", 135: "rt_sigprocmask", 136: "rt_sigpending",
+  137: "rt_sigtimedwait", 138: "rt_sigqueueinfo", 139: "rt_sigreturn", 140: "setpriority", 141: "getpriority",
+  142: "reboot", 143: "setregid", 144: "setgid", 145: "setreuid", 146: "setuid", 147: "setresuid",
+  148: "getresuid", 149: "setresgid", 150: "getresgid", 151: "setfsuid", 152: "setfsgid", 153: "times",
+  154: "setpgid", 155: "getpgid", 156: "getsid", 157: "setsid", 158: "getgroups", 159: "setgroups",
+  160: "uname", 161: "sethostname", 162: "setdomainname", 163: "getrlimit", 164: "setrlimit", 165: "getrusage",
+  166: "umask", 167: "prctl", 168: "getcpu", 169: "gettimeofday", 170: "settimeofday", 171: "adjtimex",
+  172: "getpid", 173: "getppid", 174: "getuid", 175: "geteuid", 176: "getgid", 177: "getegid", 178: "gettid",
+  179: "sysinfo", 180: "mq_open", 181: "mq_unlink", 182: "mq_timedsend", 183: "mq_timedreceive",
+  184: "mq_notify", 185: "mq_getsetattr", 186: "msgget", 187: "msgctl", 188: "msgrcv", 189: "msgsnd",
+  190: "semget", 191: "semctl", 192: "semtimedop", 193: "semop", 194: "shmget", 195: "shmctl", 196: "shmat",
+  197: "shmdt", 198: "socket", 199: "socketpair", 200: "bind", 201: "listen", 202: "accept", 203: "connect",
+  204: "getsockname", 205: "getpeername", 206: "sendto", 207: "recvfrom", 208: "setsockopt", 209: "getsockopt",
+  210: "shutdown", 211: "sendmsg", 212: "recvmsg", 213: "readahead", 214: "brk", 215: "munmap", 216: "mremap",
+  217: "add_key", 218: "request_key", 219: "keyctl", 220: "clone", 221: "execve", 222: "mmap",
+  223: "fadvise64", 224: "swapon", 225: "swapoff", 226: "mprotect", 227: "msync", 228: "mlock", 229: "munlock",
+  230: "mlockall", 231: "munlockall", 232: "mincore", 233: "madvise", 234: "remap_file_pages", 235: "mbind",
+  236: "get_mempolicy", 237: "set_mempolicy", 238: "migrate_pages", 239: "move_pages",
+  240: "rt_tgsigqueueinfo", 241: "perf_event_open", 242: "accept4", 243: "recvmmsg",
+  244: "arch_specific_syscall", 260: "wait4", 261: "prlimit64", 262: "fanotify_init", 263: "fanotify_mark",
+  264: "name_to_handle_at", 265: "open_by_handle_at", 266: "clock_adjtime", 267: "syncfs", 268: "setns",
+  269: "sendmmsg", 270: "process_vm_readv", 271: "process_vm_writev", 272: "kcmp", 273: "finit_module",
+  274: "sched_setattr", 275: "sched_getattr", 276: "renameat2", 277: "seccomp", 278: "getrandom",
+  279: "memfd_create", 280: "bpf", 281: "execveat", 282: "userfaultfd", 283: "membarrier", 284: "mlock2",
+  285: "copy_file_range", 286: "preadv2", 287: "pwritev2", 288: "pkey_mprotect", 289: "pkey_alloc",
+  290: "pkey_free", 291: "statx", 292: "io_pgetevents", 293: "rseq", 294: "kexec_file_load",
+  403: "clock_gettime64", 404: "clock_settime64", 405: "clock_adjtime64", 406: "clock_getres_time64",
+  407: "clock_nanosleep_time64", 408: "timer_gettime64", 409: "timer_settime64", 410: "timerfd_gettime64",
+  411: "timerfd_settime64", 412: "utimensat_time64", 413: "pselect6_time64", 414: "ppoll_time64",
+  416: "io_pgetevents_time64", 417: "recvmmsg_time64", 418: "mq_timedsend_time64",
+  419: "mq_timedreceive_time64", 420: "semtimedop_time64", 421: "rt_sigtimedwait_time64", 422: "futex_time64",
+  423: "sched_rr_get_interval_time64", 424: "pidfd_send_signal", 425: "io_uring_setup", 426: "io_uring_enter",
+  427: "io_uring_register", 428: "open_tree", 429: "move_mount", 430: "fsopen", 431: "fsconfig",
+  432: "fsmount", 433: "fspick", 434: "pidfd_open", 435: "clone3", 436: "close_range", 437: "openat2",
+  438: "pidfd_getfd", 439: "faccessat2", 440: "process_madvise", 441: "epoll_pwait2", 442: "mount_setattr",
+  443: "quotactl_fd", 444: "landlock_create_ruleset", 445: "landlock_add_rule", 446: "landlock_restrict_self",
+  447: "memfd_secret", 448: "process_mrelease", 449: "futex_waitv", 450: "set_mempolicy_home_node",
+  451: "cachestat", 452: "fchmodat2", 453: "map_shadow_stack", 454: "futex_wake", 455: "futex_wait",
+  456: "futex_requeue", 457: "statmount", 458: "listmount", 459: "lsm_get_self_attr", 460: "lsm_set_self_attr",
+  461: "lsm_list_modules", 462: "mseal", 463: "setxattrat", 464: "getxattrat", 465: "listxattrat",
+  466: "removexattrat", 467: "open_tree_attr", 468: "file_getattr", 469: "file_setattr", 470: "listns",
+  471: "rseq_slice_yield", 472: "fchroot", 473: "syscalls",
+};
+
+const O_WRONLY = 1, O_RDWR = 2, O_CREAT = 0o100, O_TRUNC = 0o1000;
+const SIGNALS = ["", "SIGHUP", "SIGINT", "SIGQUIT", "SIGILL", "SIGTRAP", "SIGABRT", "SIGBUS", "SIGFPE", "SIGKILL", "SIGUSR1",
+  "SIGSEGV", "SIGUSR2", "SIGPIPE", "SIGALRM", "SIGTERM", "SIGSTKFLT", "SIGCHLD", "SIGCONT", "SIGSTOP", "SIGTSTP",
+  "SIGTTIN", "SIGTTOU", "SIGURG", "SIGXCPU", "SIGXFSZ", "SIGVTALRM", "SIGPROF", "SIGWINCH", "SIGIO", "SIGPWR", "SIGSYS"];
+
+/** What createKernel's low-level Kernel offers (vm.kernel). */
+export interface TracedKernel {
+  memory: WebAssembly.Memory;
+  exports: WebAssembly.Exports | undefined;
+}
+
+interface Fields {
+  [tag: number]: Uint8Array[];
+}
+
+const dec = new TextDecoder();
+const str = (b?: Uint8Array) => (b ? dec.decode(b) : undefined);
+
+/** A recorded syscall the Trace model has no place for (mounts, credentials, signals...). */
+const OTHER_MAX = 100_000;
+
+export interface OtherOp {
+  pid: number;
+  t: string;
+  name: string;
+  ret: number;
+  args: string[];
+  paths: string[];
+}
+
+export class KernelTrace {
+  readonly trace: Trace & { other: OtherOp[]; counts: Map<string, number> } = {
+    procs: new Map(),
+    files: [],
+    connects: [],
+    other: [],
+    counts: new Map(),
+  };
+  /** Records past OTHER_MAX, counted in trace.counts but not kept. */
+  otherDropped = 0;
+  /** Records the kernel dropped (ring full after a yield, or no memory). */
+  lost = 0;
+  /** Records with a field cut short. */
+  truncated = 0;
+  records = 0;
+  /** Called once, when the script's shell (the process that exec'd with the nonce) exits. */
+  onRootExit?: () => void;
+  readonly #k: TracedKernel;
+  readonly #addr: number;
+  readonly #marker: string;
+  #rootExited = false;
+  /** Execs the kernel saw (KW_TRACE_EXEC) whose exec syscall record has not come (yet). */
+  readonly #pending = new Map<number, { path: string; cgroup?: string; t: string }>();
+
+  /** `marker`: an argv entry only the run's wrapper has; the process that execs with it is the root. */
+  constructor(k: TracedKernel, marker: string) {
+    const addr = KernelTrace.find(k);
+    if (addr === undefined) throw new Error("this kernel has no kwtrace ring (build it with nix build .#unkernel, boot with kwtrace=<MiB>)");
+    this.#k = k;
+    this.#addr = addr;
+    this.#marker = marker;
+  }
+
+  /** Address of struct kw_trace, if the kernel has one with a ring. */
+  static find(k: TracedKernel): number | undefined {
+    const g = k.exports?.kw_trace;
+    if (!(g instanceof WebAssembly.Global)) return undefined;
+    const addr = Number(g.value);
+    const dv = new DataView(k.memory.buffer);
+    if (dv.getUint32(addr + T_VERSION, true) !== VERSION || dv.getUint32(addr + T_SIZE, true) === 0) return undefined;
+    return addr;
+  }
+
+  enable(on: boolean): void {
+    new DataView(this.#k.memory.buffer).setUint32(this.#addr + T_ENABLED, on ? 1 : 0, true);
+  }
+
+  /** Read every record the kernel has written since the last drain. */
+  drain(): void {
+    const buf = this.#k.memory.buffer;
+    const dv = new DataView(buf);
+    const a = this.#addr;
+    const size = dv.getUint32(a + T_SIZE, true);
+    const data = Number(dv.getBigUint64(a + T_DATA, true));
+    const head = dv.getBigUint64(a + T_HEAD, true);
+    let tail = dv.getBigUint64(a + T_TAIL, true);
+    const mask = BigInt(size - 1);
+    while (tail < head) {
+      const at = data + Number(tail & mask);
+      const len = dv.getUint16(at + H_LEN, true);
+      if (len === 0) throw new Error("kwtrace: a record of length 0 (corrupt ring)");
+      const type = dv.getUint8(at + H_TYPE);
+      if (type !== TYPE_PAD) this.#record(dv, buf, at, type);
+      tail += BigInt(len);
+    }
+    dv.setBigUint64(a + T_TAIL, tail, true);
+    this.lost = Number(dv.getBigUint64(a + T_LOST, true));
+    this.records = Number(dv.getBigUint64(a + T_RECORDS, true));
+  }
+
+  #flushPending(tid: number): void {
+    const e = this.#pending.get(tid);
+    if (!e) return;
+    this.#pending.delete(tid);
+    const p = this.#proc(tid);
+    p.execs.push({ path: e.path, argv: [e.path], t: e.t, byKernel: true });
+    p.cgroup = e.cgroup ?? p.cgroup;
+  }
+
+  /** After the last drain: settle execs still waiting for their syscall record. */
+  finish(): void {
+    for (const tid of [...this.#pending.keys()]) this.#flushPending(tid);
+  }
+
+  /** Processes under the root that had not exited by the last drain. */
+  alive(): number[] {
+    const root = this.trace.root;
+    if (root === undefined) return [];
+    const under = (p: Proc): boolean => {
+      for (let q: Proc | undefined = p, n = 0; q && n < 1000; q = q.ppid !== undefined ? this.trace.procs.get(q.ppid) : undefined, n++)
+        if (q.pid === root) return true;
+      return false;
+    };
+    return [...this.trace.procs.values()].filter((p) => !p.thread && !p.exit && under(p)).map((p) => p.pid);
+  }
+
+  #proc(pid: number): Proc {
+    let p = this.trace.procs.get(pid);
+    if (!p) this.trace.procs.set(pid, (p = { pid, thread: false, execs: [] }));
+    return p;
+  }
+
+  #record(dv: DataView, buf: ArrayBufferLike, at: number, type: number): void {
+    const tid = dv.getUint32(at + H_TID, true);
+    const tgid = dv.getUint32(at + H_TGID, true);
+    const t = (Number(dv.getBigUint64(at + H_NS, true)) / 1e9).toFixed(6);
+    if (dv.getUint8(at + H_FLAGS) & FLAG_TRUNC) this.truncated++;
+    const p = this.#proc(tid);
+    p.uid ??= dv.getUint32(at + H_UID, true);
+    if (tid !== tgid) p.thread = true;
+    const nr = type === TYPE_SYSCALL ? dv.getUint32(at + S_NR, true) : -1;
+    // An exec the kernel saw with no exec syscall after it: the kernel
+    // started this program itself (a usermode helper). Keep it as an exec.
+    const execSyscall = NAMES[nr] === "execve" || NAMES[nr] === "execveat";
+    if (!execSyscall) this.#flushPending(tid);
+
+    if (type === TYPE_EXIT) {
+      const status = dv.getInt32(at + E_CODE, true);
+      const sig = status & 0x7f;
+      p.exit = sig ? { signal: SIGNALS[sig] ?? `signal ${sig}`, t } : { code: (status >> 8) & 0xff, t };
+      if (tid === this.trace.root && dv.getUint32(at + E_GROUP_DEAD, true) && !this.#rootExited) {
+        this.#rootExited = true;
+        this.onRootExit?.();
+      }
+      return;
+    }
+    if (type !== TYPE_SYSCALL && type !== TYPE_EXEC) return;
+
+    const nfields = dv.getUint32(at + S_NFIELDS, true);
+    const ret = Number(dv.getBigInt64(at + S_RET, true));
+    const args = Array.from({ length: 6 }, (_, i) => dv.getBigUint64(at + S_ARGS + 8 * i, true));
+    const fields: Fields = {};
+    let off = at + S_FIELDS;
+    for (let i = 0; i < nfields; i++) {
+      const tag = dv.getUint8(off);
+      const flen = dv.getUint16(off + 2, true);
+      // Copy: the ring is reused once the tail moves.
+      (fields[tag] ??= []).push(new Uint8Array(buf, off + 4, flen).slice());
+      off += (4 + flen + 3) & ~3;
+    }
+    const f1 = (tag: number) => fields[tag]?.[0];
+    if (type === TYPE_EXEC) {
+      const exe = str(f1(F.EXE));
+      if (exe) this.#pending.set(tid, { path: exe, cgroup: str(f1(F.CGROUP)), t });
+      return;
+    }
+    const path = str(f1(F.PATH));
+    const path2 = str(f1(F.PATH2));
+    const fdpath = str(f1(F.FDPATH));
+    const ok = ret >= 0;
+    const name = NAMES[nr] ?? `syscall_${nr}`;
+    this.trace.counts.set(name, (this.trace.counts.get(name) ?? 0) + 1);
+    const mode = (m: bigint) => `0${(Number(m) & 0o7777).toString(8)}`;
+    const push = (op: Trace["files"][number]["op"], file: string | undefined, extra: { from?: string; mode?: string } = {}) => {
+      if (ok && file) this.trace.files.push({ pid: tid, t, op, path: file, ...extra });
+    };
+
+    switch (name) {
+      case "clone":
+      case "clone3": {
+        const child = f1(F.CHILD);
+        if (!ok || !child || child.length < 8) return;
+        const cv = new DataView(child.buffer, child.byteOffset, 8);
+        const c = this.#proc(cv.getUint32(0, true));
+        c.ppid = tid;
+        c.thread = cv.getUint32(4, true) === tgid;
+        c.start = t;
+        return;
+      }
+      case "execve":
+      case "execveat": {
+        if (!ok) return;
+        this.#pending.delete(tid);
+        const argv = (str(f1(F.ARGV)) ?? "").split("\0");
+        p.execs.push({ path: str(f1(F.EXE)) ?? path ?? "?", argv, t });
+        p.cgroup = str(f1(F.CGROUP)) ?? p.cgroup;
+        if (this.trace.root === undefined && argv.includes(this.#marker)) this.trace.root = tid;
+        return;
+      }
+      case "openat":
+      case "openat2": {
+        const fl = f1(F.FLAGS);
+        const flags = Number(fl && fl.length >= 8 ? new DataView(fl.buffer, fl.byteOffset, 8).getBigUint64(0, true) : args[2]);
+        if (flags & (O_WRONLY | O_RDWR | O_CREAT | O_TRUNC)) push(flags & O_CREAT ? "create" : "write", fdpath ?? path);
+        return;
+      }
+      case "unlinkat":
+        push("unlink", path);
+        return;
+      case "renameat":
+      case "renameat2":
+        push("rename", path2, { from: path });
+        return;
+      case "linkat":
+        push("link", path2, { from: path });
+        return;
+      case "mkdirat":
+        push("mkdir", path, { mode: mode(args[2]) });
+        return;
+      case "mknodat":
+        push("create", path, { mode: mode(args[2]) });
+        return;
+      case "symlinkat":
+        push("symlink", path, { from: str(f1(F.TARGET)) });
+        return;
+      case "fchmodat":
+      case "fchmodat2":
+        push("chmod", path, { mode: mode(args[2]) });
+        return;
+      case "fchmod":
+        push("chmod", fdpath, { mode: mode(args[1]) });
+        return;
+      case "fchownat":
+        push("chown", path);
+        return;
+      case "fchown":
+        push("chown", fdpath);
+        return;
+      case "truncate":
+        push("write", path);
+        return;
+      case "connect": {
+        const sa = f1(F.ADDR);
+        const d = sa ? decodeSockaddr(sa) : undefined;
+        if (!d) return;
+        this.trace.connects.push({ pid: tid, t, ...d, result: String(ret) });
+        return;
+      }
+      case "chdir":
+      case "fchdir":
+        return;
+      default:
+        // The kernel records every call outside its hot list: keep the
+        // first OTHER_MAX whole, count them all.
+        if (this.trace.other.length >= OTHER_MAX) {
+          this.otherDropped++;
+          return;
+        }
+        this.trace.other.push({
+          pid: tid,
+          t,
+          name,
+          ret,
+          args: args.map((x) => `0x${x.toString(16)}`),
+          paths: [path, path2, fdpath, str(f1(F.TARGET)), ...(fields[F.STR] ?? []).map((b) => dec.decode(b))].filter(
+            (x): x is string => x !== undefined,
+          ),
+        });
+    }
+  }
+}
+
+function decodeSockaddr(b: Uint8Array): { family: string; host?: string; port?: number; path?: string } | undefined {
+  if (b.length < 2) return undefined;
+  const dv = new DataView(b.buffer, b.byteOffset, b.length);
+  const fam = dv.getUint16(0, true);
+  if (fam === 0) return undefined; // AF_UNSPEC: a disconnect
+  if (fam === 2 && b.length >= 8) return { family: "AF_INET", port: dv.getUint16(2, false), host: [...b.subarray(4, 8)].join(".") };
+  if (fam === 10 && b.length >= 24) {
+    const groups = Array.from({ length: 8 }, (_, i) => dv.getUint16(8 + 2 * i, false).toString(16));
+    return { family: "AF_INET6", port: dv.getUint16(2, false), host: groups.join(":") };
+  }
+  if (fam === 1) {
+    const raw = b.subarray(2);
+    const abstract = raw[0] === 0;
+    const body = abstract ? raw.subarray(1) : raw;
+    const nul = body.indexOf(0);
+    return { family: "AF_UNIX", path: (abstract ? "@" : "") + dec.decode(nul >= 0 ? body.subarray(0, nul) : body) };
+  }
+  return { family: `AF_${fam}` };
+}

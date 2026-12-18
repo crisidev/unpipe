@@ -1,7 +1,7 @@
 // The report: what ran, what changed, where it connected, and what stands out.
-import type { Change } from "./fsdiff.ts";
+import { type Change, runNoise } from "./fsdiff.ts";
 import type { Connection, Lookup } from "./net.ts";
-import { procExe } from "./strace.ts";
+import { procExe } from "./trace.ts";
 import type { RunResult } from "./vm.ts";
 
 export const SCHEMA = 1;
@@ -109,14 +109,32 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
   // apart: a traced chmod must not take the credit for an untraced write.
   const contentBy = new Map<string, string>();
   const metaBy = new Map<string, string>();
+  // Files the trace saw made, under the names they have at the end.
+  const made = new Set<string>();
   for (const f of trace.files) {
+    if (f.op === "create") made.add(f.path);
+    if (f.op === "rename" && f.from) {
+      if (made.delete(f.from)) made.add(f.path);
+      for (const p of [...made]) if (p.startsWith(f.from + "/")) {
+        made.delete(p);
+        made.add(f.path + p.slice(f.from.length));
+      }
+    }
     const exe = procExe(trace, f.pid);
     if (!exe) continue;
     const who = `${exe.split("/").pop()} (pid ${f.pid})`;
     if (f.op === "chmod" || f.op === "chown") metaBy.set(f.path, who);
     else {
       contentBy.set(f.path, who);
-      if (f.from && (f.op === "rename")) contentBy.set(f.from, who);
+      if (f.from && f.op === "rename") {
+        contentBy.set(f.from, who);
+        // A directory moved into place (k3s unpacks into …-tmp, then
+        // renames): what was made under the old name now lives under the
+        // new one. The trace is in order, so earlier changes are known.
+        const under = f.from + "/";
+        for (const by of [contentBy, metaBy])
+          for (const [p, w] of [...by]) if (p.startsWith(under)) by.set(f.path + p.slice(f.from.length), w);
+      }
     }
   }
   // systemctl enable/mask/set-default ask PID 1, which makes the symlinks:
@@ -137,8 +155,8 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
   const modified = r.fs.modified.map(({ src: _src, ...c }) => ({ ...c, by: attribute(c) }));
   const deleted = r.fs.deleted.map((path) => ({ path, by: contentBy.get(path) ?? viaSystemd({ path }) }));
   const final = new Set([...created, ...modified].map((c) => c.path));
-  const transient = [...new Set(trace.files.filter((f) => f.op === "create" && !final.has(f.path)).map((f) => f.path))]
-    .filter((p) => !p.startsWith("/dev/") && !p.startsWith("/proc/"))
+  const transient = [...made].filter((p) => !final.has(p))
+    .filter((p) => !/^\/(dev|proc|sys)\//.test(p) && !runNoise(p))
     .sort();
 
   const findings: Finding[] = [];
@@ -157,9 +175,14 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
 
   // Kernel settings: writes to sysctl files under any procfs mount (not only
   // /proc), or to sysfs; and any change in the values read after the run.
+  // systemd (PID 1) writing cgroupfs is it placing services, the script's
+  // or not: its units are reported on their own.
   const SYSCTL = /(^|\/)sys\/(kernel|vm|fs|net|dev|abi|user|debug)\/|^\/sys\//;
+  const serviceManager = (f: { pid: number; path: string }) => f.pid === 1 && f.path.startsWith("/sys/fs/cgroup/");
   add("warn", "kernel.tunables", "changes kernel settings", [
-    ...new Set(trace.files.filter((f) => (f.op === "write" || f.op === "create") && SYSCTL.test(f.path)).map((f) => f.path)),
+    ...new Set(
+      trace.files.filter((f) => (f.op === "write" || f.op === "create") && SYSCTL.test(f.path) && !serviceManager(f)).map((f) => f.path),
+    ),
     ...(r.runtime?.tunables ?? []).map((t) => `${t.name}: ${JSON.stringify(t.before)} → ${JSON.stringify(t.after)} (read in the run VM)`),
   ]);
   add(
@@ -168,19 +191,19 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
     "mounts file systems (their contents are not in the file diff)",
     (r.runtime?.mountsAdded ?? []).map((m) => `${m.fstype} on ${m.point} (read in the run VM)`),
   );
-  // A change the trace cannot attribute was made by a process strace never
-  // saw: the kernel's helpers (core_pattern, modprobe), or anything after the
-  // recording broke off. Only the clean machine's disk listing shows it.
-  // Services systemd started run outside the trace (until it moves into the
-  // kernel): their changes show up as untraced.
+  // The kernel traces the whole machine, so a change it cannot attribute
+  // raced past a recorded path (another thread rewrote it between the
+  // kernel's copy and ours), or came after the recording ended (a service
+  // still running past the grace period). Only the clean machine's disk
+  // listing shows it.
   const units = r.runtime?.units ?? [];
   add(
     "notice",
     "services.units",
-    "starts or changes systemd units (they run outside the trace: their file changes show as untraced)",
+    "starts or changes systemd units (they keep running after the script; the trace covers them for the grace period)",
     units.map((u) => `${u.unit}: ${u.before} → ${u.after} (read in the run VM)`),
   );
-  add("warn", "files.untraced", "changes files from a process the trace did not see", [
+  add("warn", "files.untraced", "changes files the trace has no record of", [
     ...[...created, ...modified].filter((c) => c.type !== "d" && !c.by).map((c) => c.path),
     ...deleted.filter((d) => !d.by).map((d) => `${d.path} (deleted)`),
   ]);
@@ -205,6 +228,14 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
 
   const ran = (re: RegExp) =>
     processes.filter((p) => p.exe && re.test(p.exe.split("/").pop()!)).map((p) => (p.argv ?? [p.exe!]).join(" ").slice(0, 300));
+  // A program the kernel itself started (core_pattern, modprobe, other
+  // usermode helpers): a way to run code outside the script's process tree.
+  add(
+    "warn",
+    "exec.kernel-helper",
+    "makes the kernel run a program for it (core_pattern, modprobe or another usermode helper)",
+    [...trace.procs.values()].filter((p) => p.execs.some((e) => e.byKernel)).map((p) => `${p.execs.find((e) => e.byKernel)!.path} (pid ${p.pid})`),
+  );
   add("notice", "exec.sudo", "runs commands as root (sudo/su)", ran(/^(sudo|su|doas|pkexec)$/));
   add("notice", "exec.services", "manages services", ran(/^(systemctl|service|update-rc\.d|crontab)$/));
   add("notice", "exec.accounts", "manages users", ran(/^(useradd|adduser|usermod|passwd|chpasswd)$/));
@@ -236,7 +267,7 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
   );
 
   const leftovers = r.leftovers.map(proc);
-  // With the recording broken off, "still running" only means "running when strace died".
+  // With the recording broken off, "still running" only means "running when it broke off".
   if (r.integrity.complete)
     add("warn", "process.leftover", "leaves processes running after it exits", leftovers.map((p) => `${p.exe ?? "?"} (pid ${p.pid})`));
   add("warn", "run.incomplete", "the recording is incomplete: results may be missing (or tampered with)", r.integrity.problems);

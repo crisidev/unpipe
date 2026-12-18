@@ -159,3 +159,4 @@ vite.config.ts.timestamp-*
 # nix / direnv
 result
 .direnv/
+result-*

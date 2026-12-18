@@ -49,6 +49,10 @@ const RUN_SKIP = [
   "/run/systemd/journal",
   "/run/systemd/units",
 ];
+/** Whether a path is in the /run noise above (the listing prunes the same paths). */
+export function runNoise(path: string): boolean {
+  return RUN_SKIP.some((p) => (p.endsWith("*") ? path.startsWith(p.slice(0, -1)) : path === p || path.startsWith(p + "/")));
+}
 export const RUN_LIST_SCRIPT =
   `find /run -xdev -mindepth 1 \\( ${RUN_SKIP.map((p) => `-path '${p}'`).join(" -o ")} \\) -prune -o -printf ${FIND_FMT("R")}`;
 
