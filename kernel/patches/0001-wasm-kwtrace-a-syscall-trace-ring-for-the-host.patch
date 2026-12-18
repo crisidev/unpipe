@@ -15,16 +15,16 @@ memory by the exported symbol kw_trace. Guest user space cannot see,
 stop or forge it; kw_defconfig turns /dev/mem off so that root cannot
 reach it either.
 ---
- arch/wasm/Kconfig               |  10 +
- arch/wasm/Makefile              |   1 +
- arch/wasm/configs/kw_defconfig  |   2 +
- arch/wasm/include/asm/kwtrace.h | 112 ++++
- arch/wasm/kernel/Makefile       |   1 +
- arch/wasm/kernel/kwtrace.c      | 884 ++++++++++++++++++++++++++++++++
- arch/wasm/kernel/process.c      |   3 +
- arch/wasm/kernel/setup.c        |   2 +
- arch/wasm/kernel/traps.c        |   5 +
- 9 files changed, 1020 insertions(+)
+ arch/wasm/Kconfig               |   10 +
+ arch/wasm/Makefile              |    1 +
+ arch/wasm/configs/kw_defconfig  |    2 +
+ arch/wasm/include/asm/kwtrace.h |  112 ++++
+ arch/wasm/kernel/Makefile       |    1 +
+ arch/wasm/kernel/kwtrace.c      | 1026 +++++++++++++++++++++++++++++++
+ arch/wasm/kernel/process.c      |    3 +
+ arch/wasm/kernel/setup.c        |    2 +
+ arch/wasm/kernel/traps.c        |    5 +
+ 9 files changed, 1162 insertions(+)
  create mode 100644 arch/wasm/include/asm/kwtrace.h
  create mode 100644 arch/wasm/kernel/kwtrace.c
 
@@ -203,10 +203,10 @@ index b772b6c7a..bd2ad0e15 100644
  obj-y += reboot.o
 diff --git a/arch/wasm/kernel/kwtrace.c b/arch/wasm/kernel/kwtrace.c
 new file mode 100644
-index 000000000..acb7a1020
+index 000000000..2236736a1
 --- /dev/null
 +++ b/arch/wasm/kernel/kwtrace.c
-@@ -0,0 +1,884 @@
+@@ -0,0 +1,1026 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Syscall trace for the host (asm/kwtrace.h): one record per syscall of
@@ -227,10 +227,13 @@ index 000000000..acb7a1020
 + * kernel object afterwards, the record also carries it and that is the
 + * authority: the file of a returned fd, and for an exec the new
 + * executable and the argv in the new image (other threads are gone by
-+ * then). For unlink, rename, mkdir and the like the host must check the
-+ * file system itself (unpipe diffs the disk from a clean machine); a raced
-+ * change then shows there with no record that explains it. Recording path
-+ * operations from the LSM path hooks (kernel dentries) would close that.
++ * then). Paths are recorded as the file system resolves them at entry
++ * (kwt_resolve(): the directory with its symlinks followed, so /var/run/x
++ * is /run/x), the same lookup the call is about to make. For unlink,
++ * rename, mkdir and the like the host must still check the file system
++ * itself (unpipe diffs the disk from a clean machine): a path raced
++ * between the two lookups shows there with no record that explains it.
++ * Recording path operations from the LSM path hooks would close that.
 + *
 + * kwt_kind() is the registry. It fails closed: every syscall is recorded,
 + * with its arguments, except an explicit list of hot calls with no effect
@@ -250,6 +253,7 @@ index 000000000..acb7a1020
 +#include <linux/log2.h>
 +#include <linux/memblock.h>
 +#include <linux/mm.h>
++#include <linux/namei.h>
 +#include <linux/pid.h>
 +#include <linux/sched.h>
 +#include <linux/sched/signal.h>
@@ -260,12 +264,14 @@ index 000000000..acb7a1020
 +#include <linux/string.h>
 +#include <linux/timekeeping.h>
 +#include <linux/uio.h>
++#include <linux/un.h>
 +#include <linux/uaccess.h>
 +#include <uapi/linux/sched.h>
 +#include <asm/irq.h>
 +#include <asm/kwtrace.h>
 +#include <asm/ptrace.h>
 +#include <asm/unistd.h>
++#include "../../../fs/internal.h"	/* filename_lookup(): a kernel string from a dirfd */
 +
 +struct kw_trace kw_trace __aligned(64) = { .version = KW_TRACE_VERSION };
 +
@@ -575,6 +581,7 @@ index 000000000..acb7a1020
 +	u32 cap;
 +	u8 *pa, *pb;	/* PATH_MAX each */
 +	struct kw_trace_sys *sys;
++	bool follow;	/* the call follows a symlink in its last component */
 +};
 +
 +/* Reserve a field of @len bytes; NULL (and the record marked) if it does not fit. */
@@ -641,6 +648,96 @@ index 000000000..acb7a1020
 + * for an absolute path, else from its cwd (AT_FDCWD) or the dirfd's file.
 + * Unresolved (as given) if the base cannot be named.
 + */
++/* A field of @base "/" @rel (@rel empty: @base alone, "/" for the root). */
++static void kwt_join(struct kwt_scratch *s, u8 tag, const char *base, const char *rel)
++{
++	size_t bl = strcmp(base, "/") ? strlen(base) : 0;
++	size_t rl = strlen(rel);
++	u8 *f = kwt_field(s, tag, bl + (rl ? 1 + rl : (bl ? 0 : 1)));
++
++	if (!f)
++		return;
++	memcpy(f, base, bl);
++	if (rl) {
++		f[bl] = '/';
++		memcpy(f + bl + 1, rel, rl);
++	} else if (!bl) {
++		f[0] = '/';
++	}
++}
++
++/* Look @name up from @dfd as the call will (".." against the process root). */
++static int kwt_lookup(long dfd, const char *name, unsigned int flags, struct path *p)
++{
++	struct filename *fn = getname_kernel(name);
++	int err;
++
++	if (IS_ERR(fn))
++		return PTR_ERR(fn);
++	err = filename_lookup(dfd, fn, flags, p, NULL);
++	putname(fn);
++	return err;
++}
++
++/*
++ * The path as the file system knows it, so that it matches what the host
++ * sees on the disk: /var/run/x is /run/x, /bin/x is /usr/bin/x. The
++ * directory is looked up with its symlinks followed and the last name kept
++ * as given (unlink, rename, mkdir act on a symlink itself); a call that
++ * follows the last name too (chmod, chown, truncate) records the file it
++ * reaches, when there is one. False: no such directory (the call fails).
++ */
++static bool kwt_resolve(struct kwt_scratch *s, u8 tag, long dfd, char *name)
++{
++	char *slash, *last, *dir, *r;
++	struct path p;
++	size_t len;
++	int err;
++
++	if (s->follow && !kwt_lookup(dfd, name, LOOKUP_FOLLOW, &p)) {
++		r = kwt_dpath(&p, s->pb);
++		path_put(&p);
++		if (r) {
++			kwt_str(s, tag, r);
++			return true;
++		}
++	}
++	len = strlen(name);
++	while (len > 1 && name[len - 1] == '/')	/* mkdir("dir/") */
++		name[--len] = 0;
++	slash = strrchr(name, '/');
++	last = slash ? slash + 1 : name;
++	if (!*last || !strcmp(last, ".") || !strcmp(last, "..")) {
++		/* "/", "." or "..": a directory that exists, or nothing */
++		if (kwt_lookup(dfd, name, 0, &p))
++			return false;
++		r = kwt_dpath(&p, s->pb);
++		path_put(&p);
++		if (r)
++			kwt_str(s, tag, r);
++		return !!r;
++	}
++	if (slash == name) {
++		dir = "/";
++	} else if (slash) {
++		*slash = 0;
++		dir = name;
++	} else {
++		dir = ".";
++	}
++	err = kwt_lookup(dfd, dir, LOOKUP_FOLLOW | LOOKUP_DIRECTORY, &p);
++	if (slash && slash != name)
++		*slash = '/';
++	if (err)
++		return false;
++	r = kwt_dpath(&p, s->pb);
++	path_put(&p);
++	if (!r)
++		return false;
++	kwt_join(s, tag, r, last);
++	return true;
++}
++
 +static void kwt_upath(struct kwt_scratch *s, u8 tag, long dfd, const char __user *up)
 +{
 +	char *name = s->pa, *base;
@@ -658,6 +755,9 @@ index 000000000..acb7a1020
 +		name[PATH_MAX - 1] = 0;
 +		s->sys->h.flags |= KW_TRACE_TRUNC;
 +	}
++	if (kwt_resolve(s, tag, dfd, name))
++		return;
++	/* No such directory: the path as given, made absolute. */
 +	if (name[0] == '/') {
 +		get_fs_root(current->fs, &p);
 +	} else if ((int)dfd == AT_FDCWD) {
@@ -675,24 +775,10 @@ index 000000000..acb7a1020
 +	}
 +	base = kwt_dpath(&p, s->pb);
 +	path_put(&p);
-+	if (!base) {
++	if (!base)
 +		kwt_str(s, tag, name);
-+	} else {
-+		size_t bl = strcmp(base, "/") ? strlen(base) : 0;
-+		const char *rel = name[0] == '/' ? name + 1 : name;
-+		size_t rl = strlen(rel);
-+		u8 *f = kwt_field(s, tag, bl + (rl ? 1 + rl : (bl ? 0 : 1)));
-+
-+		if (f) {
-+			memcpy(f, base, bl);
-+			if (rl) {
-+				f[bl] = '/';
-+				memcpy(f + bl + 1, rel, rl);
-+			} else if (!bl) {
-+				f[0] = '/';
-+			}
-+		}
-+	}
++	else
++		kwt_join(s, tag, base, name[0] == '/' ? name + 1 : name);
 +}
 +
 +static void kwt_addr(struct kwt_scratch *s, const void __user *up, u64 len)
@@ -841,6 +927,7 @@ index 000000000..acb7a1020
 +		s->cap = KWT_REC_MAX;
 +	}
 +	s->len = sizeof(struct kw_trace_sys);
++	s->follow = false;
 +	memset(s->sys, 0, sizeof(struct kw_trace_sys));
 +	kwt_header(&s->sys->h, type, current);
 +	return s;
@@ -883,6 +970,58 @@ index 000000000..acb7a1020
 +	return READ_ONCE(kw_trace.enabled) && READ_ONCE(kw_trace.size);
 +}
 +
++/*
++ * bind() of a Unix socket to a path creates a file there: its path as the
++ * file system resolves it (the socket address keeps the path as given).
++ */
++static void kwt_unix_path(struct kwt_scratch *s, const void __user *ua, u64 len)
++{
++	size_t off = offsetof(struct sockaddr_un, sun_path);
++	char *name = s->pa;
++	sa_family_t fam;
++	size_t n;
++
++	if (!ua || len <= off || get_user(fam, (const sa_family_t __user *)ua) || fam != AF_UNIX)
++		return;
++	n = min_t(u64, len - off, sizeof_field(struct sockaddr_un, sun_path));
++	if (copy_from_user(name, (const char __user *)ua + off, n))
++		return;
++	name[n] = 0;
++	if (!name[0])	/* abstract: no file */
++		return;
++	if (!kwt_resolve(s, KW_TRACE_F_PATH, AT_FDCWD, name) && name[0] == '/')
++		kwt_str(s, KW_TRACE_F_PATH, name);
++}
++
++/* Whether @nr follows a symlink in the last component of its path. */
++static bool kwt_follow(long nr, const u64 *a)
++{
++	switch (nr) {
++	case __NR_fchmodat:
++	case __NR_truncate:
++	case __NR_chdir:
++	case __NR_chroot:
++	case __NR_pivot_root:
++	case __NR_mount:
++	case __NR_execve:
++	case __NR_setxattr:
++	case __NR_removexattr:
++		return true;
++	case __NR_fchmodat2:
++	case __NR_utimensat:
++		return !(a[3] & AT_SYMLINK_NOFOLLOW);
++	case __NR_fchownat:
++		return !(a[4] & AT_SYMLINK_NOFOLLOW);
++	case __NR_setxattrat:
++	case __NR_removexattrat:
++		return !(a[2] & AT_SYMLINK_NOFOLLOW);
++	case __NR_execveat:
++		return !(a[4] & AT_SYMLINK_NOFOLLOW);
++	default:
++		return false;
++	}
++}
++
 +void *kw_trace_enter(struct pt_regs *regs, long nr)
 +{
 +	enum kwt_kind kind;
@@ -907,6 +1046,7 @@ index 000000000..acb7a1020
 +	s->sys->nr = nr;
 +	for (i = 0; i < 6; i++)
 +		s->sys->args[i] = a[i];
++	s->follow = kwt_follow(nr, a);
 +
 +	switch (kind) {
 +	case KWT_AT:
@@ -951,6 +1091,8 @@ index 000000000..acb7a1020
 +	case KWT_SOCK:
 +		kwt_fdpath(s, KW_TRACE_F_FDPATH, a[0]);
 +		kwt_addr(s, (const void __user *)a[1], a[2]);
++		if (nr == __NR_bind)
++			kwt_unix_path(s, (const void __user *)a[1], a[2]);
 +		break;
 +	case KWT_SENDTO:
 +		kwt_fdpath(s, KW_TRACE_F_FDPATH, a[0]);

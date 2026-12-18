@@ -360,8 +360,12 @@ export class KernelTrace {
       }
       case "bind": {
         // A Unix socket bound to a path is a file it creates (/run/docker.sock).
-        // Relative paths name the caller's cwd, which the record does not
-        // carry: those stay unattributed, and show as untraced in the diff.
+        // The kernel records the path as the file system resolves it
+        // (/var/run/docker.sock is /run/docker.sock); the address keeps it as given.
+        if (path) {
+          push("create", path);
+          return;
+        }
         const sa = f1(F.ADDR);
         const d = sa ? decodeSockaddr(sa) : undefined;
         if (d?.family === "AF_UNIX" && d.path?.startsWith("/")) push("create", d.path);
