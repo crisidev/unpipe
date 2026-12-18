@@ -1,6 +1,6 @@
 // The report: what ran, what changed, where it connected, and what stands out.
 import { type Change, runNoise } from "./fsdiff.ts";
-import type { Connection, Lookup, NetMode } from "./net.ts";
+import type { Connection, Lookup } from "./net.ts";
 import { procExe } from "./trace.ts";
 import type { RunResult } from "./vm.ts";
 
@@ -45,13 +45,8 @@ export interface Report {
     /** Created then removed again before the end (downloads unpacked into /tmp, …). */
     transient: string[];
   };
-  network: {
-    /** open: the public internet; allowlist: only `allow`; offline: nothing. Private, reserved and SMTP are refused in all. */
-    mode: NetMode;
-    allow?: string[];
-    lookups: Lookup[];
-    connections: Connection[];
-  };
+  /** The guest reaches the public internet; private, reserved and the host's own addresses and SMTP are refused. */
+  network: { lookups: Lookup[]; connections: Connection[] };
   findings: Finding[];
   output: { stdout: string; stderr: string };
 }
@@ -266,8 +261,8 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
   add(
     "notice",
     "network.refused",
-    r.net.mode === "offline" ? "tried to reach the network (the run was offline)" : "tried to reach hosts it was not allowed to",
-    [...new Set(refusedFor("offline", "not on the allowlist", "reserved address", "no address").map((c) => `${target(c)} (${c.reason})`))],
+    "tried to reach reserved addresses, or names with no address: refused",
+    [...new Set(refusedFor("reserved address", "no address").map((c) => `${target(c)} (${c.reason})`))],
   );
   add("warn", "network.raw-ip", "connects to bare IP addresses (no DNS name)", [
     ...new Set(r.connections.filter((c) => !c.name && !c.dnsName).map((c) => `${c.host}:${c.port}/${c.transport}`)),
@@ -301,7 +296,7 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
     run: { durationMs: r.durationMs, exitCode: r.exitCode, signal: r.signal, timedOut: r.timedOut, leftovers, integrity: r.integrity },
     processes,
     files: { created, modified, deleted, transient },
-    network: { mode: r.net.mode, allow: r.net.mode === "allowlist" ? r.net.allow : undefined, lookups: r.lookups, connections: r.connections },
+    network: { lookups: r.lookups, connections: r.connections },
     findings,
     output: { stdout: tail(r.stdout), stderr: tail(r.stderr) },
   };
@@ -362,8 +357,7 @@ export function renderReport(rep: Report): string {
   out.push("");
 
   const n = rep.network;
-  const MODE = { open: "public internet", allowlist: "allowlist only", offline: "offline" } as const;
-  out.push(bold("network") + dim(`  ${MODE[n.mode]}, ${n.lookups.length} lookups, ${n.connections.length} connections`));
+  out.push(bold("network") + dim(`  ${n.lookups.length} lookups, ${n.connections.length} connections`));
   const seen = new Map<string, Connection & { count: number }>();
   for (const x of n.connections) {
     const k = `${x.verdict} ${x.name ?? x.dnsName ?? x.host}:${x.port}/${x.transport}`;
@@ -380,9 +374,7 @@ export function renderReport(rep: Report): string {
       20,
     ),
   );
-  const sunk = [...new Set(n.lookups.filter((l) => l.answer === "sinkholed").map((l) => l.name))];
-  if (sunk.length) out.push(dim(`    sinkholed lookups: ${sunk.map(esc).join(", ")}`));
-  const unanswered = [...new Set(n.lookups.filter((l) => l.answer === "real" && !l.addresses.length).map((l) => l.name))];
+  const unanswered = [...new Set(n.lookups.filter((l) => !l.addresses.length).map((l) => l.name))];
   if (unanswered.length) out.push(dim(`    names that did not resolve: ${unanswered.map(esc).join(", ")}`));
   out.push("");
 

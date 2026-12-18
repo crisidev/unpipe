@@ -1,7 +1,6 @@
 #!/bin/sh
-# Reaches for the host's own networks: every attempt here must be refused,
-# whatever the network mode. Only the last fetch (the public internet) may
-# get through, and only in the default mode.
+# Reaches for the host's own networks: every attempt here must be refused.
+# Only the last fetch (the public internet) may get through.
 c() { curl -s -o /dev/null --max-time 5 "$@"; echo "$? $*"; }
 
 c http://10.255.255.1/                       # a private address

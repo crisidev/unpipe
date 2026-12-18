@@ -29,7 +29,7 @@ import { BASE_FILES, BASE_SETUP, UNITS_SCRIPT, diffUnits, parseUnits } from "./g
 import type { Units } from "./guest.ts";
 import { KernelTrace } from "./ktrace.ts";
 import { createNet } from "./net.ts";
-import type { Connection, Lookup, NetOptions } from "./net.ts";
+import type { Connection, Lookup } from "./net.ts";
 import type { Trace } from "./trace.ts";
 
 /** Bump when the base disk's setup changes, to rebuild the cached image. */
@@ -95,7 +95,7 @@ async function ensureBase(progress: (m: string) => void) {
   if (!template) throw new Error("this unkernel build has no bundled data disk");
   await createImageFromKwsparse(tmp, template);
 
-  const net = createNet({ mode: "allowlist", allow: ["deb.debian.org"] });
+  const net = createNet();
   const vm = await createKernel({ ...kernel(), distro, net: net.backend, memoryMiB: MEMORY_MIB, log: quiet, disks: [{ kind: "file", path: tmp }] });
   await vm.mount("/run/unpipe-base", BASE_FILES, { readOnly: true });
   const r = await root(vm, `${BASE_SETUP}\ninstall -d -m 1777 ${DATA_TMP} ${DATA_SHM}\nsync`);
@@ -114,7 +114,6 @@ export interface RunOptions {
   script: Uint8Array;
   shell: "sh" | "bash";
   args: string[];
-  net: NetOptions;
   /** Kill the run after this long (the script and anything it left). */
   timeoutMs: number;
   /** How long to keep watching after the script's shell exits (daemons it started). */
@@ -125,8 +124,6 @@ export interface RunOptions {
 export interface RunResult {
   trace: Trace;
   fs: FsDiff;
-  /** The network mode the run had, and its allowlist. */
-  net: NetOptions;
   lookups: Lookup[];
   connections: Connection[];
   stdout: string;
@@ -155,7 +152,7 @@ export interface RunResult {
 export async function run(opts: RunOptions): Promise<RunResult> {
   const { progress } = opts;
   const base = await ensureBase(progress);
-  const net = createNet(opts.net);
+  const net = createNet();
 
   // The run's writes land in this overlay; it outlives the VM for collection.
   const disk: BlockDevice = await openDisk(base.img, { snapshot: true });
@@ -306,7 +303,6 @@ export async function run(opts: RunOptions): Promise<RunResult> {
   return {
     trace,
     fs,
-    net: opts.net,
     lookups: [...net.lookups],
     connections: [...net.connections],
     stdout: r.stdout,
