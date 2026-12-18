@@ -1,0 +1,29 @@
+{
+  "name": "@unpipe/cli",
+  "version": "0.0.0",
+  "description": "See what an install script does before you pipe it to sh.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "unpipe": "./src/cli.ts"
+  },
+  "engines": {
+    "node": ">=24.20"
+  },
+  "scripts": {
+    "unpipe": "node src/cli.ts",
+    "check": "tsc -p ."
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/crisidev/unpipe.git"
+  },
+  "homepage": "https://unpipe.crisidev.org",
+  "dependencies": {
+    "unkernel": "^0.3.0-261211-8c60aa6"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "typescript": "^7.1.2"
+  }
+}

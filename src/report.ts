@@ -1,0 +1,278 @@
+// The report: what ran, what changed, where it connected, and what stands out.
+import type { Change } from "./fsdiff.ts";
+import type { Connection, Lookup } from "./net.ts";
+import { procExe } from "./strace.ts";
+import type { RunResult } from "./vm.ts";
+
+export const SCHEMA = 1;
+
+export type Severity = "warn" | "notice" | "info";
+
+export interface Finding {
+  severity: Severity;
+  kind: string;
+  message: string;
+  evidence: string[];
+}
+
+export interface ProcessReport {
+  pid: number;
+  ppid?: number;
+  exe?: string;
+  argv?: string[];
+  execs: number;
+  exit?: string;
+}
+
+export interface Report {
+  unpipe: string;
+  schema: number;
+  script: { source: string; url?: string; sha256: string; size: number; shell: string; args: string[] };
+  environment: { arch: string; image: string; user: string };
+  run: {
+    durationMs: number;
+    exitCode?: number;
+    signal?: string;
+    timedOut: boolean;
+    leftovers: ProcessReport[];
+    integrity: { complete: boolean; problems: string[] };
+  };
+  processes: ProcessReport[];
+  files: {
+    created: (Change & { by?: string })[];
+    modified: (Change & { by?: string })[];
+    deleted: { path: string; by?: string }[];
+    /** Created then removed again before the end (downloads unpacked into /tmp, …). */
+    transient: string[];
+  };
+  network: { lookups: Lookup[]; connections: Connection[] };
+  findings: Finding[];
+  output: { stdout: string; stderr: string };
+}
+
+const HOME = "/home/user";
+const tail = (s: string, n = 8000) => (s.length > n ? `…${s.slice(-n)}` : s);
+
+const RULES: { kind: string; severity: Severity; message: string; test: RegExp }[] = [
+  { kind: "persistence.cron", severity: "warn", message: "adds a scheduled job (cron)", test: /^\/(etc\/cron|var\/spool\/cron|etc\/anacrontab)/ },
+  {
+    kind: "persistence.systemd",
+    severity: "warn",
+    message: "adds or changes a systemd unit",
+    test: /^\/(etc|lib|usr\/lib)\/systemd\/(system|user)\/|^\/home\/[^/]+\/\.config\/systemd\//,
+  },
+  { kind: "persistence.init", severity: "warn", message: "changes boot scripts", test: /^\/etc\/(init\.d|rc\.local|rc\d\.d)/ },
+  {
+    kind: "persistence.shellrc",
+    severity: "warn",
+    message: "changes shell startup files",
+    test: /^\/(home\/[^/]+|root)\/\.(bashrc|bash_profile|bash_login|profile|zshrc|zshenv|zprofile|config\/fish\/config\.fish)$|^\/etc\/(profile|profile\.d\/|bash\.bashrc|zsh\/|environment$)/,
+  },
+  { kind: "access.ssh", severity: "warn", message: "changes SSH keys or config", test: /^\/(home\/[^/]+|root)\/\.ssh\/|^\/etc\/ssh\// },
+  { kind: "access.sudoers", severity: "warn", message: "changes sudo rules", test: /^\/etc\/sudoers/ },
+  { kind: "access.accounts", severity: "warn", message: "changes user accounts", test: /^\/etc\/(passwd|shadow|group|gshadow)$/ },
+  { kind: "loader.preload", severity: "warn", message: "changes the dynamic loader's preload list", test: /^\/etc\/ld\.so\.preload$/ },
+  {
+    kind: "packages.sources",
+    severity: "notice",
+    message: "adds a package source or signing key",
+    test: /^\/etc\/apt\/(sources\.list|trusted\.gpg|keyrings\/|preferences)|^\/usr\/share\/keyrings\//,
+  },
+  { kind: "system.config", severity: "info", message: "changes system configuration in /etc", test: /^\/etc\// },
+];
+
+const BIN_DIRS = /^\/(usr\/local\/s?bin|usr\/s?bin|s?bin|opt\/[^/]+\/bin|home\/[^/]+\/\.local\/bin|home\/[^/]+\/bin)\/[^/]+$/;
+
+export function buildReport(r: RunResult, meta: { source: string; url?: string; sha256: string; size: number; shell: string; args: string[]; version: string }): Report {
+  const { trace } = r;
+  const proc = (pid: number): ProcessReport => {
+    const p = trace.procs.get(pid)!;
+    const last = p.execs.at(-1);
+    return {
+      pid,
+      ppid: p.ppid,
+      exe: last?.path ?? procExe(trace, pid),
+      argv: last?.argv,
+      execs: p.execs.length,
+      exit: p.exit ? (p.exit.signal ? `killed by ${p.exit.signal}` : `exit ${p.exit.code}`) : undefined,
+    };
+  };
+  const processes = [...trace.procs.values()].filter((p) => !p.thread && p.execs.length).map((p) => proc(p.pid));
+
+  // Who last touched each path (the strace side of the file diff).
+  const by = new Map<string, string>();
+  for (const f of trace.files) {
+    const exe = procExe(trace, f.pid);
+    if (exe) by.set(f.path, `${exe.split("/").pop()} (pid ${f.pid})`);
+  }
+  const created = r.fs.created.map((c) => ({ ...c, by: by.get(c.path) }));
+  const modified = r.fs.modified.map((c) => ({ ...c, by: by.get(c.path) }));
+  const deleted = r.fs.deleted.map((path) => ({ path, by: by.get(path) }));
+  const final = new Set([...created, ...modified].map((c) => c.path));
+  const transient = [...new Set(trace.files.filter((f) => f.op === "create" && !final.has(f.path)).map((f) => f.path))]
+    .filter((p) => !p.startsWith("/dev/") && !p.startsWith("/proc/"))
+    .sort();
+
+  const findings: Finding[] = [];
+  const add = (severity: Severity, kind: string, message: string, evidence: string[]) => {
+    if (evidence.length) findings.push({ severity, kind, message, evidence });
+  };
+
+  // Path rules: first match wins for each changed path.
+  const changed = [...created, ...modified].map((c) => c.path).concat(deleted.map((d) => d.path));
+  const hits = new Map<string, string[]>();
+  for (const p of changed) {
+    const rule = RULES.find((x) => x.test.test(p));
+    if (rule) hits.set(rule.kind, [...(hits.get(rule.kind) ?? []), p]);
+  }
+  for (const rule of RULES) add(rule.severity, rule.kind, rule.message, hits.get(rule.kind) ?? []);
+
+  add(
+    "warn",
+    "files.setuid",
+    "creates setuid/setgid files",
+    [...created, ...modified].filter((c) => c.type === "f" && (parseInt(c.mode, 8) & 0o6000) !== 0).map((c) => `${c.path} (${c.mode})`),
+  );
+  add(
+    "info",
+    "files.executables",
+    "installs executables",
+    [...created, ...modified].filter((c) => (c.type === "f" || c.type === "l") && BIN_DIRS.test(c.path)).map((c) => c.path),
+  );
+  add(
+    "notice",
+    "files.antiforensics",
+    "deletes logs or shell history",
+    deleted.map((d) => d.path).filter((p) => /^\/var\/log\/|\/\.(bash|zsh)_history$/.test(p)),
+  );
+
+  const ran = (re: RegExp) =>
+    processes.filter((p) => p.exe && re.test(p.exe.split("/").pop()!)).map((p) => (p.argv ?? [p.exe!]).join(" ").slice(0, 300));
+  add("notice", "exec.sudo", "runs commands as root (sudo/su)", ran(/^(sudo|su|doas|pkexec)$/));
+  add("notice", "exec.services", "manages services", ran(/^(systemctl|service|update-rc\.d|crontab)$/));
+  add("notice", "exec.accounts", "manages users", ran(/^(useradd|adduser|usermod|passwd|chpasswd)$/));
+  add("info", "exec.packages", "installs packages", ran(/^(apt|apt-get|dpkg|pip3?|npm|cargo|gem)$/));
+  add("info", "exec.download", "downloads files", ran(/^(curl|wget)$/));
+  add(
+    "notice",
+    "exec.decode",
+    "decodes data at run time",
+    processes.filter((p) => /^(base64|xxd|openssl)$/.test(p.exe?.split("/").pop() ?? "") && (p.argv ?? []).some((a) => /^-(d|-decode|r)$/.test(a))).map((p) => p.argv!.join(" ")),
+  );
+
+  const refused = r.connections.filter((c) => c.verdict === "refused");
+  add("notice", "network.refused", "tried to reach hosts outside the allowlist", [
+    ...new Set(refused.map((c) => `${c.name ?? c.dnsName ?? c.host}:${c.port}`)),
+  ]);
+  add("warn", "network.raw-ip", "connects to bare IP addresses (no DNS name)", [
+    ...new Set(r.connections.filter((c) => !c.name && !c.dnsName).map((c) => `${c.host}:${c.port}/${c.transport}`)),
+  ]);
+
+  const leftovers = r.leftovers.map(proc);
+  // With the recording broken off, "still running" only means "running when strace died".
+  if (r.integrity.complete)
+    add("warn", "process.leftover", "leaves processes running after it exits", leftovers.map((p) => `${p.exe ?? "?"} (pid ${p.pid})`));
+  add("warn", "run.incomplete", "the recording is incomplete: results may be missing (or tampered with)", r.integrity.problems);
+  if (r.timedOut) add("notice", "run.timeout", "did not finish before the timeout", [`${Math.round(r.durationMs / 1000)} s`]);
+
+  const order: Record<Severity, number> = { warn: 0, notice: 1, info: 2 };
+  findings.sort((a, b) => order[a.severity] - order[b.severity]);
+
+  return {
+    unpipe: meta.version,
+    schema: SCHEMA,
+    script: { source: meta.source, url: meta.url, sha256: meta.sha256, size: meta.size, shell: meta.shell, args: meta.args },
+    environment: { arch: "aarch64", image: r.image, user: "user" },
+    run: { durationMs: r.durationMs, exitCode: r.exitCode, signal: r.signal, timedOut: r.timedOut, leftovers, integrity: r.integrity },
+    processes,
+    files: { created, modified, deleted, transient },
+    network: { lookups: r.lookups, connections: r.connections },
+    findings,
+    output: { stdout: tail(r.stdout), stderr: tail(r.stderr) },
+  };
+}
+
+// ---- terminal rendering ----
+
+const tty = process.stderr.isTTY && !process.env.NO_COLOR;
+const c = (code: string) => (s: string) => (tty ? `\x1b[${code}m${s}\x1b[0m` : s);
+const bold = c("1");
+const dim = c("2");
+const red = c("31");
+const yellow = c("33");
+const cyan = c("36");
+const green = c("32");
+
+const sev = { warn: red("warn  "), notice: yellow("notice"), info: cyan("info  ") };
+
+function list(items: string[], max = 12): string[] {
+  const out = items.slice(0, max).map((s) => `    ${s}`);
+  if (items.length > max) out.push(dim(`    … ${items.length - max} more`));
+  return out;
+}
+
+const short = (p: string) => p.replace(/^\/home\/user/, "~");
+
+export function renderReport(rep: Report): string {
+  const out: string[] = [];
+  const s = rep.script;
+  out.push(bold(`unpipe report`) + dim(`  ${s.url ?? s.source}`));
+  out.push(dim(`  sha256 ${s.sha256}  ${s.size} bytes  ${s.shell}  ${rep.environment.arch} ${rep.environment.image}`));
+  const r = rep.run;
+  const status = r.timedOut ? yellow("timed out") : r.signal ? red(`killed by ${r.signal}`) : r.exitCode === 0 ? green("exit 0") : red(`exit ${r.exitCode ?? "?"}`);
+  out.push(`  ${status} after ${(r.durationMs / 1000).toFixed(1)} s, ${rep.processes.length} programs run`);
+  out.push("");
+
+  out.push(bold("findings"));
+  if (!rep.findings.length) out.push(dim("  nothing stood out"));
+  for (const f of rep.findings) {
+    out.push(`  ${sev[f.severity]} ${f.message}`);
+    out.push(...list(f.evidence.map(short), 6).map((l) => dim(l)));
+  }
+  out.push("");
+
+  const f = rep.files;
+  out.push(bold("files") + dim(`  ${f.created.length} created, ${f.modified.length} modified, ${f.deleted.length} deleted, ${f.transient.length} transient`));
+  const fmt = (x: Change & { by?: string }) => `${short(x.path)}${x.type === "d" ? "/" : ""}${x.by ? dim(`  ← ${x.by}`) : ""}`;
+  const section = (label: string, xs: (Change & { by?: string })[]) => {
+    if (!xs.length) return;
+    const files = xs.filter((x) => x.type !== "d");
+    const dirs = xs.length - files.length;
+    out.push(label + (dirs ? dim(`  (+${dirs} director${dirs === 1 ? "y" : "ies"})`) : ""), ...list(files.map(fmt)));
+  };
+  section(green("  + created"), f.created);
+  section(yellow("  ~ modified"), f.modified);
+  if (f.deleted.length) out.push(red("  - deleted"), ...list(f.deleted.map((d) => short(d.path) + (d.by ? dim(`  ← ${d.by}`) : ""))));
+  out.push("");
+
+  const n = rep.network;
+  out.push(bold("network") + dim(`  ${n.lookups.length} lookups, ${n.connections.length} connections`));
+  const seen = new Map<string, Connection & { count: number }>();
+  for (const x of n.connections) {
+    const k = `${x.verdict} ${x.name ?? x.dnsName ?? x.host}:${x.port}/${x.transport}`;
+    const e = seen.get(k);
+    if (e) e.count++;
+    else seen.set(k, { ...x, count: 1 });
+  }
+  out.push(
+    ...list(
+      [...seen.values()].map(
+        (x) =>
+          `${x.verdict === "allowed" ? green("✓") : red("✗")} ${x.name ?? x.dnsName ?? x.host}:${x.port}${x.protocol ? dim(` ${x.protocol}`) : ""}${x.count > 1 ? dim(` ×${x.count}`) : ""}`,
+      ),
+      20,
+    ),
+  );
+  const sunk = [...new Set(n.lookups.filter((l) => l.answer === "sinkholed").map((l) => l.name))];
+  if (sunk.length) out.push(dim(`    sinkholed lookups: ${sunk.join(", ")}`));
+  out.push("");
+
+  out.push(bold("programs"));
+  const seenExe = new Map<string, number>();
+  for (const p of rep.processes) {
+    const cmd = (p.argv ?? [p.exe ?? "?"]).join(" ");
+    seenExe.set(cmd, (seenExe.get(cmd) ?? 0) + 1);
+  }
+  out.push(...list([...seenExe].map(([cmd, k]) => `${cmd.slice(0, 140)}${k > 1 ? dim(` ×${k}`) : ""}`), 25));
+  return out.join("\n");
+}
