@@ -39,8 +39,8 @@ export interface Report {
   };
   processes: ProcessReport[];
   files: {
-    created: (Change & { by?: string })[];
-    modified: (Change & { by?: string })[];
+    created: (Omit<Change, "src"> & { by?: string })[];
+    modified: (Omit<Change, "src"> & { by?: string })[];
     deleted: { path: string; by?: string }[];
     /** Created then removed again before the end (downloads unpacked into /tmp, …). */
     transient: string[];
@@ -104,14 +104,17 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
   };
   const processes = [...trace.procs.values()].filter((p) => !p.thread && p.execs.length).map((p) => proc(p.pid));
 
-  // Who last touched each path (the strace side of the file diff).
+  // Who last wrote each path (the strace side of the file diff); a later
+  // chmod/chown does not take the credit from the writer.
   const by = new Map<string, string>();
   for (const f of trace.files) {
+    if ((f.op === "chmod" || f.op === "chown") && by.has(f.path)) continue;
     const exe = procExe(trace, f.pid);
     if (exe) by.set(f.path, `${exe.split("/").pop()} (pid ${f.pid})`);
   }
-  const created = r.fs.created.map((c) => ({ ...c, by: by.get(c.path) }));
-  const modified = r.fs.modified.map((c) => ({ ...c, by: by.get(c.path) }));
+  // src is where the collector found the file: internal, not part of the report.
+  const created = r.fs.created.map(({ src: _src, ...c }) => ({ ...c, by: by.get(c.path) }));
+  const modified = r.fs.modified.map(({ src: _src, ...c }) => ({ ...c, by: by.get(c.path) }));
   const deleted = r.fs.deleted.map((path) => ({ path, by: by.get(path) }));
   const final = new Set([...created, ...modified].map((c) => c.path));
   const transient = [...new Set(trace.files.filter((f) => f.op === "create" && !final.has(f.path)).map((f) => f.path))]
@@ -132,6 +135,21 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
   }
   for (const rule of RULES) add(rule.severity, rule.kind, rule.message, hits.get(rule.kind) ?? []);
 
+  add(
+    "warn",
+    "kernel.tunables",
+    "changes kernel settings (/proc/sys)",
+    [...new Set(trace.files.filter((f) => (f.op === "write" || f.op === "create") && f.path.startsWith("/proc/sys/")).map((f) => f.path))],
+  );
+  // A change the trace cannot attribute was made by a process strace never
+  // saw: the kernel's helpers (core_pattern, modprobe), or anything after the
+  // recording broke off. Only the clean machine's disk listing shows it.
+  add(
+    "warn",
+    "files.untraced",
+    "changes files from a process the trace did not see",
+    [...created, ...modified].filter((c) => c.type !== "d" && !c.by).map((c) => c.path),
+  );
   add(
     "warn",
     "files.setuid",
@@ -248,8 +266,8 @@ export function renderReport(rep: Report): string {
 
   const f = rep.files;
   out.push(bold("files") + dim(`  ${f.created.length} created, ${f.modified.length} modified, ${f.deleted.length} deleted, ${f.transient.length} transient`));
-  const fmt = (x: Change & { by?: string }) => `${short(x.path)}${x.type === "d" ? "/" : ""}${x.by ? dim(`  ← ${esc(x.by)}`) : ""}`;
-  const section = (label: string, xs: (Change & { by?: string })[]) => {
+  const fmt = (x: Omit<Change, "src"> & { by?: string }) => `${short(x.path)}${x.type === "d" ? "/" : ""}${x.by ? dim(`  ← ${esc(x.by)}`) : ""}`;
+  const section = (label: string, xs: (Omit<Change, "src"> & { by?: string })[]) => {
     if (!xs.length) return;
     const files = xs.filter((x) => x.type !== "d");
     const dirs = xs.length - files.length;

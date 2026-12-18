@@ -1,23 +1,29 @@
-// What changed on disk: the root is an overlay, so its upper layer holds every
-// file the guest created or changed (and a whiteout for every deletion).
-// /tmp, /dev/shm and /run are tmpfs of their own and are listed whole.
+// What changed on disk. The run's root is an overlay whose upper layer lives
+// on the data disk, so it holds every file the guest created or changed (and
+// a whiteout for every deletion); /tmp and /dev/shm are bind mounts of
+// directories on that disk. After the run the disk is read by a fresh VM
+// booted from the pristine image, which the script never touched.
 
-export const UPPER = "/run/kw-lower/kw/tmp/upper";
+/** The data disk's layout: the distro's upper layer, and the stand-ins for /tmp and /dev/shm. */
+export const DATA_UPPER = "/data/distros/debian/upper";
+export const DATA_TMP = "/data/unpipe/tmp";
+export const DATA_SHM = "/data/unpipe/shm";
 const LOWERS = ["/run/kw-lower/kw/distro", "/run/kw-lower/kw/layer"];
+/** Listing kinds: the upper layer (U) and the two scratch trees, and where each appears in the run's root. */
+const KINDS: Record<string, { dir: string; at: string; upper: boolean }> = {
+  U: { dir: DATA_UPPER, at: "/", upper: true },
+  T: { dir: DATA_TMP, at: "/tmp/", upper: false },
+  S: { dir: DATA_SHM, at: "/dev/shm/", upper: false },
+};
 
 /**
- * Guest shell that lists the upper layer (U) and the tmpfs trees (T). Names
- * can hold any byte but NUL and "/", so each record is
- * "KIND\tTYPE\tMODE\tSIZE\tMTIME\tUID\tPATH\0LINK\0": the fixed fields never
- * hold a tab, and PATH and LINK end at a NUL.
+ * Guest shell that lists the three trees. Names can hold any byte but NUL and
+ * "/", so each record is "KIND\tTYPE\tMODE\tSIZE\tMTIME\tUID\tPATH\0LINK\0": the
+ * fixed fields never hold a tab, and PATH (relative) and LINK end at a NUL.
  */
-export const LIST_SCRIPT = `
-cd ${UPPER} && find . -xdev -mindepth 1 -printf 'U\\t%y\\t%m\\t%s\\t%T@\\t%U\\t%P\\0%l\\0'
-for d in /tmp /dev/shm /run; do
-  find "$d" -xdev -mindepth 1 \\( -path '/run/kw*' -o -path /run/unpipe -o -path /run/sudo \\) -prune \\
-    -o -printf 'T\\t%y\\t%m\\t%s\\t%T@\\t%U\\t%p\\0%l\\0'
-done
-`;
+export const LIST_SCRIPT = Object.entries(KINDS)
+  .map(([k, { dir }]) => `find ${dir} -xdev -mindepth 1 -printf '${k}\\t%y\\t%m\\t%s\\t%T@\\t%U\\t%P\\0%l\\0'`)
+  .join("\n");
 
 /** Guest bash: for each NUL-terminated path on stdin, a line "1" if the read-only image has it, else "0". */
 export const LOWER_SCRIPT = `
@@ -40,8 +46,10 @@ export interface Entry {
   mtime: string;
   uid: number;
   link?: string;
-  /** From the upper layer (true) or a tmpfs (false). */
+  /** From the upper layer (true) or a scratch tree (false). */
   upper: boolean;
+  /** Where the file is on the collecting VM (under /data). */
+  src: string;
 }
 
 export type Listing = Map<string, Entry>;
@@ -54,11 +62,13 @@ export function parseListing(text: string): Listing {
     const link = parts[i + 1];
     // Six fixed fields, then the path (which may itself hold tabs or newlines).
     const f = rec.split("\t");
-    if (f.length < 7 || (f[0] !== "U" && f[0] !== "T")) continue;
-    const upper = f[0] === "U";
+    const kind = KINDS[f[0]];
+    if (f.length < 7 || !kind) continue;
+    const upper = kind.upper;
     const rel = f.slice(6).join("\t");
-    const path = upper ? "/" + rel : rel;
+    const path = kind.at + rel;
     out.set(path, {
+      src: `${kind.dir}/${rel}`,
       path,
       type: f[1],
       mode: f[2],
@@ -74,6 +84,7 @@ export function parseListing(text: string): Listing {
 
 export interface Change {
   path: string;
+  src: string;
   type: string;
   mode: string;
   size: number;
@@ -88,7 +99,7 @@ export interface FsDiff {
   deleted: string[];
 }
 
-const change = (e: Entry): Change => ({ path: e.path, type: e.type, mode: e.mode, size: e.size, uid: e.uid, link: e.link });
+const change = (e: Entry): Change => ({ path: e.path, src: e.src, type: e.type, mode: e.mode, size: e.size, uid: e.uid, link: e.link });
 
 /**
  * Diff two listings. `inLower(paths)` says which of the paths that are new in
