@@ -129,6 +129,8 @@ export class KernelTrace {
   lost = 0;
   /** Records with a field cut short. */
   truncated = 0;
+  /** Successful file changes whose path the kernel could not resolve. */
+  unresolved = 0;
   records = 0;
   /** Called once, when the script's shell (the process that exec'd with the nonce) exits. */
   onRootExit?: () => void;
@@ -269,7 +271,9 @@ export class KernelTrace {
     this.trace.counts.set(name, (this.trace.counts.get(name) ?? 0) + 1);
     const mode = (m: bigint) => `0${(Number(m) & 0o7777).toString(8)}`;
     const push = (op: Trace["files"][number]["op"], file: string | undefined, extra: { from?: string; mode?: string } = {}) => {
-      if (ok && file) this.trace.files.push({ pid: tid, t, op, path: file, ...extra });
+      if (!ok) return;
+      if (file) this.trace.files.push({ pid: tid, t, op, path: file, ...extra });
+      else this.unresolved++;
     };
 
     switch (name) {

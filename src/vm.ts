@@ -95,7 +95,7 @@ async function ensureBase(progress: (m: string) => void) {
   if (!template) throw new Error("this unkernel build has no bundled data disk");
   await createImageFromKwsparse(tmp, template);
 
-  const net = createNet({ allowAll: false, allow: ["deb.debian.org"] });
+  const net = createNet({ mode: "allowlist", allow: ["deb.debian.org"] });
   const vm = await createKernel({ ...kernel(), distro, net: net.backend, memoryMiB: MEMORY_MIB, log: quiet, disks: [{ kind: "file", path: tmp }] });
   await vm.mount("/run/unpipe-base", BASE_FILES, { readOnly: true });
   const r = await root(vm, `${BASE_SETUP}\ninstall -d -m 1777 ${DATA_TMP} ${DATA_SHM}\nsync`);
@@ -125,6 +125,8 @@ export interface RunOptions {
 export interface RunResult {
   trace: Trace;
   fs: FsDiff;
+  /** The network mode the run had, and its allowlist. */
+  net: NetOptions;
   lookups: Lookup[];
   connections: Connection[];
   stdout: string;
@@ -297,10 +299,14 @@ export async function run(opts: RunOptions): Promise<RunResult> {
   const leftovers = kt.alive();
   if (!rootProc) problems.push("the trace recorded nothing");
   if (kt.lost) problems.push(`the kernel dropped ${kt.lost} trace records (its ring was full)`);
+  if (kt.truncated) problems.push(`${kt.truncated} trace records were cut short (a path or argv too long to record whole)`);
+  if (kt.unresolved) problems.push(`${kt.unresolved} file changes were recorded without a path`);
+  if (kt.otherDropped) problems.push(`${kt.otherDropped} other syscall records were counted but not kept (over the limit)`);
 
   return {
     trace,
     fs,
+    net: opts.net,
     lookups: [...net.lookups],
     connections: [...net.connections],
     stdout: r.stdout,
