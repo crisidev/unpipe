@@ -33,7 +33,7 @@ import type { Connection, Lookup } from "./net.ts";
 import type { Trace } from "./trace.ts";
 
 /** Bump when the base disk's setup changes, to rebuild the cached image. */
-const BASE_RECIPE = "4";
+const BASE_RECIPE = "5";
 const MEMORY_MIB = 2048;
 const HASH_LIMIT = 64 * 1024 * 1024;
 const GUEST_USER = "user";
@@ -57,6 +57,8 @@ function kernel(): { kernel: string } {
 const BOOT_CMDLINE = "console=hvc0 rdinit=/init";
 const TRACE_CMDLINE = `${BOOT_CMDLINE} kwtrace=16`;
 const DRAIN_MS = 20;
+/** pid TAB executable, for every process with one (kernel threads have none). */
+const PROGRAMS_SCRIPT = `for d in /proc/[0-9]*; do e=$(readlink "$d/exe") && printf '%s\\t%s\\n' "\${d#/proc/}" "$e"; done 2>/dev/null`;
 const SYNC_TIMEOUT_MS = 30_000;
 /** How long systemd may take to finish booting. */
 const BOOT_TIMEOUT_MS = 120_000;
@@ -103,7 +105,9 @@ async function ensureBase(progress: (m: string) => void) {
     vm.stop();
     throw new Error(`base setup failed:\n${r.stdout}${r.stderr}`);
   }
-  await vm.exec("poweroff", [], { user: "root" }).catch(() => {});
+  // PID 1 is still unkernel's init here, which systemd-sysv's poweroff
+  // cannot ask: the disk is synced, so power off at once.
+  await vm.exec("poweroff", ["-ff"], { user: "root" }).catch(() => {});
   await vm.exited;
   net.close();
   await rename(tmp, img);
@@ -211,6 +215,12 @@ export async function run(opts: RunOptions): Promise<RunResult> {
 
     progress("running the script");
     const t0 = Date.now();
+    // What runs already (systemd, journald), while the guest is still ours.
+    const ps = await root(vm, PROGRAMS_SCRIPT);
+    kt.seed(new Map(ps.stdout.split("\n").flatMap((l) => {
+      const [pid, exe] = l.split("\t");
+      return pid && exe ? [[Number(pid), exe] as [number, string]] : [];
+    })));
     kt.enable(true);
     drainer = setInterval(() => kt.drain(), DRAIN_MS);
     const ac = new AbortController();
@@ -298,7 +308,8 @@ export async function run(opts: RunOptions): Promise<RunResult> {
   if (kt.lost) problems.push(`the kernel dropped ${kt.lost} trace records (its ring was full)`);
   if (kt.truncated) problems.push(`${kt.truncated} trace records were cut short (a path or argv too long to record whole)`);
   if (kt.unresolved) problems.push(`${kt.unresolved} file changes were recorded without a path`);
-  if (kt.otherDropped) problems.push(`${kt.otherDropped} other syscall records were counted but not kept (over the limit)`);
+  // kt.otherDropped is no problem: records the report interprets (files,
+  // execs, connections) are never capped, and every call is still counted.
 
   return {
     trace,

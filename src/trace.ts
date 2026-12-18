@@ -5,6 +5,8 @@ export interface Proc {
   pid: number;
   ppid?: number;
   thread: boolean;
+  /** What it ran when the trace began (processes that never exec while it runs: systemd, journald). */
+  exe?: string;
   /** Successful execs, in order. */
   execs: { path: string; argv: string[]; t: string; byKernel?: boolean }[];
   start?: string;
@@ -48,6 +50,7 @@ export function procExe(trace: Trace, pid: number | undefined): string | undefin
   for (let p = pid !== undefined ? trace.procs.get(pid) : undefined, n = 0; p && n < 64; n++) {
     const e = p.execs.at(-1);
     if (e) return e.path;
+    if (p.exe) return p.exe;
     p = p.ppid !== undefined ? trace.procs.get(p.ppid) : undefined;
   }
   return undefined;

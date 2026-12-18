@@ -5,6 +5,10 @@
 // sysv-rc), and pins systemd-sysv away. The base disk replaces kw-init with
 // one that does unkernel's early setup and then execs systemd; unkernel's own
 // services (the network, and kwtty, which vm.exec talks to) become units.
+// The initramfs starts kw-init by its path, so the base disk also lifts the
+// pin and installs systemd-sysv, as on any Debian server: packages that
+// depend on it (Docker's, through libpam-systemd) install, and /sbin/init is
+// systemd for scripts that look.
 // The forensic VM boots the pristine image (kw.root=initramfs), so it keeps
 // unkernel's kw-init.
 
@@ -95,7 +99,8 @@ const TIMERS = ["apt-daily.timer", "apt-daily-upgrade.timer", "dpkg-db-backup.ti
 export const BASE_SETUP = `set -e
 export DEBIAN_FRONTEND=noninteractive
 apt-get -qq update
-apt-get -qq install -y --no-install-recommends systemd kmod >/dev/null
+grep -l '^Package: systemd-sysv' /etc/apt/preferences.d/* | xargs -r rm -f
+apt-get -qq install -y --no-install-recommends systemd systemd-sysv kmod >/dev/null
 apt-get -qq clean
 cp -p /usr/local/sbin/kw-init /usr/local/sbin/kw-init.sysv
 install -m 755 /run/unpipe-base/kw-init /usr/local/sbin/kw-init

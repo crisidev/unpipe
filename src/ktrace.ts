@@ -213,6 +213,16 @@ export class KernelTrace {
     return [...this.trace.procs.values()].filter((p) => !p.thread && !p.exit && under(p)).map((p) => p.pid);
   }
 
+  /**
+   * The programs processes ran before the trace began (pid → executable),
+   * read from the guest before the script runs, while the guest is ours.
+   * Without it a process that never execs in the trace (PID 1 binding
+   * /run/docker.sock for a socket unit) has no name to credit.
+   */
+  seed(programs: Map<number, string>): void {
+    for (const [pid, exe] of programs) this.#proc(pid).exe = exe;
+  }
+
   #proc(pid: number): Proc {
     let p = this.trace.procs.get(pid);
     if (!p) this.trace.procs.set(pid, (p = { pid, thread: false, execs: [] }));
@@ -283,6 +293,7 @@ export class KernelTrace {
         if (!ok || !child || child.length < 8) return;
         const cv = new DataView(child.buffer, child.byteOffset, 8);
         const c = this.#proc(cv.getUint32(0, true));
+        c.exe = undefined; // a new process: a reused pid's old program is not its own
         c.ppid = tid;
         c.thread = cv.getUint32(4, true) === tgid;
         c.start = t;
@@ -345,6 +356,15 @@ export class KernelTrace {
         const d = sa ? decodeSockaddr(sa) : undefined;
         if (!d) return;
         this.trace.connects.push({ pid: tid, t, ...d, result: String(ret) });
+        return;
+      }
+      case "bind": {
+        // A Unix socket bound to a path is a file it creates (/run/docker.sock).
+        // Relative paths name the caller's cwd, which the record does not
+        // carry: those stay unattributed, and show as untraced in the diff.
+        const sa = f1(F.ADDR);
+        const d = sa ? decodeSockaddr(sa) : undefined;
+        if (d?.family === "AF_UNIX" && d.path?.startsWith("/")) push("create", d.path);
         return;
       }
       case "chdir":

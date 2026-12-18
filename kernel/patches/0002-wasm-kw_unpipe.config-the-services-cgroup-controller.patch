@@ -1,0 +1,48 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Matteo Bigoi <bigo@crisidev.org>
+Date: Fri, 18 Dec 2026 23:15:23 +0100
+Subject: [PATCH] wasm: kw_unpipe.config, the services' cgroup controllers on
+ the UP kernel
+
+kw_smp.config's container and Kubernetes set without what needs SMP
+(cpuset, the pageblock order for percpu-km's chunks): the cgroup v2
+memory and CPU controllers with CPU limits, BPF_CGDEV_ONLY for runc's
+device filter, keys, bridge netfilter and the iptables-nft matches
+Docker, kube-proxy and flannel use, VXLAN and ufw's limit and LOG. Merged
+over kw_defconfig: make kw_defconfig kw_unpipe.config.
+---
+ arch/wasm/configs/kw_unpipe.config | 25 +++++++++++++++++++++++++
+ 1 file changed, 25 insertions(+)
+ create mode 100644 arch/wasm/configs/kw_unpipe.config
+
+diff --git a/arch/wasm/configs/kw_unpipe.config b/arch/wasm/configs/kw_unpipe.config
+new file mode 100644
+index 000000000..99b588eb8
+--- /dev/null
++++ b/arch/wasm/configs/kw_unpipe.config
+@@ -0,0 +1,25 @@
++# unpipe's UP kernel: merged over kw_defconfig (make kw_defconfig kw_unpipe.config).
++# What an install script's services need to start in the throwaway machine:
++# kw_smp.config's container and Kubernetes set, without what needs SMP. The
++# cgroup v2 memory and CPU controllers with CPU limits (systemd, Docker and
++# podman read them; cpuset needs SMP, so k3s still refuses); a bpf(2) for
++# runc's device filter only; keys; a bridge whose traffic iptables sees and
++# what Docker, kube-proxy and flannel ask of iptables-nft, nft's ct and
++# masq, the conntrack table in /proc; VXLAN; what ufw's stock rules need
++CONFIG_MEMCG=y
++CONFIG_CGROUP_SCHED=y
++CONFIG_CFS_BANDWIDTH=y
++CONFIG_BPF_CGDEV_ONLY=y
++CONFIG_KEYS=y
++CONFIG_BRIDGE_NETFILTER=y
++CONFIG_IP_NF_IPTABLES=y
++CONFIG_IP_NF_TARGET_REJECT=y
++CONFIG_NETFILTER_XT_MARK=y
++CONFIG_NETFILTER_XT_MATCH_COMMENT=y
++CONFIG_NETFILTER_XT_MATCH_STATISTIC=y
++CONFIG_NFT_CT=y
++CONFIG_NFT_MASQ=y
++CONFIG_NF_CONNTRACK_PROCFS=y
++CONFIG_VXLAN=y
++CONFIG_NFT_LIMIT=y
++CONFIG_NETFILTER_XT_TARGET_LOG=y

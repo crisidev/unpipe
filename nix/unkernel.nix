@@ -132,7 +132,11 @@ let
       export KBUILD_BUILD_USER=unkernel KBUILD_BUILD_HOST=unkernel
       export KBUILD_BUILD_VERSION=${buildId}
       export KBUILD_BUILD_TIMESTAMP="Thu Dec 11 01:36:46 UTC 2026"
-      make "''${makeFlags[@]}" kw_defconfig
+      make "''${makeFlags[@]}" kw_defconfig kw_unpipe.config
+      # Kconfig drops an option whose dependencies are not met without a word.
+      grep '^CONFIG_' arch/wasm/configs/kw_unpipe.config | while read -r opt; do
+        grep -qx "$opt" out/.config || { echo "kw_unpipe.config: $opt did not take" >&2; exit 1; }
+      done
       runHook postConfigure
     '';
     buildPhase = ''

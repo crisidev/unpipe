@@ -179,7 +179,10 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
   // systemd (PID 1) writing cgroupfs is it placing services, the script's
   // or not: its units are reported on their own.
   const SYSCTL = /(^|\/)sys\/(kernel|vm|fs|net|dev|abi|user|debug)\/|^\/sys\//;
-  const serviceManager = (f: { pid: number; path: string }) => f.pid === 1 && f.path.startsWith("/sys/fs/cgroup/");
+  // Writing cgroup.procs or cgroup.threads moves a process (container
+  // runtimes place their own): not a setting.
+  const serviceManager = (f: { pid: number; path: string }) =>
+    (f.pid === 1 && f.path.startsWith("/sys/fs/cgroup/")) || /^\/sys\/fs\/cgroup\/(.+\/)?cgroup\.(procs|threads)$/.test(f.path);
   add("warn", "kernel.tunables", "changes kernel settings", [
     ...new Set(
       trace.files.filter((f) => (f.op === "write" || f.op === "create") && SYSCTL.test(f.path) && !serviceManager(f)).map((f) => f.path),
@@ -204,7 +207,7 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
     "starts or changes systemd units (they keep running after the script; the trace covers them for the grace period)",
     units.map((u) => `${u.unit}: ${u.before} → ${u.after} (read in the run VM)`),
   );
-  add("warn", "files.untraced", "changes files the trace has no record of", [
+  add("warn", "files.untraced", "changes files the trace has no record of (a service still starting when the recording ended, or a change raced past it)", [
     ...[...created, ...modified].filter((c) => c.type !== "d" && !c.by).map((c) => c.path),
     ...deleted.filter((d) => !d.by).map((d) => `${d.path} (deleted)`),
   ]);
