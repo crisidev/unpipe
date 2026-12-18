@@ -111,10 +111,10 @@ function parseArray(s: string): string[] {
     .map(unquote);
 }
 
-/** `3</some/path>` → "/some/path". */
+/** `3</some/path>` → "/some/path" (strace escapes the path as it does strings; the last ">" ends it). */
 function fdPath(s: string | undefined): string | undefined {
-  const m = s ? /<([^>]*)>/.exec(s) : null;
-  return m ? m[1] : undefined;
+  const m = s ? /<(.*)>\s*$/.exec(s) : null;
+  return m ? unquote(`"${m[1]}"`) : undefined;
 }
 
 function join(dir: string, p: string): string {

@@ -51,6 +51,11 @@ export interface Report {
 }
 
 const HOME = "/home/user";
+
+// Guest-controlled text (paths, argv, host names) never reaches the terminal
+// raw: control characters become \xNN, so a script cannot forge report lines.
+const CONTROL = /[\x00-\x1f\x7f-\x9f]/;
+export const esc = (s: string) => s.replace(/[\x00-\x1f\x7f-\x9f]/g, (ch) => `\\x${ch.charCodeAt(0).toString(16).padStart(2, "0")}`);
 const tail = (s: string, n = 8000) => (s.length > n ? `…${s.slice(-n)}` : s);
 
 const RULES: { kind: string; severity: Severity; message: string; test: RegExp }[] = [
@@ -168,6 +173,16 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
     ...new Set(r.connections.filter((c) => !c.name && !c.dnsName).map((c) => `${c.host}:${c.port}/${c.transport}`)),
   ]);
 
+  add("warn", "network.sni-mismatch", "sends a TLS/HTTP name that differs from the address it looked up", [
+    ...new Set(r.connections.filter((c) => c.mismatch).map((c) => `${c.name} → ${c.dnsName ?? c.host}:${c.port}`)),
+  ]);
+  add(
+    "warn",
+    "files.control-chars",
+    "creates files with control characters in their names",
+    [...created.map((c) => c.path), ...modified.map((c) => c.path), ...deleted.map((d) => d.path)].filter((p) => CONTROL.test(p)).map(esc),
+  );
+
   const leftovers = r.leftovers.map(proc);
   // With the recording broken off, "still running" only means "running when strace died".
   if (r.integrity.complete)
@@ -211,12 +226,12 @@ function list(items: string[], max = 12): string[] {
   return out;
 }
 
-const short = (p: string) => p.replace(/^\/home\/user/, "~");
+const short = (p: string) => esc(p.replace(/^\/home\/user/, "~"));
 
 export function renderReport(rep: Report): string {
   const out: string[] = [];
   const s = rep.script;
-  out.push(bold(`unpipe report`) + dim(`  ${s.url ?? s.source}`));
+  out.push(bold(`unpipe report`) + dim(`  ${esc(s.url ?? s.source)}`));
   out.push(dim(`  sha256 ${s.sha256}  ${s.size} bytes  ${s.shell}  ${rep.environment.arch} ${rep.environment.image}`));
   const r = rep.run;
   const status = r.timedOut ? yellow("timed out") : r.signal ? red(`killed by ${r.signal}`) : r.exitCode === 0 ? green("exit 0") : red(`exit ${r.exitCode ?? "?"}`);
@@ -233,7 +248,7 @@ export function renderReport(rep: Report): string {
 
   const f = rep.files;
   out.push(bold("files") + dim(`  ${f.created.length} created, ${f.modified.length} modified, ${f.deleted.length} deleted, ${f.transient.length} transient`));
-  const fmt = (x: Change & { by?: string }) => `${short(x.path)}${x.type === "d" ? "/" : ""}${x.by ? dim(`  ← ${x.by}`) : ""}`;
+  const fmt = (x: Change & { by?: string }) => `${short(x.path)}${x.type === "d" ? "/" : ""}${x.by ? dim(`  ← ${esc(x.by)}`) : ""}`;
   const section = (label: string, xs: (Change & { by?: string })[]) => {
     if (!xs.length) return;
     const files = xs.filter((x) => x.type !== "d");
@@ -242,7 +257,7 @@ export function renderReport(rep: Report): string {
   };
   section(green("  + created"), f.created);
   section(yellow("  ~ modified"), f.modified);
-  if (f.deleted.length) out.push(red("  - deleted"), ...list(f.deleted.map((d) => short(d.path) + (d.by ? dim(`  ← ${d.by}`) : ""))));
+  if (f.deleted.length) out.push(red("  - deleted"), ...list(f.deleted.map((d) => short(d.path) + (d.by ? dim(`  ← ${esc(d.by)}`) : ""))));
   out.push("");
 
   const n = rep.network;
@@ -258,13 +273,13 @@ export function renderReport(rep: Report): string {
     ...list(
       [...seen.values()].map(
         (x) =>
-          `${x.verdict === "allowed" ? green("✓") : red("✗")} ${x.name ?? x.dnsName ?? x.host}:${x.port}${x.protocol ? dim(` ${x.protocol}`) : ""}${x.count > 1 ? dim(` ×${x.count}`) : ""}`,
+          `${x.verdict === "allowed" ? green("✓") : red("✗")} ${esc(x.name ?? x.dnsName ?? x.host)}:${x.port}${x.protocol ? dim(` ${x.protocol}`) : ""}${x.mismatch ? red(" name mismatch") : ""}${x.count > 1 ? dim(` ×${x.count}`) : ""}`,
       ),
       20,
     ),
   );
   const sunk = [...new Set(n.lookups.filter((l) => l.answer === "sinkholed").map((l) => l.name))];
-  if (sunk.length) out.push(dim(`    sinkholed lookups: ${sunk.join(", ")}`));
+  if (sunk.length) out.push(dim(`    sinkholed lookups: ${sunk.map(esc).join(", ")}`));
   out.push("");
 
   out.push(bold("programs"));
@@ -273,6 +288,6 @@ export function renderReport(rep: Report): string {
     const cmd = (p.argv ?? [p.exe ?? "?"]).join(" ");
     seenExe.set(cmd, (seenExe.get(cmd) ?? 0) + 1);
   }
-  out.push(...list([...seenExe].map(([cmd, k]) => `${cmd.slice(0, 140)}${k > 1 ? dim(` ×${k}`) : ""}`), 25));
+  out.push(...list([...seenExe].map(([cmd, k]) => `${esc(cmd.slice(0, 140))}${k > 1 ? dim(` ×${k}`) : ""}`), 25));
   return out.join("\n");
 }

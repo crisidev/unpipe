@@ -5,18 +5,23 @@
 export const UPPER = "/run/kw-lower/kw/tmp/upper";
 const LOWERS = ["/run/kw-lower/kw/distro", "/run/kw-lower/kw/layer"];
 
-/** Guest shell that lists the upper layer (U) and the tmpfs trees (T). */
+/**
+ * Guest shell that lists the upper layer (U) and the tmpfs trees (T). Names
+ * can hold any byte but NUL and "/", so each record is
+ * "KIND\tTYPE\tMODE\tSIZE\tMTIME\tUID\tPATH\0LINK\0": the fixed fields never
+ * hold a tab, and PATH and LINK end at a NUL.
+ */
 export const LIST_SCRIPT = `
-cd ${UPPER} && find . -xdev -mindepth 1 -printf 'U\\t%y\\t%m\\t%s\\t%T@\\t%U\\t%P\\t%l\\n'
+cd ${UPPER} && find . -xdev -mindepth 1 -printf 'U\\t%y\\t%m\\t%s\\t%T@\\t%U\\t%P\\0%l\\0'
 for d in /tmp /dev/shm /run; do
   find "$d" -xdev -mindepth 1 \\( -path '/run/kw*' -o -path /run/unpipe -o -path /run/sudo \\) -prune \\
-    -o -printf 'T\\t%y\\t%m\\t%s\\t%T@\\t%U\\t%p\\t%l\\n'
+    -o -printf 'T\\t%y\\t%m\\t%s\\t%T@\\t%U\\t%p\\0%l\\0'
 done
 `;
 
-/** Guest shell: for each path on stdin, 1 if the read-only image has it, else 0. */
+/** Guest bash: for each NUL-terminated path on stdin, a line "1" if the read-only image has it, else "0". */
 export const LOWER_SCRIPT = `
-while IFS= read -r p; do
+while IFS= read -r -d '' p; do
   f=0
   for l in ${LOWERS.join(" ")}; do
     if [ -e "$l$p" ] || [ -L "$l$p" ]; then f=1; break; fi
@@ -43,11 +48,16 @@ export type Listing = Map<string, Entry>;
 
 export function parseListing(text: string): Listing {
   const out: Listing = new Map();
-  for (const line of text.split("\n")) {
-    const f = line.split("\t");
-    if (f.length < 8 || (f[0] !== "U" && f[0] !== "T")) continue;
+  const parts = text.split("\0");
+  for (let i = 0; i + 1 < parts.length; i += 2) {
+    const rec = parts[i];
+    const link = parts[i + 1];
+    // Six fixed fields, then the path (which may itself hold tabs or newlines).
+    const f = rec.split("\t");
+    if (f.length < 7 || (f[0] !== "U" && f[0] !== "T")) continue;
     const upper = f[0] === "U";
-    const path = upper ? "/" + f[6] : f[6];
+    const rel = f.slice(6).join("\t");
+    const path = upper ? "/" + rel : rel;
     out.set(path, {
       path,
       type: f[1],
@@ -55,7 +65,7 @@ export function parseListing(text: string): Listing {
       size: Number(f[3]),
       mtime: f[4],
       uid: Number(f[5]),
-      link: f[7] || undefined,
+      link: link || undefined,
       upper,
     });
   }

@@ -171,16 +171,18 @@ export async function run(opts: RunOptions): Promise<RunResult> {
     progress("collecting changes");
     const after = parseListing((await root(vm, LIST_SCRIPT)).stdout);
     const fs = await diffListings(before, after, async (paths) => {
-      const out = (await root(vm, LOWER_SCRIPT, paths.join("\n") + "\n")).stdout.split("\n");
+      const r = await vm.exec("bash", ["-c", LOWER_SCRIPT], { user: "root", input: paths.map((p) => p + "\0").join(""), timeout: 600_000 });
+      const out = r.stdout.split("\n");
       return paths.map((_, i) => out[i] === "1");
     });
 
     const sha256 = new Map<string, string>();
     const toHash = [...fs.created, ...fs.modified].filter((c) => c.type === "f" && c.size <= HASH_LIMIT).map((c) => c.path);
     if (toHash.length) {
-      const out = (await root(vm, "xargs -0 -r sha256sum --", toHash.join("\0"))).stdout;
-      for (const line of out.split("\n")) {
-        const m = /^([0-9a-f]{64})  (.*)$/.exec(line);
+      // --zero: NUL-terminated output lines, so names with newlines stay whole.
+      const out = (await root(vm, "xargs -0 -r sha256sum --zero --", toHash.join("\0"))).stdout;
+      for (const rec of out.split("\0")) {
+        const m = /^([0-9a-f]{64})  ([\s\S]*)$/.exec(rec);
         if (m) sha256.set(m[2], m[1]);
       }
     }

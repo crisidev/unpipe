@@ -23,6 +23,8 @@ export interface Connection {
   name?: string;
   protocol?: string;
   verdict: Verdict;
+  /** The sniffed name differs from the name the guest resolved for this address. */
+  mismatch?: boolean;
 }
 
 /** Hosts install scripts commonly fetch from. Exact names, or "*.domain" for any subdomain. */
@@ -105,8 +107,12 @@ export function createNet(opts: NetOptions): Net {
   };
 
   const policy = (c: NetPolicyInfo): boolean => {
+    // The verdict is on the sniffed name when there is one, and with
+    // connectByName that name is what gets dialled: a guest that sends an
+    // allowed SNI to some other address reaches the allowed host, not its own.
     const name = c.name ?? c.dnsName ?? undefined;
     const ok = allowed(name) && !c.host.startsWith("198.18.");
+    const mismatch = !!c.name && !!c.dnsName && c.name !== c.dnsName;
     connections.push({
       transport: c.transport,
       host: c.host,
@@ -115,11 +121,12 @@ export function createNet(opts: NetOptions): Net {
       name: c.name ?? undefined,
       protocol: c.protocol ?? undefined,
       verdict: ok ? "allowed" : "refused",
+      mismatch: mismatch || (!!c.name && !c.dnsName) || undefined,
     });
     return ok;
   };
 
-  const backend = policyBackend(sinkhole, policy, { log: () => {} });
+  const backend = policyBackend(sinkhole, policy, { connectByName: true, log: () => {} });
   return {
     backend,
     lookups,
