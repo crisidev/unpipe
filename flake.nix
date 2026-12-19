@@ -41,6 +41,8 @@
           unkernel-kernel = unkernel.kernel;
           unkernel-kwemu = unkernel.kwemu;
           unkernel-lld = unkernel.lld;
+          # The x86-64 distro image (createKernel({ distro })).
+          debianamd64 = pkgs.callPackage ./nix/debianamd64.nix { unkernelSrc = unkernel.src; };
         };
 
         # `nix develop` / direnv. packages.default (buildNpmPackage, for

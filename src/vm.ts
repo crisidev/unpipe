@@ -36,7 +36,7 @@ import type { Connection, Lookup } from "./net.ts";
 import type { Trace } from "./trace.ts";
 
 /** Bump when the base disk's setup changes, to rebuild the cached image. */
-const BASE_RECIPE = "8";
+const BASE_RECIPE = "9";
 const MEMORY_MIB = 2048;
 const HASH_LIMIT = 64 * 1024 * 1024;
 const GUEST_USER = "user";

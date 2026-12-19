@@ -91,7 +91,16 @@ const TIMERS = ["apt-daily.timer", "apt-daily-upgrade.timer", "dpkg-db-backup.ti
 /** Guest shell, as root on the base disk: install and switch to systemd. */
 export const BASE_SETUP = `set -e
 export DEBIAN_FRONTEND=noninteractive
+# unkernel's conveniences in its Debian image that change what a script
+# does, so a script meets stock Debian on either base: a docker wrapper
+# ahead of /usr/bin/docker (it writes its own daemon.json and starts dockerd
+# with its runtime), apt without recommends, and an interactive shell's
+# installer of missing commands.
+rm -f /usr/local/bin/docker /usr/local/libexec/kw-docker-runtime /etc/apt/apt.conf.d/90kw /etc/profile.d/kw-apt.sh
 apt-get -qq update
+# What unkernel's Debian image has and a slim one (debianamd64,
+# nix/debianamd64.nix) lacks, so both bases are alike (dbus is new on both).
+apt-get -qq install -y --no-install-recommends sudo curl wget ca-certificates procps iproute2 xz-utils zstd unzip less libatomic1 dbus-daemon >/dev/null
 grep -l '^Package: systemd-sysv' /etc/apt/preferences.d/* | xargs -r rm -f
 apt-get -qq install -y --no-install-recommends systemd systemd-sysv kmod >/dev/null
 apt-get -qq clean
