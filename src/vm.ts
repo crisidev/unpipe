@@ -7,7 +7,7 @@
 // collection tools.
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, rename, rm, stat } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,21 +19,24 @@ import {
   KERNEL_STATE_SCRIPT,
   LIST_SCRIPT,
   LOWER_SCRIPT,
+  MANIFEST_SCRIPT,
   RUN_LIST_SCRIPT,
   diffListings,
+  parseManifest,
+  parseSha256sum,
   parseKernelState,
   parseListing,
 } from "./fsdiff.ts";
 import type { FsDiff, KernelState, Listing, Lower, Mount } from "./fsdiff.ts";
 import { BASE_FILES, BASE_SETUP, UNITS_SCRIPT, diffUnits, parseUnits } from "./guest.ts";
 import type { Units } from "./guest.ts";
-import { KernelTrace } from "./ktrace.ts";
+import { CALLS_PER_NAME, KernelTrace } from "./ktrace.ts";
 import { createNet } from "./net.ts";
 import type { Connection, Lookup } from "./net.ts";
 import type { Trace } from "./trace.ts";
 
 /** Bump when the base disk's setup changes, to rebuild the cached image. */
-const BASE_RECIPE = "5";
+const BASE_RECIPE = "6";
 const MEMORY_MIB = 2048;
 const HASH_LIMIT = 64 * 1024 * 1024;
 const GUEST_USER = "user";
@@ -86,7 +89,17 @@ async function ensureBase(progress: (m: string) => void) {
   const distro = await fetchDistro("debian");
   const key = createHash("sha256").update(`${distro}\n${BASE_RECIPE}`).digest("hex").slice(0, 16);
   const img = join(cacheDir(), `base-${key}.img`);
-  if (await stat(img).catch(() => null)) return { distro, img };
+  // The sha256 of every file the base setup wrote (fsdiff.ts MANIFEST_SCRIPT).
+  // And its listing: what boot changes before a script runs is hashed again then.
+  const manifest = `${img}.sha256`;
+  const listing = `${img}.list`;
+  const load = async () => ({
+    distro,
+    img,
+    hashes: parseManifest(await readFile(manifest, "utf8")),
+    listing: parseListing(await readFile(listing, "utf8"), ["U"]),
+  });
+  if ((await stat(img).catch(() => null)) && (await stat(manifest).catch(() => null)) && (await stat(listing).catch(() => null))) return load();
 
   progress("preparing the base disk (once): installing systemd");
   await mkdir(cacheDir(), { recursive: true });
@@ -107,13 +120,22 @@ async function ensureBase(progress: (m: string) => void) {
     vm.stop();
     throw new Error(`base setup failed:\n${r.stdout}${r.stderr}`);
   }
+  const m = await root(vm, MANIFEST_SCRIPT);
+  if (m.exitCode !== 0 || !parseManifest(m.stdout).size) {
+    vm.stop();
+    throw new Error(`hashing the base disk failed:\n${m.stderr}`);
+  }
+  await writeFile(`${manifest}.tmp`, m.stdout);
+  await writeFile(`${listing}.tmp`, (await root(vm, LIST_SCRIPT)).stdout);
   // PID 1 is still unkernel's init here, which systemd-sysv's poweroff
   // cannot ask: the disk is synced, so power off at once.
   await vm.exec("poweroff", ["-ff"], { user: "root" }).catch(() => {});
   await vm.exited;
   net.close();
   await rename(tmp, img);
-  return { distro, img };
+  await rename(`${manifest}.tmp`, manifest);
+  await rename(`${listing}.tmp`, listing);
+  return load();
 }
 
 export interface RunOptions {
@@ -158,6 +180,8 @@ export interface RunResult {
 export async function run(opts: RunOptions): Promise<RunResult> {
   const { progress } = opts;
   const base = await ensureBase(progress);
+  // The hashes the run's base-disk files are checked against (diffListings).
+  const hashes = new Map(base.hashes);
   const net = createNet();
 
   // The run's writes land in this overlay; it outlives the VM for collection.
@@ -194,6 +218,22 @@ export async function run(opts: RunOptions): Promise<RunResult> {
     const setup = await root(vm, `mount --bind ${DATA_TMP} /tmp && mount --bind ${DATA_SHM} /dev/shm`);
     if (setup.exitCode !== 0) throw new Error(`setup failed: ${setup.stderr}`);
     before = parseListing((await root(vm, `${LIST_SCRIPT}\n${RUN_LIST_SCRIPT}`)).stdout);
+    // The base disk's hashes hold for files boot left alone; those it
+    // changed (ldconfig's cache, systemd's state) are hashed now, before
+    // the script, while this machine is still the base's.
+    const booted = [...before.values()].filter((e) => {
+      if (!e.upper || e.type !== "f") return false;
+      const b = base.listing.get(e.path);
+      return !b || b.type !== "f" || b.size !== e.size || b.mtime !== e.mtime;
+    });
+    if (booted.length) {
+      const now = parseSha256sum((await root(vm, "xargs -0 -r sha256sum --zero --", booted.map((e) => e.src).join("\0"))).stdout);
+      for (const e of booted) {
+        const h = now.get(e.src);
+        if (h) hashes.set(e.path, h);
+        else hashes.delete(e.path);
+      }
+    }
     await vm.mount("/run/unpipe", { "script.sh": opts.script }, { readOnly: true });
     kBefore = parseKernelState((await root(vm, KERNEL_STATE_SCRIPT)).stdout);
     uBefore = parseUnits((await root(vm, UNITS_SCRIPT)).stdout);
@@ -287,18 +327,17 @@ export async function run(opts: RunOptions): Promise<RunResult> {
         const [flag, size, mtime] = (out[i] ?? "0").split("\t");
         return flag === "1" ? { size: Number(size), mtime } : null;
       });
+    }, {
+      hashes,
+      // This machine's own sha256sum, on the run's disk.
+      hash: async (srcs) => parseSha256sum((await root(fx, "xargs -0 -r sha256sum --zero --", srcs.join("\0"))).stdout),
     });
     // Only what the clean VM can read; /run died with the run VM.
     const hashable = [...fs.created, ...fs.modified].filter((c) => c.trusted && c.type === "f" && c.size <= HASH_LIMIT);
     if (hashable.length) {
       // --zero: NUL-terminated output lines, so names with newlines stay whole.
-      const out = (await root(fx, "xargs -0 -r sha256sum --zero --", hashable.map((c) => c.src).join("\0"))).stdout;
-      const bySrc = new Map<string, string>();
-      for (const rec of out.split("\0")) {
-        const m = /^([0-9a-f]{64})  ([\s\S]*)$/.exec(rec);
-        if (m) bySrc.set(m[2], m[1]);
-      }
-      for (const c of hashable) c.sha256 = bySrc.get(c.src);
+      const bySrc = parseSha256sum((await root(fx, "xargs -0 -r sha256sum --zero --", hashable.map((c) => c.src).join("\0"))).stdout);
+      for (const c of hashable) c.sha256 ??= bySrc.get(c.src);
     }
   } finally {
     fx.stop();
@@ -314,6 +353,7 @@ export async function run(opts: RunOptions): Promise<RunResult> {
   if (kt.lost) problems.push(`the kernel dropped ${kt.lost} trace records (its ring was full)`);
   if (kt.truncated) problems.push(`${kt.truncated} trace records were cut short (a path or argv too long to record whole)`);
   if (kt.unresolved) problems.push(`${kt.unresolved} file changes were recorded without a path`);
+  if (kt.callsDropped) problems.push(`${kt.callsDropped} recorded calls were not kept (a flood of one call past ${CALLS_PER_NAME} of its kind)`);
 
   return {
     trace,

@@ -186,6 +186,8 @@ export interface Change {
   uid: number;
   link?: string;
   sha256?: string;
+  /** Content changed but size and mtime did not: only a hash showed it (as if hidden). */
+  disguised?: boolean;
 }
 
 export interface FsDiff {
@@ -206,6 +208,34 @@ const change = (e: Entry, content: boolean): Change => ({
   link: e.link,
 });
 
+/** Parse `sha256sum --zero` output: file name to hash. */
+export function parseSha256sum(out: string): Map<string, string> {
+  const bySrc = new Map<string, string>();
+  for (const rec of out.split("\0")) {
+    const m = /^([0-9a-f]{64})  ([\s\S]*)$/.exec(rec);
+    if (m) bySrc.set(m[2], m[1]);
+  }
+  return bySrc;
+}
+
+/**
+ * Guest shell: the sha256 of every file in the upper layer, by guest path.
+ * Run once on the base disk: what the base setup put there (systemd,
+ * dpkg's state, accounts) is compared by content after each run, since a
+ * root script can keep a file's size and mtime while changing it (or write
+ * the disk under the file system).
+ */
+export const MANIFEST_SCRIPT = `cd ${DATA_UPPER} && find . -xdev -type f -printf '%P\\0' | xargs -0 -r sha256sum --zero --`;
+
+/** MANIFEST_SCRIPT's output: guest path to sha256. */
+export const parseManifest = (out: string) => new Map([...parseSha256sum(out)].map(([rel, h]) => [`/${rel}`, h]));
+
+/** The base disk's files: guest path to sha256, and how to hash the same files now. */
+export interface Baseline {
+  hashes: Map<string, string>;
+  hash: (srcs: string[]) => Promise<Map<string, string>>;
+}
+
 /** What the read-only image has at a path: nothing, or its size and mtime. */
 export type Lower = { size: number; mtime: string } | null;
 
@@ -217,11 +247,13 @@ export async function diffListings(
   before: Listing,
   after: Listing,
   inLower: (paths: string[]) => Promise<Lower[]>,
+  baseline?: Baseline,
 ): Promise<FsDiff> {
   const created: Change[] = [];
   const modified: Change[] = [];
   const deleted: string[] = [];
   const newUpper: Entry[] = [];
+  const recheck: { e: Entry; meta: boolean }[] = [];
 
   for (const [path, e] of after) {
     const b = before.get(path);
@@ -240,7 +272,10 @@ export async function diffListings(
       continue;
     }
     const content = e.size !== b.size || e.mtime !== b.mtime || e.link !== b.link || e.type !== b.type;
-    if (content || e.mode !== b.mode || e.uid !== b.uid) modified.push(change(e, content));
+    const meta = e.mode !== b.mode || e.uid !== b.uid;
+    // A base-disk file that looks unchanged: its hash decides.
+    if (!content && e.upper && b.upper && e.type === "f" && baseline?.hashes.has(path)) recheck.push({ e, meta });
+    else if (content || meta) modified.push(change(e, content));
   }
   // A tmpfs file gone, or an upper-layer file gone back to the image's.
   for (const [path, b] of before) if (!after.has(path) && !(b.upper && b.type === "c")) deleted.push(path);
@@ -253,6 +288,15 @@ export async function diffListings(
       // A copy-up keeps the image's mtime: same size and mtime = metadata only.
       else modified.push(change(e, e.type !== "d" && (e.size !== l.size || e.mtime !== l.mtime)));
     });
+  }
+  if (recheck.length && baseline) {
+    const now = await baseline.hash(recheck.map((x) => x.e.src));
+    for (const { e, meta } of recheck) {
+      const h = now.get(e.src);
+      // Not hashed (unreadable, gone): a change, not a pass.
+      if (h !== baseline.hashes.get(e.path)) modified.push({ ...change(e, true), sha256: h, disguised: true });
+      else if (meta) modified.push(change(e, false));
+    }
   }
   const byPath = (a: { path: string }, b: { path: string }) => a.path.localeCompare(b.path);
   return { created: created.sort(byPath), modified: modified.sort(byPath), deleted: deleted.sort() };

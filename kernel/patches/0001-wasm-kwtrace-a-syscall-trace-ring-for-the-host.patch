@@ -18,13 +18,13 @@ reach it either.
  arch/wasm/Kconfig               |   13 +
  arch/wasm/Makefile              |    1 +
  arch/wasm/configs/kw_defconfig  |    2 +
- arch/wasm/include/asm/kwtrace.h |  114 ++++
+ arch/wasm/include/asm/kwtrace.h |  115 ++++
  arch/wasm/kernel/Makefile       |    1 +
- arch/wasm/kernel/kwtrace.c      | 1060 +++++++++++++++++++++++++++++++
+ arch/wasm/kernel/kwtrace.c      | 1090 +++++++++++++++++++++++++++++++
  arch/wasm/kernel/process.c      |    3 +
  arch/wasm/kernel/setup.c        |    2 +
  arch/wasm/kernel/traps.c        |    5 +
- 9 files changed, 1201 insertions(+)
+ 9 files changed, 1232 insertions(+)
  create mode 100644 arch/wasm/include/asm/kwtrace.h
  create mode 100644 arch/wasm/kernel/kwtrace.c
 
@@ -76,10 +76,10 @@ index 8d592ed59..759eab02d 100644
 +# CONFIG_DEVMEM is not set
 diff --git a/arch/wasm/include/asm/kwtrace.h b/arch/wasm/include/asm/kwtrace.h
 new file mode 100644
-index 000000000..fa29f6375
+index 000000000..89ed43407
 --- /dev/null
 +++ b/arch/wasm/include/asm/kwtrace.h
-@@ -0,0 +1,114 @@
+@@ -0,0 +1,115 @@
 +/* SPDX-License-Identifier: GPL-2.0-only */
 +/*
 + * Syscall trace for the host (kwtrace.c). With kwtrace=<MiB> on the command
@@ -136,6 +136,7 @@ index 000000000..fa29f6375
 +#define KW_TRACE_F_CHILD	9	/* clone: u32 pid, u32 tgid of the new task */
 +#define KW_TRACE_F_STR		10	/* another string argument (mount's source and type, memfd's name) */
 +#define KW_TRACE_F_FLAGS	11	/* u64: clone3's clone_args.flags, openat2's open_how.flags */
++#define KW_TRACE_F_PID		12	/* s32: the process a pidfd argument refers to (pidfd_send_signal, pidfd_getfd, setns) */
 +
 +struct kw_trace_hdr {
 +	u16 len;
@@ -208,10 +209,10 @@ index b772b6c7a..bd2ad0e15 100644
  obj-y += reboot.o
 diff --git a/arch/wasm/kernel/kwtrace.c b/arch/wasm/kernel/kwtrace.c
 new file mode 100644
-index 000000000..b4482f24c
+index 000000000..0dffa5d86
 --- /dev/null
 +++ b/arch/wasm/kernel/kwtrace.c
-@@ -0,0 +1,1060 @@
+@@ -0,0 +1,1090 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Syscall trace for the host (asm/kwtrace.h): one record per syscall of
@@ -349,6 +350,7 @@ index 000000000..b4482f24c
 +	KWT_CLONE,	/* a0 flags; returns the child */
 +	KWT_CLONE3,	/* a0 struct clone_args; returns the child */
 +	KWT_MEMFD,	/* a0 name; returns an fd */
++	KWT_PIDFD,	/* a0 pidfd: the process it refers to */
 +	KWT_ARGS,	/* the arguments only */
 +};
 +
@@ -426,6 +428,8 @@ index 000000000..b4482f24c
 +	case __NR_fsopen:
 +	case __NR_delete_module:
 +		return KWT_STR;
++	case __NR_pidfd_send_signal:
++		return KWT_PIDFD;
 +	case __NR_clone:
 +		return KWT_CLONE;
 +	case __NR_clone3:
@@ -650,6 +654,26 @@ index 000000000..b4482f24c
 +	fdput(f);
 +	if (p)
 +		kwt_str(s, tag, p);
++}
++
++/* The pid (in the caller's namespace) that pidfd @fd refers to, if it is one. */
++static void kwt_pidfd(struct kwt_scratch *s, long fd)
++{
++	struct pid *pid;
++	struct fd f;
++	s32 nr = 0;
++
++	if (fd < 0 || fd > INT_MAX)
++		return;
++	f = fdget(fd);
++	if (!fd_file(f))
++		return;
++	pid = pidfd_pid(fd_file(f));
++	if (!IS_ERR(pid))
++		nr = pid_vnr(pid);
++	fdput(f);
++	if (nr > 0)
++		kwt_bytes(s, KW_TRACE_F_PID, &nr, sizeof(nr));
 +}
 +
 +/*
@@ -1090,6 +1114,8 @@ index 000000000..b4482f24c
 +		break;
 +	case KWT_FD:
 +		kwt_fdpath(s, KW_TRACE_F_FDPATH, a[0]);
++		if (nr == __NR_setns)	/* setns(pidfd, ...): whose namespaces */
++			kwt_pidfd(s, a[0]);
 +		break;
 +	case KWT_EXEC:
 +		kwt_upath(s, KW_TRACE_F_PATH, AT_FDCWD, (const char __user *)a[0]);
@@ -1149,6 +1175,11 @@ index 000000000..b4482f24c
 +		break;
 +	case KWT_FD_OPEN:
 +		kwt_fdpath(s, KW_TRACE_F_FDPATH, a[0]);
++		if (nr == __NR_pidfd_getfd)
++			kwt_pidfd(s, a[0]);
++		break;
++	case KWT_PIDFD:
++		kwt_pidfd(s, a[0]);
 +		break;
 +	case KWT_STR:
 +		kwt_ustr(s, KW_TRACE_F_STR, (const char __user *)a[0]);

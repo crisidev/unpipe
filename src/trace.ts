@@ -52,6 +52,8 @@ export interface Call {
   path?: string;
   path2?: string;
   fdpath?: string;
+  /** The process a pidfd argument refers to (pidfd_send_signal, pidfd_getfd, setns). */
+  target?: number;
   /** The call's recorded strings, in order (mount: source, then type). */
   strs: string[];
 }

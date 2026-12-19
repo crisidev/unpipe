@@ -14,7 +14,7 @@ const S_NR = 32, S_NFIELDS = 36, S_RET = 48, S_ARGS = 56, S_FIELDS = 104;
 const E_CODE = 32, E_GROUP_DEAD = 36;
 const TYPE_PAD = 0, TYPE_SYSCALL = 1, TYPE_EXIT = 2, TYPE_EXEC = 3;
 const FLAG_TRUNC = 1;
-const F = { PATH: 1, PATH2: 2, TARGET: 3, ARGV: 4, ADDR: 5, FDPATH: 6, EXE: 7, CGROUP: 8, CHILD: 9, STR: 10, FLAGS: 11 } as const;
+const F = { PATH: 1, PATH2: 2, TARGET: 3, ARGV: 4, ADDR: 5, FDPATH: 6, EXE: 7, CGROUP: 8, CHILD: 9, STR: 10, FLAGS: 11, PID: 12 } as const;
 
 /** arm64's (asm-generic) syscall numbers (include/uapi/asm-generic/unistd.h, Linux 7.3). */
 const NAMES: Record<number, string> = {
@@ -105,12 +105,16 @@ const str = (b?: Uint8Array) => (b ? dec.decode(b) : undefined);
  * hot list; the rest only feed the file, process and network models).
  */
 const NOTABLE = new Set([
-  "mount", "umount2", "fsopen", "move_mount", "fsmount", "pivot_root", "chroot", "fchroot",
-  "ptrace", "process_vm_writev", "pidfd_getfd", "kill", "tkill", "tgkill",
+  "mount", "umount2", "fsopen", "open_tree", "move_mount", "fsmount", "fspick", "mount_setattr", "pivot_root", "chroot", "fchroot",
+  "ptrace", "process_vm_writev", "pidfd_getfd",
+  "kill", "tkill", "tgkill", "rt_sigqueueinfo", "rt_tgsigqueueinfo", "pidfd_send_signal",
   "init_module", "finit_module", "delete_module", "kexec_load", "kexec_file_load", "bpf",
   "settimeofday", "clock_settime", "reboot", "sethostname", "setdomainname", "syslog",
   "swapon", "swapoff", "unshare", "setns",
 ]);
+const SIGNAL_CALLS = new Set(["kill", "tkill", "tgkill", "rt_sigqueueinfo", "rt_tgsigqueueinfo", "pidfd_send_signal"]);
+/** Calls kept per name: a flood past it is dropped, counted, and makes the run incomplete. */
+export const CALLS_PER_NAME = 10_000;
 /** clone(2) flags that make namespaces. */
 const CLONE_NEW = 0x80n | 0x20000n | 0x02000000n | 0x04000000n | 0x08000000n | 0x10000000n | 0x20000000n | 0x40000000n;
 
@@ -121,6 +125,9 @@ export class KernelTrace {
     connects: [],
     calls: [],
   };
+  /** Calls past CALLS_PER_NAME, not kept. */
+  callsDropped = 0;
+  readonly #callCounts = new Map<string, number>();
   /** Records the kernel dropped (ring full after a yield, or no memory). */
   lost = 0;
   /** Records with a field cut short. */
@@ -292,8 +299,17 @@ export class KernelTrace {
     const fdpath = str(f1(F.FDPATH));
     const ok = ret >= 0;
     const name = NAMES[nr] ?? `syscall_${nr}`;
-    const call = (callArgs = args) =>
-      this.trace.calls.push({ pid: tid, t, name, ret, args: callArgs, path, path2, fdpath, strs: (fields[F.STR] ?? []).map((b) => dec.decode(b)) });
+    const call = (callArgs = args) => {
+      const n = (this.#callCounts.get(name) ?? 0) + 1;
+      this.#callCounts.set(name, n);
+      if (n > CALLS_PER_NAME) {
+        this.callsDropped++;
+        return;
+      }
+      const pidf = f1(F.PID);
+      const target = pidf && pidf.length >= 4 ? new DataView(pidf.buffer, pidf.byteOffset, 4).getInt32(0, true) : undefined;
+      this.trace.calls.push({ pid: tid, t, name, ret, args: callArgs, path, path2, fdpath, target, strs: (fields[F.STR] ?? []).map((b) => dec.decode(b)) });
+    };
     const mode = (m: bigint) => `0${(Number(m) & 0o7777).toString(8)}`;
     const push = (op: Trace["files"][number]["op"], file: string | undefined, extra: { from?: string; mode?: string } = {}) => {
       if (!ok) return;
@@ -355,9 +371,13 @@ export class KernelTrace {
         // records the fd's path when there is no pathname.
         push("touch", path);
         return;
-      case "mknodat":
+      case "mknodat": {
         push("create", path, { mode: mode(args[2]) });
+        // A device node is a way past the file system (a disk's raw blocks).
+        const type = Number(args[2]) & 0o170000;
+        if (type === 0o060000 || type === 0o020000) call();
         return;
+      }
       case "symlinkat":
         push("symlink", path, { from: str(f1(F.TARGET)) });
         return;
@@ -400,8 +420,13 @@ export class KernelTrace {
       case "chdir":
       case "fchdir":
         return;
-      default:
+      default: {
+        // Signal 0 only asks whether a process lives (a wait loop may ask
+        // thousands of times): never a finding, so never kept.
+        const sig = name === "tgkill" || name === "rt_tgsigqueueinfo" ? args[2] : args[1];
+        if (sig === 0n && SIGNAL_CALLS.has(name)) return;
         if (NOTABLE.has(name)) call();
+      }
     }
   }
 }

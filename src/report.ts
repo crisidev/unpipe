@@ -246,8 +246,8 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
   const who = (pid: number, t?: string) => `${((t ? exeAt(pid, t) : procExe(trace, pid)) ?? "?").split("/").pop()} (pid ${pid})`;
   const failed = (c: Call) => (c.ret < 0 ? ` (failed: ${ERRNO[-c.ret] ?? `error ${-c.ret}`})` : "");
   const line = (c: Call, what: string) => esc(`${what}${failed(c)} ← ${who(c.pid, c.t)}`);
-  const callsTo = (names: string[], what: (c: Call) => string | undefined) =>
-    calls.flatMap((c) => {
+  const callsTo = (names: string[], what: (c: Call) => string | undefined, from = calls) =>
+    from.flatMap((c) => {
       if (!names.includes(c.name)) return [];
       const w = what(c);
       return w === undefined ? [] : [line(c, w)];
@@ -267,16 +267,27 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
   const procName = (pid: number) => (trace.procs.has(pid) ? who(pid) : `pid ${pid}`);
   const foreign = (c: Call, pid: number) => pid > 0 && !under(pid, tgidOf(c.pid));
 
-  // The new mount API: fsopen names the type, move_mount attaches what
-  // fsmount made (from an fd: MOVE_MOUNT_F_EMPTY_PATH).
-  const fsType = new Map<number, string>();
+  // The new mount API: fsopen (a new file system, by type) or open_tree
+  // (a copy of a tree: a bind mount) makes a detached mount, and move_mount
+  // attaches it (from an fd: MOVE_MOUNT_F_EMPTY_PATH); fspick and
+  // mount_setattr change a mount in place.
+  const detached = new Map<number, string>();
   type MountEvent = { c: Call; what: string; target?: string; umount?: boolean; again?: boolean };
   const events: MountEvent[] = [];
   for (const c of calls) {
     const ev = (what: string, extra: Partial<MountEvent> = {}) => events.push({ c, what, ...extra });
     switch (c.name) {
       case "fsopen":
-        if (c.strs[0]) fsType.set(c.pid, c.strs[0]);
+        detached.set(c.pid, c.strs[0] ?? "?");
+        break;
+      case "open_tree":
+        if (c.args[2] & 1n) detached.set(c.pid, `bind ${c.path ?? "?"}`); // OPEN_TREE_CLONE
+        break;
+      case "fspick":
+        ev(`reconfigure the mount at ${c.path ?? "?"}`);
+        break;
+      case "mount_setattr":
+        ev(`change the mount at ${c.path ?? "?"}`);
         break;
       case "mount": {
         // The kernel records source and type only where the pointer is set.
@@ -294,7 +305,7 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
         if (c.ret !== -22) ev(`umount ${c.path ?? "?"}`, { target: c.path, umount: true });
         break;
       case "move_mount":
-        if (c.args[4] & 4n) ev(`mount ${fsType.get(c.pid) ?? "?"} on ${c.path2 ?? "?"}`, { target: c.path2 });
+        if (c.args[4] & 4n) ev(`mount ${detached.get(c.pid) ?? "?"} on ${c.path2 ?? "?"}`, { target: c.path2 });
         else ev(`move_mount ${c.path ?? "?"} → ${c.path2 ?? "?"}`, { target: c.path2 });
         break;
       case "pivot_root":
@@ -311,12 +322,19 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
   // A mount unmounted again (a runtime probing what the kernel supports, or
   // a script hiding what it mounted) is one line: the unmount folds into it.
   const shown: MountEvent[] = [];
+  const open = new Map<string, MountEvent[]>(); // mounted and not yet unmounted, by target
   for (const e of events) {
-    if (e.umount && e.c.ret >= 0) {
-      const m = shown.findLast((x) => !x.umount && !x.again && x.c.ret >= 0 && x.target === e.target);
-      if (m) {
-        m.again = true;
-        continue;
+    if (e.c.ret >= 0 && e.target !== undefined) {
+      const stack = open.get(e.target) ?? [];
+      if (e.umount) {
+        const m = stack.pop();
+        if (m) {
+          m.again = true;
+          continue;
+        }
+      } else {
+        stack.push(e);
+        open.set(e.target, stack);
       }
     }
     shown.push(e);
@@ -327,7 +345,9 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
   for (const e of shown) {
     const l = line(e.c, e.what + (e.again ? " (unmounted again)" : ""));
     const key = l.replace(/\d+/g, "#");
-    alike.set(key, [...(alike.get(key) ?? []), l]);
+    const group = alike.get(key);
+    if (group) group.push(l);
+    else alike.set(key, [l]);
   }
   const mounts = [...alike.values()].flatMap((ls) => (ls.length >= 3 ? [`${ls[0]} (and ${ls.length - 1} more like it)`] : ls));
   // The run VM's mount table, for mounts the trace has no call for.
@@ -352,13 +372,29 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
     "notice",
     "process.signals",
     "signals processes it did not start",
-    callsTo(["kill", "tkill", "tgkill"], (c) => {
-      const [pid, sig] = c.name === "tgkill" ? [Number(BigInt.asIntN(32, c.args[0])), Number(c.args[2])] : [Number(BigInt.asIntN(32, c.args[0])), Number(c.args[1])];
-      if (!sig) return undefined; // signal 0: a liveness check
-      const name = SIGNAL_NAMES[sig] ?? `signal ${sig}`;
-      if (c.name === "kill" && pid === -1) return `kill ${name} to every process`;
-      return foreign(c, c.name === "tkill" ? tgidOf(pid) : pid) ? `${c.name} ${name} ${procName(pid)}` : undefined;
-    }),
+    callsTo(
+      ["kill", "tkill", "tgkill", "rt_sigqueueinfo", "rt_tgsigqueueinfo", "pidfd_send_signal"],
+      (c) => {
+        const i32 = (x: bigint) => Number(BigInt.asIntN(32, x));
+        const [pid, sig] =
+          c.name === "tgkill" || c.name === "rt_tgsigqueueinfo" ? [i32(c.args[0]), Number(c.args[2])]
+          : c.name === "tkill" ? [tgidOf(i32(c.args[0])), Number(c.args[1])]
+          : c.name === "pidfd_send_signal" ? [c.target ?? 0, Number(c.args[1])]
+          : [i32(c.args[0]), Number(c.args[1])];
+        if (!sig || pid === 0) return undefined; // signal 0: a liveness check; pid 0: its own process group
+        const name = SIGNAL_NAMES[sig] ?? `signal ${sig}`;
+        if (pid === -1) return `${c.name} ${name} to every process`;
+        // systemd signals for units: only processes that were running before
+        // the script (a script can ask systemd to kill or restart them).
+        if (bySystemd(c.pid, c.t)) {
+          const p = trace.procs.get(Math.abs(pid));
+          return pid > 1 && !p?.start ? `${c.name} ${name} ${procName(pid)} (for a unit)` : undefined;
+        }
+        if (pid < -1) return foreign(c, -pid) ? `${c.name} ${name} to the process group of ${procName(-pid)}` : undefined;
+        return foreign(c, pid) ? `${c.name} ${name} ${procName(pid)}` : undefined;
+      },
+      trace.calls,
+    ),
   );
   add(
     "warn",
@@ -368,6 +404,15 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
       c.name === "finit_module" ? `finit_module ${c.fdpath ?? "?"}` : c.name === "delete_module" ? `delete_module ${c.strs[0] ?? "?"}` : c.name,
     ),
   );
+  // A disk's raw blocks (opened for writing), or a device node made to
+  // reach them: changes under the file system (the hash check above
+  // covers the base disk's files; the trace has no record of such writes).
+  const RAW_DISK = /^\/dev\/(vd|wd|sd|hd|xvd|nvme|mmcblk|loop|dm-|md|ram|sr|mapper\/|disk\/)/;
+  add("warn", "disk.raw", "writes to disk devices or makes device nodes (changes under the file system)", [
+    ...new Set(trace.files.filter((f) => f.op === "write" && RAW_DISK.test(f.path) && !bySystemd(f.pid, f.t)).map((f) => esc(`${f.path} ← ${who(f.pid, f.t)}`))),
+    // EEXIST made nothing (systemd re-making its own after a re-exec).
+    ...callsTo(["mknodat"], (c) => (c.ret === -17 ? undefined : `mknod ${(Number(c.args[2]) & 0o170000) === 0o060000 ? "block" : "char"} device ${c.path ?? "?"}`)),
+  ]);
   add("notice", "kernel.bpf", "loads eBPF programs", callsTo(["bpf"], (c) => (c.args[0] === 5n ? "bpf PROG_LOAD" : undefined)));
   add(
     "warn",
@@ -379,10 +424,15 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
     "warn",
     "system.power",
     "reboots or powers off the machine",
-    callsTo(["reboot"], (c) => {
-      const cmd = Number(c.args[2] & 0xffffffffn);
-      return cmd === 0 || cmd === 0x89abcdef ? undefined : `reboot ${REBOOT[cmd] ?? `0x${cmd.toString(16)}`}`;
-    }),
+    // systemd's too: `systemctl reboot` has PID 1 make the call.
+    callsTo(
+      ["reboot"],
+      (c) => {
+        const cmd = Number(c.args[2] & 0xffffffffn);
+        return cmd === 0 || cmd === 0x89abcdef ? undefined : `reboot ${REBOOT[cmd] ?? `0x${cmd.toString(16)}`}`;
+      },
+      trace.calls,
+    ),
   );
   add("notice", "system.hostname", "changes the host name", callsTo(["sethostname", "setdomainname"], (c) => c.name));
   add(
@@ -431,6 +481,12 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
     "files.executables",
     "installs executables",
     [...created, ...modified].filter((c) => (c.type === "f" || c.type === "l") && BIN_DIRS.test(c.path)).map((c) => c.path),
+  );
+  add(
+    "warn",
+    "files.disguised",
+    "changes files but keeps their size and modification time (only a hash shows it, as if to hide it)",
+    modified.filter((c) => c.disguised).map((c) => esc(c.path)),
   );
   add(
     "notice",
