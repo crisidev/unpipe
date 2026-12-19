@@ -10,7 +10,10 @@
 #   bundle  that kernel with the released bundle's base initramfs and data
 #           disk template: what createKernel({ kernel }) takes. Distro
 #           images stay the released ones.
-# Only the UP kernel: the bundle carries no SMP patch (unpipe uses one CPU).
+# Two kernels from the same tree: the UP one (kernel, bundle) and the SMP one
+# (kernelSmp, bundleSmp: kw_smp.config, kwemu with atomics), which unpipe
+# runs on one CPU for what only SMP builds (cpuset: k3s). Neither bundle
+# carries the UP->SMP patch.
 {
   lib,
   stdenv,
@@ -72,8 +75,8 @@ let
     doCheck = false;
   });
 
-  kwemu = stdenvNoCC.mkDerivation {
-    pname = "kwemu";
+  mkKwemu = smp: stdenvNoCC.mkDerivation {
+    pname = if smp then "kwemu-smp" else "kwemu";
     inherit version src;
     nativeBuildInputs = [ zig_0_16 ];
     dontConfigure = true;
@@ -83,7 +86,7 @@ let
     buildPhase = ''
       runHook preBuild
       export ZIG_GLOBAL_CACHE_DIR=$TMPDIR/zig-global ZIG_LOCAL_CACHE_DIR=$TMPDIR/zig-local
-      zig build -Dkwemu-jit=true --prefix $out
+      zig build -Dkwemu-jit=true ${lib.optionalString smp "-Dkwemu-atomics=true"} --prefix $out
       runHook postBuild
     '';
   };
@@ -104,8 +107,11 @@ let
     builtins.hashString "sha256" (lib.concatStringsSep "\n" ([ rev ] ++ map builtins.readFile patches))
   );
 
-  kernel = stdenv.mkDerivation {
-    pname = "unkernel-kernel";
+  kwemu = mkKwemu false;
+  kwemuSmp = mkKwemu true;
+
+  mkKernel = smp: stdenv.mkDerivation {
+    pname = if smp then "unkernel-kernel-smp" else "unkernel-kernel";
     inherit version;
     src = linuxSrc;
     nativeBuildInputs = [
@@ -135,11 +141,12 @@ let
       runHook preConfigure
       # HOSTLDFLAGS: with LLVM= Kbuild links host tools with lld unless told otherwise.
       makeFlags=(O=$PWD/out ARCH=wasm LLVM=$TMPDIR/fake-llvm/ REAL_LLVM=${toolchain}/
-        CROSS_COMPILE=wasm64-unknown-unknown- HOSTCC=gcc HOSTLDFLAGS=-fuse-ld=bfd KWEMU=${kwemu}/lib/libkwemu.a)
+        CROSS_COMPILE=wasm64-unknown-unknown- HOSTCC=gcc HOSTLDFLAGS=-fuse-ld=bfd KWEMU=${if smp then kwemuSmp else kwemu}/lib/libkwemu.a)
       export KBUILD_BUILD_USER=unkernel KBUILD_BUILD_HOST=unkernel
       export KBUILD_BUILD_VERSION=${buildId}
       export KBUILD_BUILD_TIMESTAMP="Thu Dec 11 01:36:46 UTC 2026"
-      make "''${makeFlags[@]}" kw_defconfig kw_unpipe.config
+      # The SMP kernel: kw_smp.config's set (cpuset among it), ours over it.
+      make "''${makeFlags[@]}" kw_defconfig ${lib.optionalString smp "kw_smp.config"} kw_unpipe.config
       # Kconfig drops an option whose dependencies are not met without a word
       # (and an option turned off must stay off).
       grep -E '^(CONFIG_|# CONFIG_[A-Z0-9_]+ is not set$)' arch/wasm/configs/kw_unpipe.config | while read -r opt; do
@@ -161,13 +168,18 @@ let
     '';
   };
 
-  bundle = runCommand "unkernel-bundle-${version}" { nativeBuildInputs = [ nodejs_24 ]; } ''
+  kernel = mkKernel false;
+  kernelSmp = mkKernel true;
+
+  mkBundle = smp: runCommand "unkernel-bundle${lib.optionalString smp "-smp"}-${version}" { nativeBuildInputs = [ nodejs_24 ]; } ''
     mkdir parts $out
     tar xzf ${released} package/dist/unkernel.wasm
     node ${./bundle-parts.mjs} package/dist/unkernel.wasm parts
-    node ${src}/kernel/tools/bundle.mjs ${kernel}/vmlinux32.wasm parts/base.cpio -o $out/unkernel.wasm \
+    node ${src}/kernel/tools/bundle.mjs ${if smp then kernelSmp else kernel}/vmlinux32.wasm parts/base.cpio -o $out/unkernel.wasm \
       --cmdline "$(cat parts/cmdline)" --no-gzip --datadisk parts/kwdata.kwsparse.gz
   '';
+  bundle = mkBundle false;
+  bundleSmp = mkBundle true;
 in
 {
   inherit
@@ -176,5 +188,7 @@ in
     kwemu
     kernel
     bundle
+    kernelSmp
+    bundleSmp
     ;
 }

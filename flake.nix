@@ -39,6 +39,7 @@
           # The kernel bundle for createKernel({ kernel }).
           unkernel = unkernel.bundle;
           unkernel-kernel = unkernel.kernel;
+          unkernel-smp = unkernel.bundleSmp;
           unkernel-kwemu = unkernel.kwemu;
           unkernel-lld = unkernel.lld;
           # The x86-64 distro image (createKernel({ distro })).
