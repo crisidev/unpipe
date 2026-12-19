@@ -63,15 +63,27 @@ export const RUN_LIST_SCRIPT =
  * read-only image lacks it, else "1\tSIZE\tMTIME" of the image's copy (so a
  * copy-up that only changed metadata can be told from a rewrite).
  */
-export const LOWER_SCRIPT = `
-while IFS= read -r -d '' p; do
-  f=0
-  for l in ${LOWERS.join(" ")}; do
-    if [ -e "$l$p" ] || [ -L "$l$p" ]; then f="1\t$(find "$l$p" -maxdepth 0 -printf '%s\t%T@')"; break; fi
-  done
-  printf '%s\n' "$f"
-done
-`;
+export const LOWER_SCRIPT = `xargs -0 -r sh -c 'exec find "$@" -maxdepth 0 -printf "%p\\t%s\\t%T@\\0"' sh 2>/dev/null`;
+
+/** LOWER_SCRIPT's input: each path under each lower layer (one find, no fork per path). */
+export const lowerInput = (paths: string[]): string => paths.flatMap((p) => LOWERS.map((l) => `${l}${p}\0`)).join("");
+
+/** What LOWER_SCRIPT printed, per path: what the first lower layer that has it holds. */
+export function parseLower(paths: string[], out: string): Lower[] {
+  const found = new Map<string, { size: number; mtime: string }>();
+  for (const rec of out.split("\0")) {
+    // path TAB size TAB mtime: the path may hold tabs, the rest cannot.
+    const m = /^([^]*)\t(\d+)\t([^\t]+)$/.exec(rec);
+    if (m) found.set(m[1], { size: Number(m[2]), mtime: m[3] });
+  }
+  return paths.map((p) => {
+    for (const l of LOWERS) {
+      const f = found.get(`${l}${p}`);
+      if (f) return f;
+    }
+    return null;
+  });
+}
 
 /**
  * Guest shell: the mount table, then kernel settings that let a process run

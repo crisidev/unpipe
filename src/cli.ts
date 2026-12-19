@@ -17,7 +17,7 @@ usage:
   unpipe [options] URL|FILE [-- script args]
 
 The script runs as an unprivileged user (with passwordless sudo, like most
-desktops) in a throwaway Debian arm64 VM (unkernel), traced by its kernel,
+desktops) in a throwaway Debian VM (unkernel), traced by its kernel,
 out of the script's reach.
 It reaches the public internet, and every lookup and connection is logged;
 it never reaches loopback, private or link-local addresses (your LAN, cloud
@@ -113,11 +113,13 @@ async function main(): Promise<number> {
   const meta = { source, url, sha256, size: script.length, shell, args, version: pkg.version };
   if (values.record) await writeFile(values.record, saveRun({ run: result, meta }));
   const report = buildReport(result, meta);
+  if (process.env.UNPIPE_TIMING)
+    process.stderr.write(`timings: ${(result.timings ?? []).map(([p, ms]) => `${p} ${(ms / 1000).toFixed(1)}s`).join(", ")}\n`);
 
   const json = JSON.stringify(report, null, 2) + "\n";
   if (values.output) await writeFile(values.output, json);
-  if (values.json) process.stdout.write(json);
-  else process.stdout.write(renderReport(report) + "\n");
+  // Written in full before the exit: process.exit() does not wait for a pipe.
+  await new Promise<void>((ok, fail) => process.stdout.write(values.json ? json : renderReport(report) + "\n", (e) => (e ? fail(e) : ok())));
   return 0;
 }
 

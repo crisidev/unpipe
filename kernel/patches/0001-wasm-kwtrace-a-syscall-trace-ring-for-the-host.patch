@@ -35,11 +35,11 @@ arguments as passed, flagged KW_TRACE_IA32.
  arch/wasm/configs/kw_defconfig  |    2 +
  arch/wasm/include/asm/kwtrace.h |  139 ++++
  arch/wasm/kernel/Makefile       |    1 +
- arch/wasm/kernel/kwtrace.c      | 1289 +++++++++++++++++++++++++++++++
+ arch/wasm/kernel/kwtrace.c      | 1293 +++++++++++++++++++++++++++++++
  arch/wasm/kernel/process.c      |    3 +
  arch/wasm/kernel/setup.c        |    2 +
  arch/wasm/kernel/traps.c        |   17 +-
- 9 files changed, 1466 insertions(+), 1 deletion(-)
+ 9 files changed, 1470 insertions(+), 1 deletion(-)
  create mode 100644 arch/wasm/include/asm/kwtrace.h
  create mode 100644 arch/wasm/kernel/kwtrace.c
 
@@ -248,10 +248,10 @@ index ced8df53c..55bda7d89 100644
  obj-y += reboot.o
 diff --git a/arch/wasm/kernel/kwtrace.c b/arch/wasm/kernel/kwtrace.c
 new file mode 100644
-index 000000000..efb7634c9
+index 000000000..856fb6dc7
 --- /dev/null
 +++ b/arch/wasm/kernel/kwtrace.c
-@@ -0,0 +1,1289 @@
+@@ -0,0 +1,1293 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Syscall trace for the host (asm/kwtrace.h): one record per syscall of
@@ -297,6 +297,7 @@ index 000000000..efb7634c9
 +#include <linux/freezer.h>
 +#include <linux/init.h>
 +#include <linux/kthread.h>
++#include <linux/kw_park.h>
 +#include <linux/log2.h>
 +#include <linux/memblock.h>
 +#include <linux/delay.h>
@@ -1525,8 +1526,11 @@ index 000000000..efb7634c9
 +{
 +	int err;
 +
-+	while (!READ_ONCE(kw_trace.flush))
-+		msleep(50);
++	while (!READ_ONCE(kw_trace.flush)) {
++		/* A snapshot parks it here (the template every run resumes). */
++		kw_park_point(kwt_flusher, NULL);
++		schedule_timeout_interruptible(msecs_to_jiffies(50));
++	}
 +	err = freeze_processes();
 +	ksys_sync();
 +	WRITE_ONCE(kw_trace.flushed, err ? 2 : 1);

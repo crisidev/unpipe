@@ -252,6 +252,13 @@ export class KernelTrace {
     return [...this.trace.procs.values()].filter((p) => !p.thread && !p.exit && under(p)).map((p) => p.key);
   }
 
+  /** Processes made while the trace ran (by anyone) that have not exited. */
+  bornAlive(): number {
+    let n = 0;
+    for (const p of this.trace.procs.values()) if (p.start !== undefined && !p.thread && !p.exit) n++;
+    return n;
+  }
+
   /**
    * The programs processes ran before the trace began (pid → executable),
    * read from the guest before the script runs, while the guest is ours.

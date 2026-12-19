@@ -13,17 +13,20 @@ export interface Recording {
   meta: ReportMeta;
 }
 
-export function saveRun(rec: Recording): Buffer {
-  const json = JSON.stringify({ unpipeRecord: RECORD_VERSION, ...rec }, (_k, v) =>
-    typeof v === "bigint" ? { $big: v.toString() } : v instanceof Map ? { $map: [...v] } : v,
+/** JSON that keeps Maps and bigints (tagged), gzipped. */
+export const packJson = (value: unknown): Buffer =>
+  gzipSync(JSON.stringify(value, (_k, v) => (typeof v === "bigint" ? { $big: v.toString() } : v instanceof Map ? { $map: [...v] } : v)));
+export const unpackJson = (data: Uint8Array): any =>
+  JSON.parse(gunzipSync(data).toString("utf8"), (_k, v) =>
+    v && typeof v === "object" && !Array.isArray(v) ? ("$big" in v ? BigInt(v.$big) : "$map" in v ? new Map(v.$map) : v) : v,
   );
-  return gzipSync(json);
+
+export function saveRun(rec: Recording): Buffer {
+  return packJson({ unpipeRecord: RECORD_VERSION, ...rec });
 }
 
 export function loadRun(data: Uint8Array): Recording {
-  const doc = JSON.parse(gunzipSync(data).toString("utf8"), (_k, v) =>
-    v && typeof v === "object" && !Array.isArray(v) ? ("$big" in v ? BigInt(v.$big) : "$map" in v ? new Map(v.$map) : v) : v,
-  );
+  const doc = unpackJson(data);
   if (doc?.unpipeRecord !== RECORD_VERSION) throw new Error(`not an unpipe run record of version ${RECORD_VERSION}`);
   return { run: doc.run, meta: doc.meta };
 }

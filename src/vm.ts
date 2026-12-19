@@ -1,23 +1,28 @@
-// The throwaway machine. A Debian guest boots systemd (guest.ts) on a
-// copy-on-write layer over a cached data disk (systemd baked in), on our
+// The throwaway machine. A Debian guest with systemd (guest.ts), booted once
+// on a cached data disk (systemd baked in) and saved (ensureTemplate): every
+// run resumes that machine on a copy-on-write layer of its own, on our
 // kernel (kernel/patches), which records the syscalls of the whole machine
 // into a ring the host reads (ktrace.ts): nothing in the guest can see or
 // stop it. The disk's changes are then read by a second, fresh VM booted
 // from the pristine image, so a script that became root cannot lie to the
 // collection tools.
 import { createHash, randomBytes } from "node:crypto";
+import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { promisify } from "node:util";
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { bundledBoot, createImageFromKwsparse, createKernel, fetchDistro, openDisk } from "unkernel";
-import type { BlockDevice, ExitResult, KernelInstance } from "unkernel";
+import { bundledBoot, createImageFromKwsparse, createKernel, decodeSnapshot, encodeSnapshot, fetchDistro, openDisk } from "unkernel";
+import type { BlockDevice, DiskSnapshotState, ExitResult, KernelInstance } from "unkernel";
 import {
   DATA_SHM,
   DATA_TMP,
   KERNEL_STATE_SCRIPT,
   LOWER_SCRIPT,
+  lowerInput,
+  parseLower,
   RUN_LIST_SCRIPT,
   diffListings,
   parseManifest,
@@ -34,6 +39,7 @@ import type { Units } from "./guest.ts";
 import { CALLS_PER_NAME, KernelTrace } from "./ktrace.ts";
 import { createNet } from "./net.ts";
 import type { Connection, Lookup } from "./net.ts";
+import { packJson, unpackJson } from "./record.ts";
 import { procExe, type Trace } from "./trace.ts";
 
 /** Bump when the base disk's setup changes, to rebuild the cached image. */
@@ -91,6 +97,7 @@ const FLUSH_TIMEOUT_MS = 90_000;
 const BOOT_TIMEOUT_MS = 120_000;
 
 const quiet = () => {};
+const execFileP = promisify(execFile);
 
 function cacheDir(): string {
   return join(process.env.XDG_CACHE_HOME || join(homedir(), ".cache"), "unpipe");
@@ -110,7 +117,7 @@ async function root(vm: KernelInstance, cmd: string, input?: string, signal?: Ab
 async function ensureBase(arch: Arch, progress: (m: string) => void) {
   const { image: distro, upper } = await distroOf(arch);
   const key = createHash("sha256").update(`${arch}\n${distro}\n${(await stat(distro)).mtimeMs}\n${BASE_RECIPE}`).digest("hex").slice(0, 16);
-  const img = join(cacheDir(), `base-${key}.img`);
+  const img = join(cacheDir(), `base-${arch}-${key}.img`);
   // The sha256 of every file the base setup wrote (fsdiff.ts MANIFEST_SCRIPT).
   // And its listing: what boot changes before a script runs is hashed again then.
   const manifest = `${img}.sha256`;
@@ -160,10 +167,169 @@ async function ensureBase(arch: Arch, progress: (m: string) => void) {
   await rename(tmp, img);
   await rename(`${manifest}.tmp`, manifest);
   await rename(`${listing}.tmp`, listing);
+  // What this base replaces, and the machines made from it.
+  await prune(`base-${arch}-`, `base-${arch}-${key}.`);
+  await prune(`machine-${arch}-`, null);
   return load();
 }
 
+/** Cache files (whose names start with prefix) that `keep` no longer needs; and those of the old naming, without the architecture. */
+async function prune(prefix: string, keep: string | null): Promise<void> {
+  const old = /^(base|machine)-[0-9a-f]{16}\.img/;
+  for (const f of await readdir(cacheDir()).catch(() => [] as string[]))
+    if ((f.startsWith(prefix) && !(keep && f.startsWith(keep))) || old.test(f)) await rm(join(cacheDir(), f), { force: true });
+}
+
+type Base = Awaited<ReturnType<typeof ensureBase>>;
+
+/** Bump when what the machine template holds changes, to make it again. */
+const TEMPLATE_RECIPE = "1";
+
+/**
+ * A booted run machine, saved: systemd up, /tmp and /dev/shm on the data
+ * disk, and what the baseline read (the listing, the hashes of what boot
+ * changed, kernel settings and units), all before any script. Every run
+ * resumes it instead of booting.
+ */
+interface Template {
+  /** The machine's disk: the base disk as the boot left it, never written again. */
+  img: string;
+  /** encodeSnapshot() of the machine. */
+  snap: Uint8Array;
+  /** The disk's size and mtime when saved. */
+  stamp: string;
+  /** The disk's state in the snapshot (runDisk). */
+  diskState: DiskSnapshotState;
+  before: Listing;
+  hashes: Map<string, string>;
+  kBefore: KernelState;
+  uBefore: Units;
+  /** What went wrong at boot, for every run's integrity. */
+  problems: string[];
+}
+const templates = new Map<string, Template>();
+
+async function ensureTemplate(base: Base, progress: (m: string) => void): Promise<Template> {
+  const kernelHash = createHash("sha256").update(await readFile(kernel().kernel)).digest("hex");
+  const key = createHash("sha256").update(`${base.img}\n${kernelHash}\n${TEMPLATE_RECIPE}`).digest("hex").slice(0, 16);
+  const cached = templates.get(key);
+  if (cached) return cached;
+  const img = join(cacheDir(), `machine-${base.arch}-${key}.img`);
+  const file = `${img}.snap`;
+  const stateFile = `${img}.state`;
+  if (existsSync(img) && existsSync(file) && existsSync(stateFile)) {
+    const t: Template = { img, snap: await readFile(file), ...unpackJson(await readFile(stateFile)) };
+    // The disk must be as it was saved: its size and mtime say whether it is.
+    if (t.stamp === (await diskStamp(img))) {
+      templates.set(key, t);
+      return t;
+    }
+  }
+
+  progress(`preparing the ${base.arch} machine (once)`);
+  // The boot writes this copy of the base disk in place (a CoW copy where the
+  // file system can); the snapshot is taken with it, and runs then resume
+  // the machine over it, each with its own overlay.
+  const tmp = `${img}.tmp`;
+  await mkdir(cacheDir(), { recursive: true });
+  await execFileP("cp", ["--sparse=always", "--reflink=auto", base.img, tmp]);
+  const net = createNet();
+  const disk: BlockDevice = await openDisk(tmp);
+  const vm = await createKernel({ ...kernel(), cmdline: TRACE_CMDLINE, distro: base.distro, disks: [disk], net: net.backend, memoryMiB: MEMORY_MIB, log: quiet });
+  try {
+    const problems: string[] = [];
+    // Let systemd finish booting, so its own start-up is not in the diff.
+    const boot = await root(vm, "systemctl is-system-running --wait", undefined, AbortSignal.timeout(BOOT_TIMEOUT_MS));
+    if (boot.stdout.trim() !== "running") problems.push(`systemd finished booting as "${boot.stdout.trim()}", not "running"`);
+    // /tmp and /dev/shm on the data disk, so they can be read afterwards.
+    const setup = await root(vm, `mount --bind ${DATA_TMP} /tmp && mount --bind ${DATA_SHM} /dev/shm`);
+    if (setup.exitCode !== 0) throw new Error(`setup failed: ${setup.stderr}`);
+    const before = parseListing((await root(vm, `${listScript(base.upper)}\n${RUN_LIST_SCRIPT}`)).stdout, base.upper);
+    // The base disk's hashes hold for files boot left alone; those it
+    // changed (ldconfig's cache, systemd's state) are hashed now.
+    const hashes = new Map(base.hashes);
+    const booted = [...before.values()].filter((e) => {
+      if (!e.upper || e.type !== "f") return false;
+      const b = base.listing.get(e.path);
+      return !b || b.type !== "f" || b.size !== e.size || b.mtime !== e.mtime;
+    });
+    if (booted.length) {
+      const now = parseSha256sum((await root(vm, "xargs -0 -r sha256sum --zero --", booted.map((e) => e.src).join("\0"))).stdout);
+      for (const e of booted) {
+        const h = now.get(e.src);
+        if (h) hashes.set(e.path, h);
+        else hashes.delete(e.path);
+      }
+    }
+    const kBefore = parseKernelState((await root(vm, KERNEL_STATE_SCRIPT)).stdout);
+    const uBefore = parseUnits((await root(vm, UNITS_SCRIPT)).stdout);
+    // commit: the disk is flushed and the machine stopped at the snapshot.
+    let snap: Uint8Array | undefined;
+    let diskState: DiskSnapshotState | undefined;
+    await vm.snapshot({
+      commit: (s) => {
+        snap = encodeSnapshot(s);
+        diskState = s.disks.find((d) => d.name === tmp);
+      },
+    });
+    await vm.exited.catch(() => {});
+    if (!snap || !diskState) throw new Error("the machine could not be saved");
+    await rename(tmp, img);
+    const stamp = await diskStamp(img);
+    const t: Template = { img, snap, stamp, diskState, before, hashes, kBefore, uBefore, problems };
+    await writeFile(`${stateFile}.tmp`, packJson({ stamp, diskState, before, hashes, kBefore, uBefore, problems }));
+    await writeFile(`${file}.tmp`, snap);
+    await rename(`${stateFile}.tmp`, stateFile);
+    await rename(`${file}.tmp`, file);
+    await prune(`machine-${base.arch}-`, `machine-${base.arch}-${key}.`);
+    templates.set(key, t);
+    return t;
+  } finally {
+    vm.stop();
+    await vm.exited.catch(() => {});
+    net.close();
+    // The in-place disk's write generation, beside it: not needed.
+    await rm(tmp, { force: true });
+    await rm(`${tmp}.kwsnap`, { force: true });
+  }
+}
+
+const diskStamp = async (path: string) => {
+  const s = await stat(path, { bigint: true });
+  return `${s.size} ${s.mtimeNs}`;
+};
+
+/**
+ * The run's disk: an overlay over the machine's disk. The SDK restores a
+ * machine only onto the disk object it was saved with, so the overlay shows
+ * the saved disk's state: it reads the very same bytes (the disk is ours,
+ * never written after the save, and checked by its stamp above).
+ */
+async function runDisk(tpl: Template): Promise<BlockDevice> {
+  const cow = await openDisk(tpl.img, { snapshot: true });
+  return new Proxy(cow, {
+    get: (t, k) => {
+      if (k === "snapshotState") return () => tpl.diskState;
+      const v = Reflect.get(t, k, t);
+      return typeof v === "function" ? v.bind(t) : v;
+    },
+  });
+}
+
 const STOPPED = Symbol("stopped");
+
+/** How long nothing made during the run must be alive for grace to end early. */
+const QUIET_MS = 2000;
+
+async function settle(kt: KernelTrace, graceMs: number): Promise<void> {
+  const end = Date.now() + graceMs;
+  let quietSince: number | undefined;
+  while (Date.now() < end) {
+    await new Promise((ok) => setTimeout(ok, Math.min(100, end - Date.now())));
+    if (kt.bornAlive() > 0) quietSince = undefined;
+    else if ((quietSince ??= Date.now()) + QUIET_MS <= Date.now()) return;
+  }
+}
 
 /** How the kernel exited, in words (unkernel: halt codes 0 power off, 1 halt, 2 restart). */
 function stopReason(x: ExitResult): string {
@@ -203,6 +369,8 @@ export interface RunResult {
   leftovers: number[];
   image: string;
   arch: Arch;
+  /** Wall time of each phase of the run, in order (ms). */
+  timings?: [string, number][];
   /**
    * Runtime state the disk does not hold, read in the run VM before it
    * stopped (after the script ran: untrusted). Undefined if it could not be read.
@@ -219,16 +387,35 @@ export interface RunResult {
 
 export async function run(opts: RunOptions): Promise<RunResult> {
   const { progress } = opts;
+  // Wall time of each phase, in order (ms).
+  const timings: [string, number][] = [];
+  let tMark = performance.now();
+  const mark = (phase: string) => {
+    const now = performance.now();
+    timings.push([phase, Math.round(now - tMark)]);
+    tMark = now;
+  };
   const base = await ensureBase(opts.arch, progress);
+  mark("base disk");
+  const tpl = await ensureTemplate(base, progress);
+  mark("template");
   // The hashes the run's base-disk files are checked against (diffListings).
-  const hashes = new Map(base.hashes);
+  const hashes = new Map(tpl.hashes);
   const net = createNet();
 
   // The run's writes land in this overlay; it outlives the VM for collection.
-  const disk: BlockDevice = await openDisk(base.img, { snapshot: true });
-  progress("booting the machine");
-  const vm = await createKernel({ ...kernel(), cmdline: TRACE_CMDLINE, distro: base.distro, disks: [disk], net: net.backend, memoryMiB: MEMORY_MIB, log: quiet });
-  const problems: string[] = [];
+  const disk = await runDisk(tpl);
+  progress("starting the machine");
+  const vm = await createKernel({
+    ...kernel(),
+    distro: base.distro,
+    disks: [disk],
+    net: net.backend,
+    memoryMiB: MEMORY_MIB,
+    log: quiet,
+    restore: decodeSnapshot(tpl.snap),
+  });
+  const problems: string[] = [...tpl.problems];
   // The script's shell execs with this marker as its $0: that process is
   // the trace's root.
   const marker = `unpipe-${randomBytes(8).toString("hex")}`;
@@ -260,33 +447,14 @@ export async function run(opts: RunOptions): Promise<RunResult> {
     () => {},
   );
   try {
-    // Let systemd finish booting, so its own start-up is not in the diff.
-    const boot = await root(vm, "systemctl is-system-running --wait", undefined, AbortSignal.timeout(BOOT_TIMEOUT_MS));
-    if (boot.stdout.trim() !== "running") problems.push(`systemd finished booting as "${boot.stdout.trim()}", not "running"`);
-    // Before the script runs, the guest is ours: put /tmp and /dev/shm on the
-    // data disk (so they can be read afterwards) and take the baseline.
-    const setup = await root(vm, `mount --bind ${DATA_TMP} /tmp && mount --bind ${DATA_SHM} /dev/shm`);
-    if (setup.exitCode !== 0) throw new Error(`setup failed: ${setup.stderr}`);
-    before = parseListing((await root(vm, `${listScript(base.upper)}\n${RUN_LIST_SCRIPT}`)).stdout, base.upper);
-    // The base disk's hashes hold for files boot left alone; those it
-    // changed (ldconfig's cache, systemd's state) are hashed now, before
-    // the script, while this machine is still the base's.
-    const booted = [...before.values()].filter((e) => {
-      if (!e.upper || e.type !== "f") return false;
-      const b = base.listing.get(e.path);
-      return !b || b.type !== "f" || b.size !== e.size || b.mtime !== e.mtime;
-    });
-    if (booted.length) {
-      const now = parseSha256sum((await root(vm, "xargs -0 -r sha256sum --zero --", booted.map((e) => e.src).join("\0"))).stdout);
-      for (const e of booted) {
-        const h = now.get(e.src);
-        if (h) hashes.set(e.path, h);
-        else hashes.delete(e.path);
-      }
-    }
+    mark("restore");
+    // Every run resumes the same saved machine; the kernel steps its clock
+    // and reseeds its RNG on the restore, so no two runs share either.
+    before = new Map(tpl.before);
+    uBefore = tpl.uBefore;
     await vm.mount("/run/unpipe", { "script.sh": opts.script }, { readOnly: true });
-    kBefore = parseKernelState((await root(vm, KERNEL_STATE_SCRIPT)).stdout);
-    uBefore = parseUnits((await root(vm, UNITS_SCRIPT)).stdout);
+    // The script's own mount is ours, not the script's.
+    kBefore = { ...tpl.kBefore, mounts: [...tpl.kBefore.mounts, { point: "/run/unpipe", fstype: "9p" }] };
     net.reset();
 
     const env = [
@@ -305,6 +473,7 @@ export async function run(opts: RunOptions): Promise<RunResult> {
           `${opts.shell} -s -- "$@" < /run/unpipe/script.sh`,
       )} ${marker} ${opts.args.map(shq).join(" ")}`;
 
+    mark("baseline");
     progress("running the script");
     const t0 = Date.now();
     // What runs already (systemd, journald), while the guest is still ours.
@@ -330,8 +499,11 @@ export async function run(opts: RunOptions): Promise<RunResult> {
     });
     clearTimeout(timer);
     durationMs = Date.now() - t0;
-    // Daemons it started go on: keep recording for the grace period.
-    if (!timedOut && !stopped) await new Promise((ok) => setTimeout(ok, opts.graceMs));
+    mark("script");
+    // Daemons it started go on: keep recording for the grace period, or
+    // until nothing made during the run has been alive for a while.
+    if (!timedOut && !stopped) await settle(kt, opts.graceMs);
+    mark("grace");
     clearInterval(drainer);
     kt.drain();
     kt.enable(false);
@@ -353,6 +525,7 @@ export async function run(opts: RunOptions): Promise<RunResult> {
     if (runList) runAfter = parseListing(runList.stdout, base.upper, ["R"]);
     if (kState?.exitCode === 0) kAfter = parseKernelState(kState.stdout);
     else problems.push("could not read /run and kernel settings after the script");
+    mark("runtime state");
 
     // Flush the guest's page cache to the disk, by the kernel: it freezes
     // every user task first, so the disk then holds all the guest wrote and
@@ -360,6 +533,7 @@ export async function run(opts: RunOptions): Promise<RunResult> {
     const flushed = await kt.flush(FLUSH_TIMEOUT_MS);
     if (flushed === "partial") problems.push("a process would not stop before the disk was flushed: changes it made after may be missing");
     else if (flushed === "timeout") problems.push("the disk could not be flushed before collection: recent changes may be missing");
+    mark("flush");
   } catch (e) {
     if (e !== STOPPED) throw e;
   } finally {
@@ -369,6 +543,7 @@ export async function run(opts: RunOptions): Promise<RunResult> {
     vm.stop();
     await vm.exited.catch(() => {});
   }
+  mark("stop");
 
   if (!r) throw new Error("the script did not run");
   progress("collecting changes from a clean machine");
@@ -379,7 +554,9 @@ export async function run(opts: RunOptions): Promise<RunResult> {
   try {
     // kw.root=initramfs: this VM's root is the plain image; the run's disk is
     // only mounted at /data, and listed with this VM's own (pristine) tools.
+    mark("clean boot");
     const after = parseListing((await root(fx, listScript(base.upper))).stdout, base.upper);
+    mark("listing");
     // The run VM's /run listing adds what the disk cannot hold; it never
     // replaces what this machine read.
     if (runAfter) {
@@ -390,16 +567,14 @@ export async function run(opts: RunOptions): Promise<RunResult> {
       for (const [path, e] of before) if (!e.trusted) before.delete(path);
     }
     fs = await diffListings(before, after, async (paths) => {
-      const out = (await fx.exec("bash", ["-c", LOWER_SCRIPT], { user: "root", input: paths.map((p) => p + "\0").join(""), timeout: 600_000 })).stdout.split("\n");
-      return paths.map((_, i): Lower => {
-        const [flag, size, mtime] = (out[i] ?? "0").split("\t");
-        return flag === "1" ? { size: Number(size), mtime } : null;
-      });
+      const out = await fx.exec("sh", ["-c", LOWER_SCRIPT], { user: "root", input: lowerInput(paths), timeout: 600_000 });
+      return parseLower(paths, out.stdout);
     }, {
       hashes,
       // This machine's own sha256sum, on the run's disk.
       hash: async (srcs) => parseSha256sum((await root(fx, "xargs -0 -r sha256sum --zero --", srcs.join("\0"))).stdout),
     });
+    mark("diff");
     // Only what the clean VM can read; /run died with the run VM.
     const hashable = [...fs.created, ...fs.modified].filter((c) => c.trusted && c.type === "f" && c.size <= HASH_LIMIT);
     if (hashable.length) {
@@ -407,6 +582,7 @@ export async function run(opts: RunOptions): Promise<RunResult> {
       const bySrc = parseSha256sum((await root(fx, "xargs -0 -r sha256sum --zero --", hashable.map((c) => c.src).join("\0"))).stdout);
       for (const c of hashable) c.sha256 ??= bySrc.get(c.src);
     }
+    mark("hashes");
   } finally {
     fx.stop();
     net.close();
@@ -452,6 +628,7 @@ export async function run(opts: RunOptions): Promise<RunResult> {
     arch: base.arch,
     runtime: kBefore && kAfter ? { ...diffKernelState(kBefore, kAfter), units: uBefore && uAfter ? diffUnits(uBefore, uAfter) : [] } : undefined,
     integrity: { complete: problems.length === 0, problems },
+    timings,
   };
 }
 
