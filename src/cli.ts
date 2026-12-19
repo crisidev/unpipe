@@ -7,7 +7,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import pkg from "../package.json" with { type: "json" };
 import { buildReport, renderReport } from "./report.ts";
-import { run } from "./vm.ts";
+import { ARCHES, type Arch, run } from "./vm.ts";
 
 const USAGE = `unpipe ${pkg.version}: see what an install script does before you pipe it to sh
 
@@ -24,6 +24,8 @@ metadata), CGNAT (tailnets), reserved ranges, or SMTP, whatever names
 resolve to.
 
 options:
+  --arch x86_64|arm64 the machine to run it on (default x86_64): what uname -m
+                      says, and so which downloads and packages it picks
   --shell sh|bash     shell to run it with (default: bash if its #! says so, else sh)
   --timeout SECONDS   stop after this long (default 600)
   --grace SECONDS     keep watching after the script exits (default 10)
@@ -48,6 +50,7 @@ async function main(): Promise<number> {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
+      arch: { type: "string", default: "x86_64" },
       shell: { type: "string" },
       timeout: { type: "string", default: "600" },
       grace: { type: "string", default: "10" },
@@ -91,8 +94,12 @@ async function main(): Promise<number> {
   const shell = (values.shell ?? (/^#!.*\bbash\b/.test(head) ? "bash" : "sh")) as "sh" | "bash";
   if (shell !== "sh" && shell !== "bash") throw new Error(`--shell must be sh or bash`);
 
+  const arch = values.arch === "amd64" ? "x86_64" : values.arch === "aarch64" ? "arm64" : values.arch;
+  if (!ARCHES.includes(arch as Arch)) throw new Error(`--arch must be one of ${ARCHES.join(", ")}`);
+
   const result = await run({
     script,
+    arch: arch as Arch,
     shell,
     args,
     timeoutMs: Number(values.timeout) * 1000,

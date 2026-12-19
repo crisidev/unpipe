@@ -584,7 +584,7 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
     unpipe: meta.version,
     schema: SCHEMA,
     script: { source: meta.source, url: meta.url, sha256: meta.sha256, size: meta.size, shell: meta.shell, args: meta.args },
-    environment: { arch: "aarch64", image: r.image, user: "user" },
+    environment: { arch: r.arch === "x86_64" ? "x86_64" : "aarch64", image: r.image, user: "user" },
     run: { durationMs: r.durationMs, exitCode: r.exitCode, signal: r.signal, timedOut: r.timedOut, stopped: r.stopped, leftovers, integrity: r.integrity },
     processes,
     files: { created, modified, deleted, transient },

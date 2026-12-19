@@ -5,7 +5,8 @@
 // booted from the pristine image, which the script never touched.
 
 /** The data disk's layout: the distro's upper layer, and the stand-ins for /tmp and /dev/shm. */
-export const DATA_UPPER = "/data/distros/debian/upper";
+/** Where the data disk keeps a distro's root changes (unkernel's initramfs: /data/distros/NAME/upper). */
+export const upperDir = (distro: string) => `/data/distros/${distro}/upper`;
 export const DATA_TMP = "/data/unpipe/tmp";
 export const DATA_SHM = "/data/unpipe/shm";
 const LOWERS = ["/run/kw-lower/kw/distro", "/run/kw-lower/kw/layer"];
@@ -16,7 +17,7 @@ const LOWERS = ["/run/kw-lower/kw/distro", "/run/kw-lower/kw/layer"];
  * by a machine the script may control: untrusted.
  */
 const KINDS: Record<string, { dir: string; at: string; upper: boolean; trusted: boolean }> = {
-  U: { dir: DATA_UPPER, at: "/", upper: true, trusted: true },
+  U: { dir: "", at: "/", upper: true, trusted: true }, // the distro's upper layer (upperDir)
   T: { dir: DATA_TMP, at: "/tmp/", upper: false, trusted: true },
   S: { dir: DATA_SHM, at: "/dev/shm/", upper: false, trusted: true },
   R: { dir: "/run", at: "/run/", upper: false, trusted: false },
@@ -28,7 +29,8 @@ const FIND_FMT = (k: string) => `'${k}\\t%y\\t%m\\t%s\\t%T@\\t%U\\t%P\\0%l\\0'`;
  * "/", so each record is "KIND\tTYPE\tMODE\tSIZE\tMTIME\tUID\tPATH\0LINK\0": the
  * fixed fields never hold a tab, and PATH (relative) and LINK end at a NUL.
  */
-export const LIST_SCRIPT = ["U", "T", "S"].map((k) => `find ${KINDS[k].dir} -xdev -mindepth 1 -printf ${FIND_FMT(k)}`).join("\n");
+export const listScript = (upper: string) =>
+  ["U", "T", "S"].map((k) => `find ${k === "U" ? upper : KINDS[k].dir} -xdev -mindepth 1 -printf ${FIND_FMT(k)}`).join("\n");
 
 /**
  * The run VM's /run, minus unpipe's and unkernel's own paths, the journal
@@ -142,7 +144,7 @@ export type Listing = Map<string, Entry>;
  * listing comes from a machine the script may own, so it is read for /run
  * records only, with names that stay inside /run.
  */
-export function parseListing(text: string, kinds: readonly string[] = Object.keys(KINDS)): Listing {
+export function parseListing(text: string, upperPath: string, kinds: readonly string[] = Object.keys(KINDS)): Listing {
   const out: Listing = new Map();
   const parts = text.split("\0");
   for (let i = 0; i + 1 < parts.length; i += 2) {
@@ -158,7 +160,7 @@ export function parseListing(text: string, kinds: readonly string[] = Object.key
     if (rel.split("/").some((c) => c === "" || c === "." || c === "..")) continue;
     const path = kind.at + rel;
     out.set(path, {
-      src: `${kind.dir}/${rel}`,
+      src: `${f[0] === "U" ? upperPath : kind.dir}/${rel}`,
       trusted: kind.trusted,
       path,
       type: f[1],
@@ -225,7 +227,7 @@ export function parseSha256sum(out: string): Map<string, string> {
  * root script can keep a file's size and mtime while changing it (or write
  * the disk under the file system).
  */
-export const MANIFEST_SCRIPT = `cd ${DATA_UPPER} && find . -xdev -type f -printf '%P\\0' | xargs -0 -r sha256sum --zero --`;
+export const manifestScript = (upper: string) => `cd ${upper} && find . -xdev -type f -printf '%P\\0' | xargs -0 -r sha256sum --zero --`;
 
 /** MANIFEST_SCRIPT's output: guest path to sha256. */
 export const parseManifest = (out: string) => new Map([...parseSha256sum(out)].map(([rel, h]) => [`/${rel}`, h]));

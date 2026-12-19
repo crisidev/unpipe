@@ -17,15 +17,16 @@ import {
   DATA_SHM,
   DATA_TMP,
   KERNEL_STATE_SCRIPT,
-  LIST_SCRIPT,
   LOWER_SCRIPT,
-  MANIFEST_SCRIPT,
   RUN_LIST_SCRIPT,
   diffListings,
   parseManifest,
   parseSha256sum,
   parseKernelState,
   parseListing,
+  listScript,
+  manifestScript,
+  upperDir,
 } from "./fsdiff.ts";
 import type { FsDiff, KernelState, Listing, Lower, Mount } from "./fsdiff.ts";
 import { BASE_FILES, BASE_SETUP, UNITS_SCRIPT, diffUnits, parseUnits } from "./guest.ts";
@@ -56,6 +57,27 @@ function kernel(): { kernel: string } {
     );
   return { kernel: path };
 }
+/**
+ * What the script runs on: arm64, or x86-64 (the kernel runs x86-64
+ * programs itself, unkernel's x86-exp). Each has its own distro image: for
+ * arm64 unkernel's Debian, for x86-64 our debianamd64 (nix/debianamd64.nix),
+ * and so its own base disk.
+ */
+export type Arch = "arm64" | "x86_64";
+export const ARCHES: readonly Arch[] = ["x86_64", "arm64"];
+/** Where the package keeps the x86-64 distro image (nix build .#debianamd64, copied there by npm run kernel). */
+const SHIPPED_DEBIANAMD64 = fileURLToPath(new URL("../dist/debianamd64.erofs", import.meta.url));
+
+async function distroOf(arch: Arch): Promise<{ name: string; image: string; upper: string }> {
+  if (arch === "arm64") return { name: "debian", image: await fetchDistro("debian"), upper: upperDir("debian") };
+  const image = process.env.UNPIPE_DEBIANAMD64 || SHIPPED_DEBIANAMD64;
+  if (!existsSync(image))
+    throw new Error(
+      `no x86-64 distro image at ${image}: build it with \`npm run kernel\` (or \`nix build .#debianamd64\` and set UNPIPE_DEBIANAMD64)`,
+    );
+  return { name: "debianamd64", image, upper: upperDir("debianamd64") };
+}
+
 /** The bundle's own command line (the SDK's default, which cmdline replaces), with the trace ring. */
 const BOOT_CMDLINE = "console=hvc0 rdinit=/init";
 const TRACE_CMDLINE = `${BOOT_CMDLINE} kwtrace=16`;
@@ -85,23 +107,25 @@ async function root(vm: KernelInstance, cmd: string, input?: string, signal?: Ab
  * the /tmp and /dev/shm stand-ins. Built once (~30 s), then only read: each
  * run writes to an in-memory overlay over it.
  */
-async function ensureBase(progress: (m: string) => void) {
-  const distro = await fetchDistro("debian");
-  const key = createHash("sha256").update(`${distro}\n${BASE_RECIPE}`).digest("hex").slice(0, 16);
+async function ensureBase(arch: Arch, progress: (m: string) => void) {
+  const { image: distro, upper } = await distroOf(arch);
+  const key = createHash("sha256").update(`${arch}\n${distro}\n${(await stat(distro)).mtimeMs}\n${BASE_RECIPE}`).digest("hex").slice(0, 16);
   const img = join(cacheDir(), `base-${key}.img`);
   // The sha256 of every file the base setup wrote (fsdiff.ts MANIFEST_SCRIPT).
   // And its listing: what boot changes before a script runs is hashed again then.
   const manifest = `${img}.sha256`;
   const listing = `${img}.list`;
   const load = async () => ({
+    arch,
     distro,
+    upper,
     img,
     hashes: parseManifest(await readFile(manifest, "utf8")),
-    listing: parseListing(await readFile(listing, "utf8"), ["U"]),
+    listing: parseListing(await readFile(listing, "utf8"), upper, ["U"]),
   });
   if ((await stat(img).catch(() => null)) && (await stat(manifest).catch(() => null)) && (await stat(listing).catch(() => null))) return load();
 
-  progress("preparing the base disk (once): installing systemd");
+  progress(`preparing the ${arch} base disk (once): installing systemd`);
   await mkdir(cacheDir(), { recursive: true });
   const tmp = `${img}.tmp`;
   await rm(tmp, { force: true });
@@ -120,13 +144,13 @@ async function ensureBase(progress: (m: string) => void) {
     vm.stop();
     throw new Error(`base setup failed:\n${r.stdout}${r.stderr}`);
   }
-  const m = await root(vm, MANIFEST_SCRIPT);
+  const m = await root(vm, manifestScript(upper));
   if (m.exitCode !== 0 || !parseManifest(m.stdout).size) {
     vm.stop();
     throw new Error(`hashing the base disk failed:\n${m.stderr}`);
   }
   await writeFile(`${manifest}.tmp`, m.stdout);
-  await writeFile(`${listing}.tmp`, (await root(vm, LIST_SCRIPT)).stdout);
+  await writeFile(`${listing}.tmp`, (await root(vm, listScript(upper))).stdout);
   // PID 1 is still unkernel's init here, which systemd-sysv's poweroff
   // cannot ask (and the setup took away its own): the disk is synced, so
   // stop the machine.
@@ -155,6 +179,8 @@ export interface RunOptions {
   args: string[];
   /** Kill the run after this long (the script and anything it left). */
   timeoutMs: number;
+  /** What it runs on (uname -m says x86_64 or aarch64, and the packages are that architecture's). */
+  arch: Arch;
   /** How long to keep watching after the script's shell exits (daemons it started). */
   graceMs: number;
   progress: (m: string) => void;
@@ -176,6 +202,7 @@ export interface RunResult {
   /** Processes still alive when unpipe stopped watching. */
   leftovers: number[];
   image: string;
+  arch: Arch;
   /**
    * Runtime state the disk does not hold, read in the run VM before it
    * stopped (after the script ran: untrusted). Undefined if it could not be read.
@@ -192,7 +219,7 @@ export interface RunResult {
 
 export async function run(opts: RunOptions): Promise<RunResult> {
   const { progress } = opts;
-  const base = await ensureBase(progress);
+  const base = await ensureBase(opts.arch, progress);
   // The hashes the run's base-disk files are checked against (diffListings).
   const hashes = new Map(base.hashes);
   const net = createNet();
@@ -240,7 +267,7 @@ export async function run(opts: RunOptions): Promise<RunResult> {
     // data disk (so they can be read afterwards) and take the baseline.
     const setup = await root(vm, `mount --bind ${DATA_TMP} /tmp && mount --bind ${DATA_SHM} /dev/shm`);
     if (setup.exitCode !== 0) throw new Error(`setup failed: ${setup.stderr}`);
-    before = parseListing((await root(vm, `${LIST_SCRIPT}\n${RUN_LIST_SCRIPT}`)).stdout);
+    before = parseListing((await root(vm, `${listScript(base.upper)}\n${RUN_LIST_SCRIPT}`)).stdout, base.upper);
     // The base disk's hashes hold for files boot left alone; those it
     // changed (ldconfig's cache, systemd's state) are hashed now, before
     // the script, while this machine is still the base's.
@@ -323,7 +350,7 @@ export async function run(opts: RunOptions): Promise<RunResult> {
     const kState = await root(vm, KERNEL_STATE_SCRIPT, undefined, quick).catch(() => null);
     const units = await root(vm, UNITS_SCRIPT, undefined, quick).catch(() => null);
     if (units?.exitCode === 0) uAfter = parseUnits(units.stdout);
-    if (runList) runAfter = parseListing(runList.stdout, ["R"]);
+    if (runList) runAfter = parseListing(runList.stdout, base.upper, ["R"]);
     if (kState?.exitCode === 0) kAfter = parseKernelState(kState.stdout);
     else problems.push("could not read /run and kernel settings after the script");
 
@@ -352,7 +379,7 @@ export async function run(opts: RunOptions): Promise<RunResult> {
   try {
     // kw.root=initramfs: this VM's root is the plain image; the run's disk is
     // only mounted at /data, and listed with this VM's own (pristine) tools.
-    const after = parseListing((await root(fx, LIST_SCRIPT)).stdout);
+    const after = parseListing((await root(fx, listScript(base.upper))).stdout, base.upper);
     // The run VM's /run listing adds what the disk cannot hold; it never
     // replaces what this machine read.
     if (runAfter) {
@@ -413,7 +440,8 @@ export async function run(opts: RunOptions): Promise<RunResult> {
     stopped,
     durationMs,
     leftovers,
-    image: vm.distro?.image ?? "debian",
+    image: vm.distro?.image ?? base.distro,
+    arch: base.arch,
     runtime: kBefore && kAfter ? { ...diffKernelState(kBefore, kAfter), units: uBefore && uAfter ? diffUnits(uBefore, uAfter) : [] } : undefined,
     integrity: { complete: problems.length === 0, problems },
   };
