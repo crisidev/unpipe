@@ -74,6 +74,8 @@ const RECORDED: [id: string, run: string, evidence: string][] = [
   ["run.incomplete", "x86.x86_64", "/tmp/x86-int80 (1 call)"],
   ["run.stopped", "stop.x86_64", "the machine powered off"],
   ["runtime.mounts", "x86.x86_64", "mount tmpfs (none) on /mnt/x86-mount (unmounted again) ← x86-mount"],
+  ["services.failed", "k3s.x86_64", "failed to find cpuset cgroup (v2)\" (a limit of this sandbox: this machine's kernel has no cpuset cgroup controller)"],
+  ["services.failed", "k3s.arm64", "(a limit of this sandbox: this machine's kernel has no cpuset cgroup controller)"],
   ["services.units", "docker.x86_64", "docker.service: absent → active (running) (read in the run VM)"],
   ["system.clock", "kernel.x86_64", "clock_settime ← date"],
   ["system.config", "flush.x86_64", "/etc/unpipe-late"],
@@ -92,7 +94,7 @@ describe("on recorded runs", () => {
     });
 
   // The same script finds the same on either machine.
-  const fixtures = [...new Set(readdirSync(dir).filter((f) => f.endsWith(".arm64.run.gz") && !f.startsWith("docker.")).map((f) => f.split(".")[0]))];
+  const fixtures = [...new Set(readdirSync(dir).filter((f) => f.endsWith(".arm64.run.gz") && !/^(docker|k3s)\./.test(f)).map((f) => f.split(".")[0]))];
   for (const name of fixtures)
     test(`${name}: arm64 and x86_64 find alike`, () => {
       const shape = (r: Report) => r.findings.map((f) => `${f.id} ${f.evidence.length}`);
@@ -172,6 +174,22 @@ describe("on made-up runs", () => {
     ];
     const f = run({ extra: { runtime: { mountsAdded: [], tunables: [], units } } });
     assert.deepEqual(texts(f, "services.timers"), ["late-job.timer: active (waiting) (read in the run VM)"]);
+  });
+  test("services.failed: the journal's last error, and a limit of the sandbox named", () => {
+    const units = [
+      { unit: "k3s.service", before: "absent", after: "activating (auto-restart)" },
+      { unit: "web.service", before: "absent", after: "failed (failed)" },
+      { unit: "ok.service", before: "absent", after: "active (running)" },
+    ];
+    const logs = [
+      { unit: "k3s.service", lines: ['time="x" level=fatal msg="Error: failed to find cpuset cgroup (v2)"'] },
+      { unit: "web.service", lines: ["bind: address already in use"] },
+    ];
+    const f = run({ extra: { runtime: { mountsAdded: [], tunables: [], units, logs } } });
+    assert.deepEqual(texts(f, "services.failed"), [
+      'k3s.service: activating (auto-restart): time="x" level=fatal msg="Error: failed to find cpuset cgroup (v2)" (a limit of this sandbox: this machine\'s kernel has no cpuset cgroup controller) (read in the run VM)',
+      "web.service: failed (failed): bind: address already in use (read in the run VM)",
+    ]);
   });
   test("system.swap", () => {
     const p = proc(500, [["/usr/sbin/swapon"]]);

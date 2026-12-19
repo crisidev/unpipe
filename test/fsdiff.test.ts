@@ -22,3 +22,17 @@ test("lower lookups: one find over each path under each layer, the first layer w
     { size: 3, mtime: "4.0" },
   ]);
 });
+
+test("a unit's journal: the service's own error lines, not systemd's about it", async () => {
+  const { pickLogLines } = await import("../src/guest.ts");
+  const journal = [
+    "Starting k3s.service - Lightweight Kubernetes...",
+    'time="x" level=info msg="Starting k3s v1.37.4+k3s1"',
+    'time="x" level=fatal msg="Error: failed to find cpuset cgroup (v2)"',
+    "k3s.service: Main process exited, code=exited, status=1/FAILURE",
+    "k3s.service: Failed with result 'exit-code'.",
+    "Failed to start k3s.service - Lightweight Kubernetes.",
+  ].join("\n");
+  assert.deepEqual(pickLogLines(journal), ['time="x" level=fatal msg="Error: failed to find cpuset cgroup (v2)"']);
+  assert.deepEqual(pickLogLines("Failed to start x.service - X.\n"), ["Failed to start x.service - X."]);
+});

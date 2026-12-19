@@ -125,6 +125,30 @@ export const UNITS_SCRIPT =
 
 export type Units = Map<string, string>;
 
+/** A unit left failing or restarting: its service did not stay up. */
+export const failing = (state: string) => /^failed|auto-restart/.test(state);
+
+/** The last lines systemd's journal has of one unit (the name is checked first: unitLog). */
+const UNIT_LOG_SCRIPT = (unit: string) => `journalctl -u '${unit}' -o cat -n 200 --no-pager`;
+
+/**
+ * What a unit's journal says went wrong: its last lines that read as an
+ * error (else its last lines), cut short. Null for a name that is not one.
+ */
+export function unitLogScript(unit: string): string | null {
+  return /^[A-Za-z0-9@_.:\\-]{1,200}$/.test(unit) ? UNIT_LOG_SCRIPT(unit) : null;
+}
+
+export function pickLogLines(text: string, max = 3): string[] {
+  const all = text.split("\n").filter((l) => l.trim());
+  // systemd's own lines about the unit ("Failed to start …", "x.service:
+  // Main process exited …") say only that it failed: the service's say why.
+  const own = all.filter((l) => !/^(\S+\.(service|socket|timer|path): |Failed to start |Started |Starting |Stopped |Stopping )/.test(l));
+  const lines = own.length ? own : all;
+  const errors = lines.filter((l) => /fatal|error|fail/i.test(l));
+  return (errors.length ? errors : lines).slice(-max).map((l) => (l.length > 300 ? `${l.slice(0, 300)}…` : l));
+}
+
 export function parseUnits(text: string): Units {
   const out: Units = new Map();
   for (const line of text.split("\n")) {

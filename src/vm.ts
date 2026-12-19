@@ -34,7 +34,7 @@ import {
   upperDir,
 } from "./fsdiff.ts";
 import type { FsDiff, KernelState, Listing, Lower, Mount } from "./fsdiff.ts";
-import { BASE_FILES, BASE_SETUP, UNITS_SCRIPT, diffUnits, parseUnits } from "./guest.ts";
+import { BASE_FILES, BASE_SETUP, UNITS_SCRIPT, diffUnits, failing, parseUnits, pickLogLines, unitLogScript } from "./guest.ts";
 import type { Units } from "./guest.ts";
 import { CALLS_PER_NAME, KernelTrace } from "./ktrace.ts";
 import { createNet } from "./net.ts";
@@ -407,6 +407,8 @@ export interface RunResult {
     tunables: { name: string; before: string; after: string }[];
     /** systemd units that appeared or changed state. */
     units: { unit: string; before: string; after: string }[];
+    /** The journal's last error lines of each unit left failing or restarting (guest.ts failing). */
+    logs?: { unit: string; lines: string[] }[];
   };
   /** Whether the recording ran to the end untampered, as far as the host can tell. */
   integrity: { complete: boolean; problems: string[] };
@@ -443,7 +445,7 @@ export async function run(opts: RunOptions): Promise<RunResult> {
     });
     mark("restore");
     const problems: string[] = [...tpl.problems];
-    const w = await watch(vm, net, base, opts, mark, problems);
+    const w = await watch(vm, net, base, tpl.uBefore, opts, mark, problems);
     if (!w.r) throw new Error("the script did not run");
 
     // Every run resumes the same saved machine; the kernel steps its clock
@@ -479,7 +481,7 @@ export async function run(opts: RunOptions): Promise<RunResult> {
       leftovers: kt.alive(),
       image: vm.distro?.image ?? base.distro,
       arch: base.arch,
-      runtime: w.kAfter ? { ...diffKernelState(kBefore, w.kAfter), units: w.uAfter ? diffUnits(tpl.uBefore, w.uAfter) : [] } : undefined,
+      runtime: w.kAfter ? { ...diffKernelState(kBefore, w.kAfter), units: w.uAfter ? diffUnits(tpl.uBefore, w.uAfter) : [], logs: w.logs } : undefined,
       integrity: { complete: problems.length === 0, problems },
       timings,
     };
@@ -515,7 +517,8 @@ type Exec = Awaited<ReturnType<typeof root>>;
  * can read (/run, mounts, kernel settings, units) and the kernel's flush.
  * The VM is stopped on the way out, whatever happened.
  */
-async function watch(vm: KernelInstance, net: ReturnType<typeof createNet>, base: Base, opts: RunOptions, mark: (phase: string) => void, problems: string[]) {
+async function watch(vm: KernelInstance, net: ReturnType<typeof createNet>, base: Base, uBefore: Units, opts: RunOptions, mark: (phase: string) => void, problems: string[]) {
+  const logs: { unit: string; lines: string[] }[] = [];
   const { progress } = opts;
   let kt: KernelTrace | undefined;
   let drainer: ReturnType<typeof setInterval> | undefined;
@@ -593,6 +596,14 @@ async function watch(vm: KernelInstance, net: ReturnType<typeof createNet>, base
     const kState = await root(vm, KERNEL_STATE_SCRIPT, undefined, quick).catch(() => null);
     const units = await root(vm, UNITS_SCRIPT, undefined, quick).catch(() => null);
     if (units?.exitCode === 0) uAfter = parseUnits(units.stdout);
+    // Why a service it started did not stay up: its journal says (a few at most).
+    if (uAfter) {
+      for (const { unit } of diffUnits(uBefore, uAfter).filter((u) => failing(u.after)).slice(0, 5)) {
+        const script = unitLogScript(unit);
+        const out = script ? await root(vm, script, undefined, quick).catch(() => null) : null;
+        logs.push({ unit, lines: out ? pickLogLines(out.stdout) : [] });
+      }
+    }
     if (runList) runAfter = parseListing(runList.stdout, base.upper, ["R"]);
     if (kState?.exitCode === 0) kAfter = parseKernelState(kState.stdout);
     else problems.push("could not read /run and kernel settings after the script");
@@ -615,7 +626,7 @@ async function watch(vm: KernelInstance, net: ReturnType<typeof createNet>, base
     await vm.exited.catch(() => {});
     mark("stop");
   }
-  return { kt: kt!, r, timedOut, stopped, durationMs, runAfter, kAfter, uAfter };
+  return { kt: kt!, r, timedOut, stopped, durationMs, runAfter, kAfter, uAfter, logs };
 }
 
 /**
