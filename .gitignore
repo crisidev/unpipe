@@ -160,3 +160,7 @@ vite.config.ts.timestamp-*
 result
 .direnv/
 result-*
+
+# the page and machine files the server serves (npm run web), the server crate's build
+/build/
+/server/target/

@@ -1,0 +1,278 @@
+//! Wisp v1 (https://github.com/MercuryWorkshop/wisp-protocol), the server
+//! side of the SDK's wispBackend: TCP streams multiplexed over one WebSocket.
+//! Every CONNECT goes through the policy first; UDP is not carried.
+//!
+//! Frames: type (u8), stream id (u32 LE), payload. The client may send a
+//! stream `BUFFER` DATA frames, then waits for CONTINUE (credit, u32 LE).
+
+use std::collections::HashMap;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
+
+use axum::extract::ws::{Message, WebSocket};
+use bytes::{BufMut, Bytes, BytesMut};
+use futures_util::{SinkExt, StreamExt};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpStream;
+use tokio::sync::mpsc;
+use tracing::{debug, info};
+
+use crate::policy::{self, Policy};
+
+const T_CONNECT: u8 = 0x01;
+const T_DATA: u8 = 0x02;
+const T_CONTINUE: u8 = 0x03;
+const T_CLOSE: u8 = 0x04;
+const STREAM_TCP: u8 = 0x01;
+
+const R_VOLUNTARY: u8 = 0x02;
+const R_NETWORK: u8 = 0x03;
+const R_INVALID: u8 = 0x41;
+const R_UNREACHABLE: u8 = 0x42;
+const R_TIMEOUT: u8 = 0x43;
+const R_REFUSED: u8 = 0x44;
+const R_BLOCKED: u8 = 0x48;
+const R_THROTTLED: u8 = 0x49;
+
+/// DATA frames a client may send a stream before a CONTINUE.
+const BUFFER: u32 = 32;
+/// What one read from the remote side sends at most (under the SDK's 64 KiB packet).
+const READ_CHUNK: usize = 32 * 1024;
+
+pub struct Limits {
+    /// Open streams at once.
+    pub streams: usize,
+    /// CONNECTs in a session.
+    pub connects: u32,
+    /// Bytes both ways in a session.
+    pub bytes: u64,
+    /// How long a session may last.
+    pub session: Duration,
+    pub connect_timeout: Duration,
+}
+
+pub struct Wisp {
+    pub policy: Policy,
+    pub limits: Limits,
+    /// Development only: every allowed connection goes here instead (a local
+    /// test server), so tests never reach the internet from where they run.
+    pub dev_target: Option<SocketAddr>,
+}
+
+fn frame(t: u8, id: u32, payload: &[u8]) -> Bytes {
+    let mut b = BytesMut::with_capacity(5 + payload.len());
+    b.put_u8(t);
+    b.put_u32_le(id);
+    b.put_slice(payload);
+    b.freeze()
+}
+
+struct Stream {
+    tx: mpsc::Sender<Bytes>,
+    task: tokio::task::AbortHandle,
+}
+
+struct Usage {
+    bytes: AtomicU64,
+    limit: u64,
+}
+
+impl Usage {
+    /// Counts n bytes; false once the session's quota is spent.
+    fn add(&self, n: usize) -> bool {
+        self.bytes.fetch_add(n as u64, Ordering::Relaxed) + n as u64 <= self.limit
+    }
+}
+
+impl Wisp {
+    /// Where a CONNECT goes, or the CLOSE reason that refuses it.
+    async fn target(&self, host: &str, port: u16) -> Result<SocketAddr, u8> {
+        if port == 0 {
+            return Err(R_INVALID);
+        }
+        if port == policy::SMTP_PORT {
+            return Err(R_BLOCKED);
+        }
+        let ip = if let Ok(ip) = host.parse::<Ipv4Addr>() {
+            ip
+        } else if host.parse::<IpAddr>().is_ok() || host.contains(':') {
+            return Err(R_BLOCKED);
+        } else {
+            // A name (the SDK sends one when the page did not resolve it):
+            // the first address that passes, so no name reaches a private one.
+            let ips = policy::resolve(host).await;
+            if ips.is_empty() {
+                return Err(R_UNREACHABLE);
+            }
+            *ips.iter().find(|ip| self.policy.refused(IpAddr::V4(**ip)).is_none()).ok_or(R_BLOCKED)?
+        };
+        if self.policy.refused(IpAddr::V4(ip)).is_some() {
+            return Err(R_BLOCKED);
+        }
+        Ok(self.dev_target.unwrap_or(SocketAddr::new(IpAddr::V4(ip), port)))
+    }
+
+    /// One WebSocket: until the client goes, the session's time is up, or its quota is spent.
+    pub async fn session(self: Arc<Self>, ws: WebSocket, peer: String) {
+        let (mut sink, mut source) = ws.split();
+        let (out, mut out_rx) = mpsc::channel::<Bytes>(256);
+        let writer = tokio::spawn(async move {
+            while let Some(b) = out_rx.recv().await {
+                if sink.send(Message::Binary(b)).await.is_err() {
+                    break;
+                }
+            }
+            let _ = sink.close().await;
+        });
+        let usage = Arc::new(Usage { bytes: AtomicU64::new(0), limit: self.limits.bytes });
+        let (done_tx, mut done_rx) = mpsc::unbounded_channel::<u32>();
+        let mut streams: HashMap<u32, Stream> = HashMap::new();
+        let mut connects = 0u32;
+        let deadline = tokio::time::sleep(self.limits.session);
+        tokio::pin!(deadline);
+        let _ = out.send(frame(T_CONTINUE, 0, &BUFFER.to_le_bytes())).await;
+        info!(%peer, "wisp session");
+        let why = loop {
+            tokio::select! {
+                _ = &mut deadline => break "time is up",
+                Some(id) = done_rx.recv() => { streams.remove(&id); }
+                msg = source.next() => {
+                    let b = match msg {
+                        Some(Ok(Message::Binary(b))) => b,
+                        Some(Ok(Message::Close(_))) | None | Some(Err(_)) => break "closed",
+                        Some(Ok(_)) => continue,
+                    };
+                    if b.len() < 5 {
+                        continue;
+                    }
+                    let (t, id, payload) = (b[0], u32::from_le_bytes([b[1], b[2], b[3], b[4]]), b.slice(5..));
+                    match t {
+                        T_CONNECT => {
+                            if id == 0 || streams.contains_key(&id) {
+                                continue;
+                            }
+                            if payload.len() < 3 || payload.len() > 3 + 253 {
+                                let _ = out.send(frame(T_CLOSE, id, &[R_INVALID])).await;
+                                continue;
+                            }
+                            if payload[0] != STREAM_TCP {
+                                let _ = out.send(frame(T_CLOSE, id, &[R_BLOCKED])).await;
+                                continue;
+                            }
+                            connects += 1;
+                            if streams.len() >= self.limits.streams || connects > self.limits.connects {
+                                let _ = out.send(frame(T_CLOSE, id, &[R_THROTTLED])).await;
+                                continue;
+                            }
+                            let port = u16::from_le_bytes([payload[1], payload[2]]);
+                            let Ok(host) = std::str::from_utf8(&payload[3..]).map(str::to_owned) else {
+                                let _ = out.send(frame(T_CLOSE, id, &[R_INVALID])).await;
+                                continue;
+                            };
+                            let (tx, rx) = mpsc::channel(2 * BUFFER as usize);
+                            let task = tokio::spawn(self.clone().stream(id, host, port, rx, out.clone(), usage.clone(), done_tx.clone()));
+                            streams.insert(id, Stream { tx, task: task.abort_handle() });
+                        }
+                        T_DATA => {
+                            let Some(s) = streams.get(&id) else { continue };
+                            if !usage.add(payload.len()) {
+                                break "quota spent";
+                            }
+                            if let Err(mpsc::error::TrySendError::Full(_)) = s.tx.try_send(payload) {
+                                // Past its credit: the client ignored CONTINUE.
+                                s.task.abort();
+                                streams.remove(&id);
+                                let _ = out.send(frame(T_CLOSE, id, &[R_THROTTLED])).await;
+                            }
+                        }
+                        // The client is done with it: what it sent is still written, then the stream ends.
+                        T_CLOSE => { streams.remove(&id); }
+                        _ => {}
+                    }
+                }
+            }
+        };
+        for s in streams.values() {
+            s.task.abort();
+        }
+        drop(streams);
+        drop(out);
+        let _ = writer.await;
+        info!(%peer, why, connects, bytes = usage.bytes.load(Ordering::Relaxed), "wisp session ended");
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn stream(self: Arc<Self>, id: u32, host: String, port: u16, rx: mpsc::Receiver<Bytes>, out: mpsc::Sender<Bytes>, usage: Arc<Usage>, done: mpsc::UnboundedSender<u32>) {
+        let reason = self.pipe(id, &host, port, rx, &out, &usage).await;
+        debug!(id, host, port, ?reason, "stream ended");
+        if let Some(r) = reason {
+            let _ = out.send(frame(T_CLOSE, id, &[r])).await;
+        }
+        let _ = done.send(id);
+    }
+
+    /// The CLOSE reason to send, or None when the client closed the stream.
+    async fn pipe(&self, id: u32, host: &str, port: u16, mut rx: mpsc::Receiver<Bytes>, out: &mpsc::Sender<Bytes>, usage: &Usage) -> Option<u8> {
+        let addr = match self.target(host, port).await {
+            Ok(a) => a,
+            Err(r) => {
+                info!(host, port, reason = r, "refused");
+                return Some(r);
+            }
+        };
+        let tcp = match tokio::time::timeout(self.limits.connect_timeout, TcpStream::connect(addr)).await {
+            Err(_) => return Some(R_TIMEOUT),
+            Ok(Err(e)) if e.kind() == std::io::ErrorKind::ConnectionRefused => return Some(R_REFUSED),
+            Ok(Err(_)) => return Some(R_UNREACHABLE),
+            Ok(Ok(s)) => s,
+        };
+        let _ = tcp.set_nodelay(true);
+        let (mut rd, mut wr) = tcp.into_split();
+        let reader = async {
+            let mut buf = vec![0u8; READ_CHUNK];
+            loop {
+                match rd.read(&mut buf).await {
+                    Ok(0) => return Some(R_VOLUNTARY),
+                    Ok(n) => {
+                        if !usage.add(n) {
+                            return Some(R_THROTTLED);
+                        }
+                        if out.send(frame(T_DATA, id, &buf[..n])).await.is_err() {
+                            return None;
+                        }
+                    }
+                    Err(_) => return Some(R_NETWORK),
+                }
+            }
+        };
+        let writer = async {
+            let mut since = 0u32;
+            while let Some(chunk) = rx.recv().await {
+                if wr.write_all(&chunk).await.is_err() {
+                    return Some(R_NETWORK);
+                }
+                since += 1;
+                if since >= BUFFER / 2 {
+                    since = 0;
+                    let credit = BUFFER.saturating_sub(rx.len() as u32);
+                    if out.send(frame(T_CONTINUE, id, &credit.to_le_bytes())).await.is_err() {
+                        return None;
+                    }
+                }
+            }
+            let _ = wr.shutdown().await;
+            None
+        };
+        tokio::select! { r = reader => r, r = writer => r }
+    }
+}
+
+/// The page's lookups (wispBackend's `lookup`): the name's IPv4 addresses,
+/// all of them (the report shows where a name points; connecting is what the
+/// policy refuses), [] for a name that is not public.
+pub async fn lookup(name: &str) -> Vec<String> {
+    policy::resolve(name).await.iter().map(Ipv4Addr::to_string).collect()
+}
+

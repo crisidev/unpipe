@@ -1,0 +1,200 @@
+//! The server as the page sees it: Wisp refuses what the policy refuses, even
+//! from a client that skips the page's own checks; reports go in and out.
+//! No test reaches the internet: allowed connections go to a local echo
+//! server (dev_target).
+
+use std::net::SocketAddr;
+use std::path::PathBuf;
+use std::time::Duration;
+
+use futures_util::{SinkExt, StreamExt};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream};
+use tokio_tungstenite::tungstenite::Message;
+use unpipe_server::policy::Cidr;
+use unpipe_server::wisp::Limits;
+use unpipe_server::{Config, router};
+
+async fn echo() -> SocketAddr {
+    let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = l.local_addr().unwrap();
+    tokio::spawn(async move {
+        while let Ok((mut s, _)) = l.accept().await {
+            tokio::spawn(async move {
+                let mut buf = [0u8; 4096];
+                while let Ok(n) = s.read(&mut buf).await {
+                    if n == 0 || s.write_all(&buf[..n]).await.is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+    });
+    addr
+}
+
+async fn server(bytes: u64) -> (SocketAddr, PathBuf) {
+    let dir = std::env::temp_dir().join(format!("unpipe-server-test-{}-{bytes}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("site")).unwrap();
+    std::fs::write(dir.join("site/index.html"), "<!DOCTYPE html>page").unwrap();
+    let cfg = Config {
+        site: true,
+        wisp: true,
+        site_dir: dir.join("site"),
+        files_dir: dir.join("files"),
+        reports_dir: dir.join("reports"),
+        refuse: vec![Cidr::parse("81.2.3.4/32").unwrap()],
+        limits: Limits { streams: 8, connects: 100, bytes, session: Duration::from_secs(60), connect_timeout: Duration::from_secs(2) },
+        proxy_hops: 0,
+        dev_target: Some(echo().await),
+    };
+    let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = l.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(l, router(cfg).into_make_service_with_connect_info::<SocketAddr>()).await.unwrap() });
+    (addr, dir)
+}
+
+fn frame(t: u8, id: u32, payload: &[u8]) -> Message {
+    let mut b = vec![t];
+    b.extend_from_slice(&id.to_le_bytes());
+    b.extend_from_slice(payload);
+    Message::Binary(b.into())
+}
+
+fn connect(id: u32, udp: bool, host: &str, port: u16) -> Message {
+    let mut p = vec![if udp { 2 } else { 1 }];
+    p.extend_from_slice(&port.to_le_bytes());
+    p.extend_from_slice(host.as_bytes());
+    frame(1, id, &p)
+}
+
+type Ws = tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<TcpStream>>;
+
+async fn next(ws: &mut Ws) -> Option<(u8, u32, Vec<u8>)> {
+    loop {
+        match tokio::time::timeout(Duration::from_secs(10), ws.next()).await.expect("a frame in time")? {
+            Ok(Message::Binary(b)) => return Some((b[0], u32::from_le_bytes([b[1], b[2], b[3], b[4]]), b[5..].to_vec())),
+            Ok(Message::Close(_)) | Err(_) => return None,
+            Ok(_) => {}
+        }
+    }
+}
+
+async fn wisp(addr: SocketAddr) -> Ws {
+    let (mut ws, _) = tokio_tungstenite::connect_async(format!("ws://{addr}/wisp/")).await.unwrap();
+    let (t, id, p) = next(&mut ws).await.unwrap();
+    assert_eq!((t, id), (3, 0), "the handshake is a CONTINUE on stream 0");
+    assert_eq!(u32::from_le_bytes(p[..4].try_into().unwrap()), 32);
+    ws
+}
+
+#[tokio::test]
+async fn refuses_what_the_policy_refuses() {
+    let (addr, _) = server(1 << 20).await;
+    let mut ws = wisp(addr).await;
+    let cases: &[(bool, &str, u16, u8)] = &[
+        (false, "10.255.255.1", 80, 0x48),
+        (false, "127.0.0.1", 80, 0x48),
+        (false, "169.254.169.254", 80, 0x48),
+        (false, "100.64.0.10", 22, 0x48),
+        (false, "198.18.0.1", 80, 0x48),
+        (false, "1.1.1.1", 25, 0x48),
+        (false, "81.2.3.4", 443, 0x48),
+        (false, "::1", 80, 0x48),
+        (false, "2606:4700::1111", 443, 0x48),
+        (true, "1.1.1.1", 53, 0x48),
+        (false, "localhost", 80, 0x42),
+        (false, "printer.local", 80, 0x42),
+        (false, "kubernetes.default.svc", 443, 0x42),
+        (false, "2130706433", 80, 0x42),
+        (false, "1.1.1.1", 0, 0x41),
+    ];
+    for (i, (udp, host, port, want)) in cases.iter().enumerate() {
+        let id = i as u32 + 1;
+        ws.send(connect(id, *udp, host, *port)).await.unwrap();
+        let (t, got_id, p) = next(&mut ws).await.unwrap();
+        assert_eq!((t, got_id, p[0]), (4, id, *want), "{host}:{port} udp={udp}");
+    }
+}
+
+#[tokio::test]
+async fn carries_what_it_allows() {
+    let (addr, _) = server(1 << 20).await;
+    let mut ws = wisp(addr).await;
+    // A public address: dialled (to the local echo, dev_target).
+    ws.send(connect(7, false, "1.1.1.1", 80)).await.unwrap();
+    ws.send(frame(2, 7, b"hello")).await.unwrap();
+    let (t, id, p) = next(&mut ws).await.unwrap();
+    assert_eq!((t, id, p.as_slice()), (2, 7, &b"hello"[..]));
+    // Credit comes back after half the buffer.
+    for _ in 0..16 {
+        ws.send(frame(2, 7, b"x")).await.unwrap();
+    }
+    let mut credit = None;
+    let mut echoed = 0;
+    while credit.is_none() || echoed < 16 {
+        let (t, id, p) = next(&mut ws).await.unwrap();
+        assert_eq!(id, 7);
+        match t {
+            2 => echoed += p.len(),
+            3 => credit = Some(u32::from_le_bytes(p[..4].try_into().unwrap())),
+            _ => panic!("frame {t}"),
+        }
+    }
+    assert!(credit.unwrap() > 0);
+}
+
+#[tokio::test]
+async fn ends_a_session_past_its_quota() {
+    let (addr, _) = server(64 << 10).await;
+    let mut ws = wisp(addr).await;
+    ws.send(connect(1, false, "1.1.1.1", 80)).await.unwrap();
+    let chunk = vec![0u8; 16 << 10];
+    for _ in 0..8 {
+        if ws.send(frame(2, 1, &chunk)).await.is_err() {
+            break;
+        }
+    }
+    // Echoes, then the end of the session.
+    while next(&mut ws).await.is_some() {}
+}
+
+#[tokio::test]
+async fn two_sessions_per_address() {
+    let (addr, _) = server(1 << 20).await;
+    let _a = wisp(addr).await;
+    let _b = wisp(addr).await;
+    assert!(tokio_tungstenite::connect_async(format!("ws://{addr}/wisp/")).await.is_err());
+}
+
+async fn http(addr: SocketAddr, req: String) -> (u16, String) {
+    let mut s = TcpStream::connect(addr).await.unwrap();
+    s.write_all(req.as_bytes()).await.unwrap();
+    let mut out = String::new();
+    s.read_to_string(&mut out).await.unwrap();
+    let status = out[9..12].parse().unwrap();
+    let body = out.split_once("\r\n\r\n").map(|(_, b)| b.to_string()).unwrap_or_default();
+    (status, body)
+}
+
+#[tokio::test]
+async fn shares_reports_and_names() {
+    let (addr, _) = server(1 << 20).await;
+    let doc = format!(
+        r#"{{"report":{{"unpipe":"0.0.0","schema":2,"script":{{"sha256":"{}"}},"environment":{{}},"run":{{}},"processes":[],"files":{{}},"network":{{}},"findings":[],"output":{{}}}}}}"#,
+        "ab".repeat(32)
+    );
+    let post = |body: &str| format!("POST /api/reports HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+    let (status, body) = http(addr, post(&doc)).await;
+    assert_eq!(status, 201, "{body}");
+    let id = body.split('"').nth(3).unwrap().to_string();
+    let (status, got) = http(addr, format!("GET /api/reports/{id} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")).await;
+    assert_eq!((status, got.as_str()), (200, doc.as_str()));
+    assert_eq!(http(addr, post(r#"{"report":{"schema":1}}"#)).await.0, 400);
+    assert_eq!(http(addr, "GET /api/reports/..%2F..%2Fetc HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n".into()).await.0, 404);
+    let (status, names) = http(addr, "GET /api/dns?name=localhost HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n".into()).await;
+    assert_eq!((status, names.as_str()), (200, "[]"));
+    let (status, page) = http(addr, "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n".into()).await;
+    assert_eq!((status, page.as_str()), (200, "<!DOCTYPE html>page"));
+}
