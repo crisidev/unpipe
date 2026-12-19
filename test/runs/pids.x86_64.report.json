@@ -1,0 +1,258 @@
+{
+ "unpipe": "0.0.0",
+ "schema": 1,
+ "script": {
+  "source": "file",
+  "sha256": "2724775326dc80622166a4d3080188c489cdca5003bca101628657012a6b596d",
+  "size": 1712,
+  "shell": "sh",
+  "args": []
+ },
+ "environment": {
+  "arch": "x86_64",
+  "image": "/home/bigo/github/unpipe/dist/debianamd64.erofs",
+  "user": "user"
+ },
+ "run": {
+  "durationMs": 428,
+  "exitCode": 0,
+  "timedOut": false,
+  "leftovers": [],
+  "integrity": {
+   "complete": true,
+   "problems": []
+  }
+ },
+ "processes": [
+  {
+   "pid": 250,
+   "ppid": 249,
+   "exe": "/usr/bin/dash",
+   "argv": [
+    "sh",
+    "-s",
+    "--"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 251,
+   "ppid": 250,
+   "exe": "/usr/bin/sudo",
+   "argv": [
+    "sudo",
+    "perl",
+    "-e",
+    "\n\tmy $pid = fork() // die \"fork: $!\";\n\tif ($pid == 0) { exec \"/usr/bin/true\" or die }\n\twaitpid($pid, 0);\n\tmy $tid = pack(\"l\", $pid);\n\tmy $args = pack(\"Q10\", 0, 0, 0, 0, 17, 0, 0, 0, unpack(\"J\", pack(\"p\", $tid)), 1);\n\tmy $c = syscall(435, $args, 80);\n\tdie \"clone3: $!\" if $c < 0;\n\tif ($c == 0) {\n\t\topen(my $f, \">\", \"/etc/unpipe-reuse\") or die; print $f \"x\\n\"; close $f;\n\t\texit 0;\n\t}\n\tprint \"pid $pid taken again: \", ($c == $pid ? \"yes\" : \"no ($c)\"), \"\\n\";\n\twaitpid($c, 0);\n"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 252,
+   "ppid": 251,
+   "exe": "/usr/sbin/unix_chkpwd",
+   "argv": [
+    "/usr/sbin/unix_chkpwd",
+    "user",
+    "chkexpiry"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 253,
+   "ppid": 251,
+   "exe": "/usr/bin/perl",
+   "argv": [
+    "perl",
+    "-e",
+    "\n\tmy $pid = fork() // die \"fork: $!\";\n\tif ($pid == 0) { exec \"/usr/bin/true\" or die }\n\twaitpid($pid, 0);\n\tmy $tid = pack(\"l\", $pid);\n\tmy $args = pack(\"Q10\", 0, 0, 0, 0, 17, 0, 0, 0, unpack(\"J\", pack(\"p\", $tid)), 1);\n\tmy $c = syscall(435, $args, 80);\n\tdie \"clone3: $!\" if $c < 0;\n\tif ($c == 0) {\n\t\topen(my $f, \">\", \"/etc/unpipe-reuse\") or die; print $f \"x\\n\"; close $f;\n\t\texit 0;\n\t}\n\tprint \"pid $pid taken again: \", ($c == $pid ? \"yes\" : \"no ($c)\"), \"\\n\";\n\twaitpid($c, 0);\n"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 254,
+   "ppid": 253,
+   "exe": "/usr/bin/true",
+   "argv": [
+    "/usr/bin/true"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 256,
+   "ppid": 250,
+   "exe": "/usr/bin/base64",
+   "argv": [
+    "base64",
+    "-d"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 257,
+   "ppid": 250,
+   "exe": "/usr/bin/gzip",
+   "argv": [
+    "gzip",
+    "-d"
+   ],
+   "execs": 2,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 258,
+   "ppid": 250,
+   "exe": "/usr/bin/chmod",
+   "argv": [
+    "chmod",
+    "+x",
+    "/tmp/thread-exec"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 259,
+   "ppid": 250,
+   "exe": "/usr/bin/sudo",
+   "argv": [
+    "/usr/bin/sudo",
+    "-n",
+    "/usr/bin/touch",
+    "/etc/unpipe-thread-exec"
+   ],
+   "execs": 2,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 261,
+   "ppid": 259,
+   "exe": "/usr/sbin/unix_chkpwd",
+   "argv": [
+    "/usr/sbin/unix_chkpwd",
+    "user",
+    "chkexpiry"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 262,
+   "ppid": 259,
+   "exe": "/usr/bin/touch",
+   "argv": [
+    "/usr/bin/touch",
+    "/etc/unpipe-thread-exec"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 263,
+   "ppid": 250,
+   "exe": "/usr/bin/ls",
+   "argv": [
+    "ls",
+    "-la",
+    "/etc/unpipe-reuse",
+    "/etc/unpipe-thread-exec"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  }
+ ],
+ "files": {
+  "created": [
+   {
+    "path": "/etc/unpipe-reuse",
+    "content": true,
+    "trusted": true,
+    "type": "f",
+    "mode": "644",
+    "size": 2,
+    "uid": 0,
+    "sha256": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+    "by": "perl (pid 254)"
+   },
+   {
+    "path": "/etc/unpipe-thread-exec",
+    "content": true,
+    "trusted": true,
+    "type": "f",
+    "mode": "644",
+    "size": 0,
+    "uid": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "by": "touch (pid 262)"
+   },
+   {
+    "path": "/tmp/thread-exec",
+    "content": true,
+    "trusted": true,
+    "type": "f",
+    "mode": "755",
+    "size": 864,
+    "uid": 1000,
+    "sha256": "5a11b3de50cfed8a49c0f40b975754640d5e33c7565d39e1674334bab893d555",
+    "by": "gzip (pid 257)"
+   }
+  ],
+  "modified": [],
+  "deleted": [],
+  "transient": []
+ },
+ "network": {
+  "lookups": [],
+  "connections": []
+ },
+ "findings": [
+  {
+   "severity": "notice",
+   "kind": "exec.sudo",
+   "message": "runs commands as root (sudo/su)",
+   "evidence": [
+    "sudo perl -e \n\tmy $pid = fork() // die \"fork: $!\";\n\tif ($pid == 0) { exec \"/usr/bin/true\" or die }\n\twaitpid($pid, 0);\n\tmy $tid = pack(\"l\", $pid);\n\tmy $args = pack(\"Q10\", 0, 0, 0, 0, 17, 0, 0, 0, unpack(\"J\", pack(\"p\", $tid)), 1);\n\tmy $c = syscall(435, $args, 80);\n\tdie \"clone3: $!\" if $c < 0;\n\tif ($c ",
+    "/usr/bin/sudo -n /usr/bin/touch /etc/unpipe-thread-exec"
+   ]
+  },
+  {
+   "severity": "notice",
+   "kind": "exec.decode",
+   "message": "decodes data at run time",
+   "evidence": [
+    "base64 -d"
+   ]
+  },
+  {
+   "severity": "info",
+   "kind": "system.config",
+   "message": "changes system configuration in /etc",
+   "evidence": [
+    "/etc/unpipe-reuse",
+    "/etc/unpipe-thread-exec"
+   ]
+  }
+ ],
+ "output": {
+  "stdout": "pid 254 taken again: yes\n-rw-r--r-- 1 root root 2 Dec 19 18:10 /etc/unpipe-reuse\n-rw-r--r-- 1 root root 0 Dec 19 18:10 /etc/unpipe-thread-exec\n",
+  "stderr": ""
+ }
+}

@@ -17,6 +17,7 @@
   "scripts": {
     "unpipe": "node src/cli.ts",
     "check": "tsc -p .",
+    "test": "node --test test/*.test.ts",
     "kernel": "nix build .#unkernel -o result-kernel && install -Dm644 result-kernel/unkernel.wasm dist/unkernel.wasm && nix build .#debianamd64 -o result-debianamd64 && install -Dm644 result-debianamd64/debianamd64.erofs dist/debianamd64.erofs",
     "prepack": "test -f dist/unkernel.wasm || { echo 'run npm run kernel first' >&2; exit 1; }"
   },

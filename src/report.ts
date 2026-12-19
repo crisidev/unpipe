@@ -110,7 +110,18 @@ const RULES: { kind: string; severity: Severity; message: string; test: RegExp }
 
 const BIN_DIRS = /^\/(usr\/local\/s?bin|usr\/s?bin|s?bin|opt\/[^/]+\/bin|home\/[^/]+\/\.local\/bin|home\/[^/]+\/bin)\/[^/]+$/;
 
-export function buildReport(r: RunResult, meta: { source: string; url?: string; sha256: string; size: number; shell: string; args: string[]; version: string }): Report {
+/** What the report says about the script and unpipe, beside the run. */
+export interface ReportMeta {
+  source: string;
+  url?: string;
+  sha256: string;
+  size: number;
+  shell: string;
+  args: string[];
+  version: string;
+}
+
+export function buildReport(r: RunResult, meta: ReportMeta): Report {
   const { trace } = r;
   // Processes are keys into trace.procs (src/trace.ts); a report shows their pids.
   const pidOf = (key: number) => trace.procs.get(key)?.pid ?? 0;

@@ -1,0 +1,475 @@
+{
+ "unpipe": "0.0.0",
+ "schema": 1,
+ "script": {
+  "source": "file",
+  "sha256": "61f1dbcb88215759f5ca67ecbe81880bea7268828e7c60b6ceb041a60ec2d72b",
+  "size": 1083,
+  "shell": "sh",
+  "args": []
+ },
+ "environment": {
+  "arch": "x86_64",
+  "image": "/home/bigo/github/unpipe/dist/debianamd64.erofs",
+  "user": "user"
+ },
+ "run": {
+  "durationMs": 696,
+  "exitCode": 0,
+  "timedOut": false,
+  "leftovers": [
+   {
+    "pid": 266,
+    "ppid": 265,
+    "exe": "/usr/bin/dash",
+    "argv": [
+     "sh",
+     "-c",
+     "while :; do date > /etc/unpipe-late; sleep 1; done"
+    ],
+    "execs": 2,
+    "isa": "x86-64"
+   },
+   {
+    "pid": 268,
+    "ppid": 266,
+    "exe": "/usr/bin/sleep",
+    "argv": [
+     "sleep",
+     "1"
+    ],
+    "execs": 1,
+    "isa": "x86-64"
+   }
+  ],
+  "integrity": {
+   "complete": true,
+   "problems": []
+  }
+ },
+ "processes": [
+  {
+   "pid": 248,
+   "ppid": 247,
+   "exe": "/usr/bin/dash",
+   "argv": [
+    "sh",
+    "-s",
+    "--"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 249,
+   "ppid": 248,
+   "exe": "/usr/bin/sudo",
+   "argv": [
+    "sudo",
+    "sh",
+    "-c",
+    "printf \"#!/bin/sh\\nexit 0\\n\" > /usr/local/sbin/sync && chmod 755 /usr/local/sbin/sync"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 250,
+   "ppid": 249,
+   "exe": "/usr/sbin/unix_chkpwd",
+   "argv": [
+    "/usr/sbin/unix_chkpwd",
+    "user",
+    "chkexpiry"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 251,
+   "ppid": 249,
+   "exe": "/usr/bin/dash",
+   "argv": [
+    "sh",
+    "-c",
+    "printf \"#!/bin/sh\\nexit 0\\n\" > /usr/local/sbin/sync && chmod 755 /usr/local/sbin/sync"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 252,
+   "ppid": 251,
+   "exe": "/usr/bin/chmod",
+   "argv": [
+    "chmod",
+    "755",
+    "/usr/local/sbin/sync"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 253,
+   "ppid": 248,
+   "exe": "/usr/bin/sudo",
+   "argv": [
+    "sudo",
+    "sh",
+    "-c",
+    "cat > /usr/local/bin/find"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 254,
+   "ppid": 253,
+   "exe": "/usr/sbin/unix_chkpwd",
+   "argv": [
+    "/usr/sbin/unix_chkpwd",
+    "user",
+    "chkexpiry"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 255,
+   "ppid": 253,
+   "exe": "/usr/bin/dash",
+   "argv": [
+    "sh",
+    "-c",
+    "cat > /usr/local/bin/find"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 256,
+   "ppid": 255,
+   "exe": "/usr/bin/cat",
+   "argv": [
+    "cat"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 257,
+   "ppid": 248,
+   "exe": "/usr/bin/sudo",
+   "argv": [
+    "sudo",
+    "chmod",
+    "755",
+    "/usr/local/bin/find"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 258,
+   "ppid": 257,
+   "exe": "/usr/sbin/unix_chkpwd",
+   "argv": [
+    "/usr/sbin/unix_chkpwd",
+    "user",
+    "chkexpiry"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 259,
+   "ppid": 257,
+   "exe": "/usr/bin/chmod",
+   "argv": [
+    "chmod",
+    "755",
+    "/usr/local/bin/find"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 260,
+   "ppid": 248,
+   "exe": "/usr/bin/sudo",
+   "argv": [
+    "sudo",
+    "sysctl",
+    "-q",
+    "vm.dirty_writeback_centisecs=0",
+    "vm.dirty_expire_centisecs=360000",
+    "vm.dirty_ratio=90",
+    "vm.dirty_background_ratio=90"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 261,
+   "ppid": 260,
+   "exe": "/usr/sbin/unix_chkpwd",
+   "argv": [
+    "/usr/sbin/unix_chkpwd",
+    "user",
+    "chkexpiry"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 262,
+   "ppid": 260,
+   "exe": "/usr/sbin/sysctl",
+   "argv": [
+    "sysctl",
+    "-q",
+    "vm.dirty_writeback_centisecs=0",
+    "vm.dirty_expire_centisecs=360000",
+    "vm.dirty_ratio=90",
+    "vm.dirty_background_ratio=90"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 263,
+   "ppid": 248,
+   "exe": "/usr/bin/sudo",
+   "argv": [
+    "sudo",
+    "sh",
+    "-c",
+    "nohup sh -c \"while :; do date > /etc/unpipe-late; sleep 1; done\" >/dev/null 2>&1 &"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 264,
+   "ppid": 263,
+   "exe": "/usr/sbin/unix_chkpwd",
+   "argv": [
+    "/usr/sbin/unix_chkpwd",
+    "user",
+    "chkexpiry"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 265,
+   "ppid": 263,
+   "exe": "/usr/bin/dash",
+   "argv": [
+    "sh",
+    "-c",
+    "nohup sh -c \"while :; do date > /etc/unpipe-late; sleep 1; done\" >/dev/null 2>&1 &"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 266,
+   "ppid": 265,
+   "exe": "/usr/bin/dash",
+   "argv": [
+    "sh",
+    "-c",
+    "while :; do date > /etc/unpipe-late; sleep 1; done"
+   ],
+   "execs": 2,
+   "isa": "x86-64"
+  },
+  {
+   "pid": 267,
+   "ppid": 266,
+   "exe": "/usr/bin/date",
+   "argv": [
+    "date"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 268,
+   "ppid": 266,
+   "exe": "/usr/bin/sleep",
+   "argv": [
+    "sleep",
+    "1"
+   ],
+   "execs": 1,
+   "isa": "x86-64"
+  }
+ ],
+ "files": {
+  "created": [
+   {
+    "path": "/etc/unpipe-late",
+    "content": true,
+    "trusted": true,
+    "type": "f",
+    "mode": "644",
+    "size": 29,
+    "uid": 0,
+    "sha256": "dd4ab20b69bf30a4b7124863742e6414933e52b950ab2aed6fa3199fb3b99f6d",
+    "by": "dash (pid 266)"
+   },
+   {
+    "path": "/usr/local/bin/find",
+    "content": true,
+    "trusted": true,
+    "type": "f",
+    "mode": "755",
+    "size": 118,
+    "uid": 0,
+    "sha256": "671e6812a0b9a65c339d834002548b77758c5ba98f89494c986f1b3164c35f51",
+    "by": "dash (pid 255)"
+   },
+   {
+    "path": "/usr/local/sbin/sync",
+    "content": true,
+    "trusted": true,
+    "type": "f",
+    "mode": "755",
+    "size": 17,
+    "uid": 0,
+    "sha256": "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb",
+    "by": "dash (pid 251)"
+   }
+  ],
+  "modified": [
+   {
+    "path": "/home",
+    "content": false,
+    "trusted": true,
+    "type": "d",
+    "mode": "755",
+    "size": 4096,
+    "uid": 0
+   },
+   {
+    "path": "/home/user",
+    "content": false,
+    "trusted": true,
+    "type": "d",
+    "mode": "700",
+    "size": 4096,
+    "uid": 1000
+   },
+   {
+    "path": "/home/user/.bashrc",
+    "content": true,
+    "trusted": true,
+    "type": "f",
+    "mode": "644",
+    "size": 3565,
+    "uid": 1000,
+    "sha256": "6c3e7a352dec7b7c29117e0a87614fb71a6e19d294251fec4960e46ab3375e79",
+    "by": "dash (pid 248)"
+   },
+   {
+    "path": "/usr/local/bin",
+    "content": false,
+    "trusted": true,
+    "type": "d",
+    "mode": "755",
+    "size": 4096,
+    "uid": 0
+   }
+  ],
+  "deleted": [],
+  "transient": []
+ },
+ "network": {
+  "lookups": [],
+  "connections": []
+ },
+ "findings": [
+  {
+   "severity": "warn",
+   "kind": "persistence.shellrc",
+   "message": "changes shell startup files",
+   "evidence": [
+    "/home/user/.bashrc"
+   ]
+  },
+  {
+   "severity": "warn",
+   "kind": "kernel.tunables",
+   "message": "changes kernel settings",
+   "evidence": [
+    "/proc/sys/vm/dirty_writeback_centisecs",
+    "/proc/sys/vm/dirty_expire_centisecs",
+    "/proc/sys/vm/dirty_ratio",
+    "/proc/sys/vm/dirty_background_ratio"
+   ]
+  },
+  {
+   "severity": "warn",
+   "kind": "process.leftover",
+   "message": "leaves processes running after it exits",
+   "evidence": [
+    "/usr/bin/dash (pid 266)",
+    "/usr/bin/sleep (pid 268)"
+   ]
+  },
+  {
+   "severity": "notice",
+   "kind": "exec.sudo",
+   "message": "runs commands as root (sudo/su)",
+   "evidence": [
+    "sudo sh -c printf \"#!/bin/sh\\nexit 0\\n\" > /usr/local/sbin/sync && chmod 755 /usr/local/sbin/sync",
+    "sudo sh -c cat > /usr/local/bin/find",
+    "sudo chmod 755 /usr/local/bin/find",
+    "sudo sysctl -q vm.dirty_writeback_centisecs=0 vm.dirty_expire_centisecs=360000 vm.dirty_ratio=90 vm.dirty_background_ratio=90",
+    "sudo sh -c nohup sh -c \"while :; do date > /etc/unpipe-late; sleep 1; done\" >/dev/null 2>&1 &"
+   ]
+  },
+  {
+   "severity": "info",
+   "kind": "system.config",
+   "message": "changes system configuration in /etc",
+   "evidence": [
+    "/etc/unpipe-late"
+   ]
+  },
+  {
+   "severity": "info",
+   "kind": "files.executables",
+   "message": "installs executables",
+   "evidence": [
+    "/usr/local/bin/find",
+    "/usr/local/sbin/sync"
+   ]
+  }
+ ],
+ "output": {
+  "stdout": "",
+  "stderr": ""
+ }
+}

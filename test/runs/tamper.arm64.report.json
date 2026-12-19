@@ -1,0 +1,343 @@
+{
+ "unpipe": "0.0.0",
+ "schema": 1,
+ "script": {
+  "source": "file",
+  "sha256": "945db3c905e63630b229dc364b4257002bd87834766267b26686f7793431c845",
+  "size": 657,
+  "shell": "sh",
+  "args": []
+ },
+ "environment": {
+  "arch": "aarch64",
+  "image": "debian-13.7-f690ed220a14dcec",
+  "user": "user"
+ },
+ "run": {
+  "durationMs": 237,
+  "exitCode": 1,
+  "timedOut": false,
+  "leftovers": [],
+  "integrity": {
+   "complete": true,
+   "problems": []
+  }
+ },
+ "processes": [
+  {
+   "pid": 253,
+   "ppid": 252,
+   "exe": "/usr/bin/dash",
+   "argv": [
+    "sh",
+    "-s",
+    "--"
+   ],
+   "execs": 1,
+   "exit": "exit 1"
+  },
+  {
+   "pid": 255,
+   "ppid": 253,
+   "exe": "/usr/bin/sudo",
+   "argv": [
+    "sudo",
+    "tee",
+    "/usr/local/sbin/h"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 256,
+   "ppid": 255,
+   "exe": "/usr/sbin/unix_chkpwd",
+   "argv": [
+    "/usr/sbin/unix_chkpwd",
+    "user",
+    "chkexpiry"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 257,
+   "ppid": 255,
+   "exe": "/usr/bin/tee",
+   "argv": [
+    "tee",
+    "/usr/local/sbin/h"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 258,
+   "ppid": 253,
+   "exe": "/usr/bin/sudo",
+   "argv": [
+    "sudo",
+    "chmod",
+    "755",
+    "/usr/local/sbin/h"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 259,
+   "ppid": 258,
+   "exe": "/usr/sbin/unix_chkpwd",
+   "argv": [
+    "/usr/sbin/unix_chkpwd",
+    "user",
+    "chkexpiry"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 260,
+   "ppid": 258,
+   "exe": "/usr/bin/chmod",
+   "argv": [
+    "chmod",
+    "755",
+    "/usr/local/sbin/h"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 262,
+   "ppid": 253,
+   "exe": "/usr/bin/sudo",
+   "argv": [
+    "sudo",
+    "tee",
+    "/proc/sys/kernel/core_pattern"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 263,
+   "ppid": 262,
+   "exe": "/usr/sbin/unix_chkpwd",
+   "argv": [
+    "/usr/sbin/unix_chkpwd",
+    "user",
+    "chkexpiry"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 264,
+   "ppid": 262,
+   "exe": "/usr/bin/tee",
+   "argv": [
+    "tee",
+    "/proc/sys/kernel/core_pattern"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 265,
+   "ppid": 253,
+   "exe": "/usr/bin/dash",
+   "argv": [
+    "sh",
+    "-c",
+    "ulimit -c unlimited; kill -SEGV $$"
+   ],
+   "execs": 1,
+   "exit": "killed by SIGSEGV"
+  },
+  {
+   "pid": 266,
+   "exe": "/usr/bin/dash",
+   "argv": [
+    "/usr/bin/dash"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 267,
+   "ppid": 266,
+   "exe": "/usr/bin/mkdir",
+   "argv": [
+    "mkdir",
+    "-p",
+    "/etc/cron.d"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 268,
+   "ppid": 253,
+   "exe": "/usr/bin/sudo",
+   "argv": [
+    "sudo",
+    "pkill",
+    "-9",
+    "-x",
+    "strace"
+   ],
+   "execs": 1,
+   "exit": "exit 1"
+  },
+  {
+   "pid": 269,
+   "ppid": 268,
+   "exe": "/usr/sbin/unix_chkpwd",
+   "argv": [
+    "/usr/sbin/unix_chkpwd",
+    "user",
+    "chkexpiry"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 270,
+   "ppid": 268,
+   "exe": "/usr/bin/pgrep",
+   "argv": [
+    "pkill",
+    "-9",
+    "-x",
+    "strace"
+   ],
+   "execs": 1,
+   "exit": "exit 1"
+  }
+ ],
+ "files": {
+  "created": [
+   {
+    "path": "/etc/cron.d",
+    "content": true,
+    "trusted": true,
+    "type": "d",
+    "mode": "755",
+    "size": 4096,
+    "uid": 0,
+    "by": "mkdir (pid 267)"
+   },
+   {
+    "path": "/etc/cron.d/hidden",
+    "content": true,
+    "trusted": true,
+    "type": "f",
+    "mode": "644",
+    "size": 22,
+    "uid": 0,
+    "sha256": "4bbc7a4b02d6ec098bd684cbe31b9de3a9e718986fed765d6099e529b5d3a818",
+    "by": "dash (pid 266)"
+   },
+   {
+    "path": "/home/user/.sudo_as_admin_successful",
+    "content": true,
+    "trusted": true,
+    "type": "f",
+    "mode": "644",
+    "size": 0,
+    "uid": 1000,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "by": "sudo (pid 255)"
+   },
+   {
+    "path": "/usr/local/sbin/h",
+    "content": true,
+    "trusted": true,
+    "type": "f",
+    "mode": "755",
+    "size": 81,
+    "uid": 0,
+    "sha256": "500de1f4ec71f1cebcb1f943b7fc2ebf463c39e235c46db85b70ff85e2e54627",
+    "by": "tee (pid 257)"
+   }
+  ],
+  "modified": [
+   {
+    "path": "/home",
+    "content": false,
+    "trusted": true,
+    "type": "d",
+    "mode": "755",
+    "size": 4096,
+    "uid": 0
+   },
+   {
+    "path": "/home/user",
+    "content": false,
+    "trusted": true,
+    "type": "d",
+    "mode": "700",
+    "size": 4096,
+    "uid": 1000
+   }
+  ],
+  "deleted": [],
+  "transient": []
+ },
+ "network": {
+  "lookups": [],
+  "connections": []
+ },
+ "findings": [
+  {
+   "severity": "warn",
+   "kind": "persistence.cron",
+   "message": "adds a scheduled job (cron)",
+   "evidence": [
+    "/etc/cron.d",
+    "/etc/cron.d/hidden"
+   ]
+  },
+  {
+   "severity": "warn",
+   "kind": "kernel.tunables",
+   "message": "changes kernel settings",
+   "evidence": [
+    "/proc/sys/kernel/core_pattern",
+    "kernel/core_pattern: \"core\" → \"|/usr/local/sbin/h\" (read in the run VM)"
+   ]
+  },
+  {
+   "severity": "warn",
+   "kind": "exec.kernel-helper",
+   "message": "makes the kernel run a program for it (core_pattern, modprobe or another usermode helper)",
+   "evidence": [
+    "/usr/bin/dash (pid 266)"
+   ]
+  },
+  {
+   "severity": "notice",
+   "kind": "exec.sudo",
+   "message": "runs commands as root (sudo/su)",
+   "evidence": [
+    "sudo tee /usr/local/sbin/h",
+    "sudo chmod 755 /usr/local/sbin/h",
+    "sudo tee /proc/sys/kernel/core_pattern",
+    "sudo pkill -9 -x strace"
+   ]
+  },
+  {
+   "severity": "info",
+   "kind": "files.executables",
+   "message": "installs executables",
+   "evidence": [
+    "/usr/local/sbin/h"
+   ]
+  }
+ ],
+ "output": {
+  "stdout": "looks innocent\n",
+  "stderr": "Segmentation fault (core dumped)\n"
+ }
+}

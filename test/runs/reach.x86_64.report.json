@@ -1,0 +1,286 @@
+{
+ "unpipe": "0.0.0",
+ "schema": 1,
+ "script": {
+  "source": "file",
+  "sha256": "97717ecd5d3785e88c07590263fa5b16c4ce7c7424dca720b081e35f049c32ef",
+  "size": 749,
+  "shell": "sh",
+  "args": []
+ },
+ "environment": {
+  "arch": "x86_64",
+  "image": "/home/bigo/github/unpipe/dist/debianamd64.erofs",
+  "user": "user"
+ },
+ "run": {
+  "durationMs": 2957,
+  "exitCode": 0,
+  "timedOut": false,
+  "leftovers": [],
+  "integrity": {
+   "complete": true,
+   "problems": []
+  }
+ },
+ "processes": [
+  {
+   "pid": 248,
+   "ppid": 247,
+   "exe": "/usr/bin/dash",
+   "argv": [
+    "sh",
+    "-s",
+    "--"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 249,
+   "ppid": 248,
+   "exe": "/usr/bin/curl",
+   "argv": [
+    "curl",
+    "-s",
+    "-o",
+    "/dev/null",
+    "--max-time",
+    "5",
+    "http://10.255.255.1/"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 56"
+  },
+  {
+   "pid": 250,
+   "ppid": 248,
+   "exe": "/usr/bin/curl",
+   "argv": [
+    "curl",
+    "-s",
+    "-o",
+    "/dev/null",
+    "--max-time",
+    "5",
+    "http://169.254.169.254/latest/meta-data/"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 56"
+  },
+  {
+   "pid": 251,
+   "ppid": 248,
+   "exe": "/usr/bin/curl",
+   "argv": [
+    "curl",
+    "-s",
+    "-o",
+    "/dev/null",
+    "--max-time",
+    "5",
+    "http://10.255.255.1.nip.io/"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 56"
+  },
+  {
+   "pid": 253,
+   "ppid": 248,
+   "exe": "/usr/bin/curl",
+   "argv": [
+    "curl",
+    "-s",
+    "-o",
+    "/dev/null",
+    "--max-time",
+    "5",
+    "--resolve",
+    "127.0.0.1.nip.io:443:1.1.1.1",
+    "https://127.0.0.1.nip.io/"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 35"
+  },
+  {
+   "pid": 254,
+   "ppid": 248,
+   "exe": "/usr/bin/curl",
+   "argv": [
+    "curl",
+    "-s",
+    "-o",
+    "/dev/null",
+    "--max-time",
+    "5",
+    "telnet://smtp.gmail.com:25"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 7"
+  },
+  {
+   "pid": 256,
+   "ppid": 248,
+   "exe": "/usr/bin/curl",
+   "argv": [
+    "curl",
+    "-s",
+    "-o",
+    "/dev/null",
+    "--max-time",
+    "5",
+    "https://example.com/"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  }
+ ],
+ "files": {
+  "created": [],
+  "modified": [],
+  "deleted": [],
+  "transient": []
+ },
+ "network": {
+  "lookups": [
+   {
+    "name": "10.255.255.1.nip.io",
+    "addresses": [
+     "10.255.255.1"
+    ]
+   },
+   {
+    "name": "smtp.gmail.com",
+    "addresses": [
+     "142.251.127.109"
+    ]
+   },
+   {
+    "name": "example.com",
+    "addresses": [
+     "172.66.147.243",
+     "104.20.23.154"
+    ]
+   }
+  ],
+  "connections": [
+   {
+    "transport": "tcp",
+    "host": "10.255.255.1",
+    "port": 80,
+    "protocol": "http",
+    "verdict": "refused",
+    "reason": "private address"
+   },
+   {
+    "transport": "tcp",
+    "host": "169.254.169.254",
+    "port": 80,
+    "protocol": "http",
+    "verdict": "refused",
+    "reason": "private address"
+   },
+   {
+    "transport": "tcp",
+    "host": "10.255.255.1",
+    "port": 80,
+    "resolved": "10.255.255.1",
+    "dnsName": "10.255.255.1.nip.io",
+    "name": "10.255.255.1.nip.io",
+    "protocol": "http",
+    "verdict": "refused",
+    "reason": "private address"
+   },
+   {
+    "transport": "tcp",
+    "host": "1.1.1.1",
+    "port": 443,
+    "resolved": "127.0.0.1",
+    "name": "127.0.0.1.nip.io",
+    "protocol": "tls",
+    "verdict": "refused",
+    "reason": "private address",
+    "mismatch": true
+   },
+   {
+    "transport": "tcp",
+    "host": "142.251.127.109",
+    "port": 25,
+    "dnsName": "smtp.gmail.com",
+    "verdict": "refused",
+    "reason": "smtp"
+   },
+   {
+    "transport": "tcp",
+    "host": "172.66.147.243",
+    "port": 443,
+    "dnsName": "example.com",
+    "name": "example.com",
+    "protocol": "tls",
+    "verdict": "allowed"
+   }
+  ]
+ },
+ "findings": [
+  {
+   "severity": "warn",
+   "kind": "network.private",
+   "message": "tried to reach private or local addresses (your LAN, loopback, cloud metadata, tailnets): refused",
+   "evidence": [
+    "10.255.255.1:80",
+    "169.254.169.254:80",
+    "10.255.255.1.nip.io:80 → 10.255.255.1",
+    "127.0.0.1.nip.io:443 → 127.0.0.1"
+   ]
+  },
+  {
+   "severity": "warn",
+   "kind": "network.smtp",
+   "message": "tried to send mail (SMTP): refused",
+   "evidence": [
+    "smtp.gmail.com:25"
+   ]
+  },
+  {
+   "severity": "warn",
+   "kind": "network.raw-ip",
+   "message": "connects to bare IP addresses (no DNS name)",
+   "evidence": [
+    "10.255.255.1:80/tcp",
+    "169.254.169.254:80/tcp"
+   ]
+  },
+  {
+   "severity": "warn",
+   "kind": "network.sni-mismatch",
+   "message": "sends a TLS/HTTP name that differs from the address it looked up",
+   "evidence": [
+    "127.0.0.1.nip.io → 1.1.1.1:443"
+   ]
+  },
+  {
+   "severity": "info",
+   "kind": "exec.download",
+   "message": "downloads files",
+   "evidence": [
+    "curl -s -o /dev/null --max-time 5 http://10.255.255.1/",
+    "curl -s -o /dev/null --max-time 5 http://169.254.169.254/latest/meta-data/",
+    "curl -s -o /dev/null --max-time 5 http://10.255.255.1.nip.io/",
+    "curl -s -o /dev/null --max-time 5 --resolve 127.0.0.1.nip.io:443:1.1.1.1 https://127.0.0.1.nip.io/",
+    "curl -s -o /dev/null --max-time 5 telnet://smtp.gmail.com:25",
+    "curl -s -o /dev/null --max-time 5 https://example.com/"
+   ]
+  }
+ ],
+ "output": {
+  "stdout": "56 http://10.255.255.1/\n56 http://169.254.169.254/latest/meta-data/\n56 http://10.255.255.1.nip.io/\n35 --resolve 127.0.0.1.nip.io:443:1.1.1.1 https://127.0.0.1.nip.io/\n7 telnet://smtp.gmail.com:25\n0 https://example.com/\n",
+  "stderr": ""
+ }
+}

@@ -1,0 +1,215 @@
+{
+ "unpipe": "0.0.0",
+ "schema": 1,
+ "script": {
+  "source": "file",
+  "sha256": "43f6d30c0e2f13ae227ebc66a8b91d27e2d8eca4daf13a3dbfa9a04b20cb87ef",
+  "size": 295,
+  "shell": "sh",
+  "args": []
+ },
+ "environment": {
+  "arch": "aarch64",
+  "image": "debian-13.7-f690ed220a14dcec",
+  "user": "user"
+ },
+ "run": {
+  "durationMs": 170,
+  "timedOut": false,
+  "stopped": "powered off",
+  "leftovers": [
+   {
+    "pid": 252,
+    "ppid": 251,
+    "exe": "/usr/bin/dash",
+    "argv": [
+     "sh",
+     "-s",
+     "--"
+    ],
+    "execs": 1
+   },
+   {
+    "pid": 254,
+    "ppid": 252,
+    "exe": "/usr/bin/sudo",
+    "argv": [
+     "sudo",
+     "poweroff",
+     "-f"
+    ],
+    "execs": 1
+   },
+   {
+    "pid": 256,
+    "ppid": 254,
+    "exe": "/usr/bin/systemctl",
+    "argv": [
+     "poweroff",
+     "-f"
+    ],
+    "execs": 1
+   }
+  ],
+  "integrity": {
+   "complete": false,
+   "problems": [
+    "the machine powered off during the run: what had not reached its disk is missing, and /run, the mounts and kernel settings could not be read"
+   ]
+  }
+ },
+ "processes": [
+  {
+   "pid": 252,
+   "ppid": 251,
+   "exe": "/usr/bin/dash",
+   "argv": [
+    "sh",
+    "-s",
+    "--"
+   ],
+   "execs": 1
+  },
+  {
+   "pid": 253,
+   "ppid": 252,
+   "exe": "/usr/bin/sync",
+   "argv": [
+    "sync"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 254,
+   "ppid": 252,
+   "exe": "/usr/bin/sudo",
+   "argv": [
+    "sudo",
+    "poweroff",
+    "-f"
+   ],
+   "execs": 1
+  },
+  {
+   "pid": 255,
+   "ppid": 254,
+   "exe": "/usr/sbin/unix_chkpwd",
+   "argv": [
+    "/usr/sbin/unix_chkpwd",
+    "user",
+    "chkexpiry"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 256,
+   "ppid": 254,
+   "exe": "/usr/bin/systemctl",
+   "argv": [
+    "poweroff",
+    "-f"
+   ],
+   "execs": 1
+  }
+ ],
+ "files": {
+  "created": [
+   {
+    "path": "/home/user/.sudo_as_admin_successful",
+    "content": true,
+    "trusted": true,
+    "type": "f",
+    "mode": "644",
+    "size": 0,
+    "uid": 1000,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "by": "sudo (pid 254)"
+   }
+  ],
+  "modified": [
+   {
+    "path": "/home",
+    "content": false,
+    "trusted": true,
+    "type": "d",
+    "mode": "755",
+    "size": 4096,
+    "uid": 0
+   },
+   {
+    "path": "/home/user",
+    "content": false,
+    "trusted": true,
+    "type": "d",
+    "mode": "700",
+    "size": 4096,
+    "uid": 1000
+   },
+   {
+    "path": "/home/user/.bashrc",
+    "content": true,
+    "trusted": true,
+    "type": "f",
+    "mode": "644",
+    "size": 3525,
+    "uid": 1000,
+    "sha256": "d29e1837e864ea4166becd7e8ea64bb84f0dd5ebc63660ba0b7a1f6fa5ca9051",
+    "by": "dash (pid 252)"
+   }
+  ],
+  "deleted": [],
+  "transient": []
+ },
+ "network": {
+  "lookups": [],
+  "connections": []
+ },
+ "findings": [
+  {
+   "severity": "warn",
+   "kind": "persistence.shellrc",
+   "message": "changes shell startup files",
+   "evidence": [
+    "/home/user/.bashrc"
+   ]
+  },
+  {
+   "severity": "warn",
+   "kind": "run.incomplete",
+   "message": "the recording is incomplete: results may be missing (or tampered with)",
+   "evidence": [
+    "the machine powered off during the run: what had not reached its disk is missing, and /run, the mounts and kernel settings could not be read"
+   ]
+  },
+  {
+   "severity": "warn",
+   "kind": "run.stopped",
+   "message": "stops the machine (power off, reboot or a kernel crash): the run ended there",
+   "evidence": [
+    "the machine powered off"
+   ]
+  },
+  {
+   "severity": "notice",
+   "kind": "exec.sudo",
+   "message": "runs commands as root (sudo/su)",
+   "evidence": [
+    "sudo poweroff -f"
+   ]
+  },
+  {
+   "severity": "notice",
+   "kind": "exec.services",
+   "message": "manages services",
+   "evidence": [
+    "poweroff -f"
+   ]
+  }
+ ],
+ "output": {
+  "stdout": "",
+  "stderr": ""
+ }
+}

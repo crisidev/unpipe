@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import pkg from "../package.json" with { type: "json" };
+import { saveRun } from "./record.ts";
 import { buildReport, renderReport } from "./report.ts";
 import { ARCHES, type Arch, run } from "./vm.ts";
 
@@ -31,6 +32,8 @@ options:
   --grace SECONDS     keep watching after the script exits (default 10)
   --json              print the report as JSON on stdout
   -o, --output FILE   also write the JSON report to FILE
+  --record FILE       also save the run itself (trace, file diff, network),
+                      to build its report again without a VM (tests)
   -q, --quiet         no progress messages
   -h, --help          this help
   -v, --version       print the version
@@ -56,6 +59,7 @@ async function main(): Promise<number> {
       grace: { type: "string", default: "10" },
       json: { type: "boolean", default: false },
       output: { type: "string", short: "o" },
+      record: { type: "string" },
       quiet: { type: "boolean", short: "q", default: false },
       help: { type: "boolean", short: "h", default: false },
       version: { type: "boolean", short: "v", default: false },
@@ -106,7 +110,9 @@ async function main(): Promise<number> {
     graceMs: Number(values.grace) * 1000,
     progress,
   });
-  const report = buildReport(result, { source, url, sha256, size: script.length, shell, args, version: pkg.version });
+  const meta = { source, url, sha256, size: script.length, shell, args, version: pkg.version };
+  if (values.record) await writeFile(values.record, saveRun({ run: result, meta }));
+  const report = buildReport(result, meta);
 
   const json = JSON.stringify(report, null, 2) + "\n";
   if (values.output) await writeFile(values.output, json);

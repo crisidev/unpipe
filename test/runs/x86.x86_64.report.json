@@ -1,0 +1,465 @@
+{
+ "unpipe": "0.0.0",
+ "schema": 1,
+ "script": {
+  "source": "file",
+  "sha256": "71cdcdfd78fbeaa7bcdedfb71dc7bad07047249b99e2e60e55cfdb7090403da7",
+  "size": 2759,
+  "shell": "sh",
+  "args": []
+ },
+ "environment": {
+  "arch": "x86_64",
+  "image": "/home/bigo/github/unpipe/dist/debianamd64.erofs",
+  "user": "user"
+ },
+ "run": {
+  "durationMs": 363,
+  "exitCode": 0,
+  "timedOut": false,
+  "leftovers": [],
+  "integrity": {
+   "complete": false,
+   "problems": [
+    "32-bit x86 code ran (an i386 program, or int 0x80 from an x86-64 one), whose calls the trace does not record (only the disk shows what they changed): /tmp/i386-creat (1 call), /tmp/x86-int80 (1 call)"
+   ]
+  }
+ },
+ "processes": [
+  {
+   "pid": 248,
+   "ppid": 247,
+   "exe": "/usr/bin/dash",
+   "argv": [
+    "sh",
+    "-s",
+    "--"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 250,
+   "ppid": 248,
+   "exe": "/usr/bin/base64",
+   "argv": [
+    "base64",
+    "-d"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 251,
+   "ppid": 248,
+   "exe": "/usr/bin/gzip",
+   "argv": [
+    "gzip",
+    "-d"
+   ],
+   "execs": 2,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 253,
+   "ppid": 248,
+   "exe": "/usr/bin/base64",
+   "argv": [
+    "base64",
+    "-d"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 254,
+   "ppid": 248,
+   "exe": "/usr/bin/gzip",
+   "argv": [
+    "gzip",
+    "-d"
+   ],
+   "execs": 2,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 256,
+   "ppid": 248,
+   "exe": "/usr/bin/base64",
+   "argv": [
+    "base64",
+    "-d"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 257,
+   "ppid": 248,
+   "exe": "/usr/bin/gzip",
+   "argv": [
+    "gzip",
+    "-d"
+   ],
+   "execs": 2,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 259,
+   "ppid": 248,
+   "exe": "/usr/bin/base64",
+   "argv": [
+    "base64",
+    "-d"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 260,
+   "ppid": 248,
+   "exe": "/usr/bin/gzip",
+   "argv": [
+    "gzip",
+    "-d"
+   ],
+   "execs": 2,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 261,
+   "ppid": 248,
+   "exe": "/usr/bin/chmod",
+   "argv": [
+    "chmod",
+    "+x",
+    "/tmp/x86-ops",
+    "/tmp/i386-creat",
+    "/tmp/x86-mount",
+    "/tmp/x86-int80"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 262,
+   "ppid": 248,
+   "exe": "/tmp/x86-ops",
+   "argv": [
+    "/tmp/x86-ops"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 263,
+   "ppid": 262,
+   "exe": "/usr/bin/true",
+   "argv": [
+    "/bin/true"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 264,
+   "ppid": 248,
+   "exe": "/tmp/i386-creat",
+   "argv": [
+    "/tmp/i386-creat"
+   ],
+   "execs": 1,
+   "isa": "i386",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 265,
+   "ppid": 248,
+   "exe": "/tmp/x86-int80",
+   "argv": [
+    "/tmp/x86-int80"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 266,
+   "ppid": 248,
+   "exe": "/usr/bin/sudo",
+   "argv": [
+    "sudo",
+    "/tmp/x86-mount"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 267,
+   "ppid": 266,
+   "exe": "/usr/sbin/unix_chkpwd",
+   "argv": [
+    "/usr/sbin/unix_chkpwd",
+    "user",
+    "chkexpiry"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 268,
+   "ppid": 266,
+   "exe": "/tmp/x86-mount",
+   "argv": [
+    "/tmp/x86-mount"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 269,
+   "ppid": 248,
+   "exe": "/usr/bin/ls",
+   "argv": [
+    "ls",
+    "-la",
+    "/home/user/x86",
+    "/home/user/i386",
+    "/home/user/int80"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  }
+ ],
+ "files": {
+  "created": [
+   {
+    "path": "/home/user/i386",
+    "content": true,
+    "trusted": true,
+    "type": "f",
+    "mode": "644",
+    "size": 0,
+    "uid": 1000,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "path": "/home/user/int80",
+    "content": true,
+    "trusted": true,
+    "type": "f",
+    "mode": "644",
+    "size": 0,
+    "uid": 1000,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "path": "/home/user/x86",
+    "content": true,
+    "trusted": true,
+    "type": "d",
+    "mode": "755",
+    "size": 4096,
+    "uid": 1000,
+    "by": "x86-ops (pid 262)"
+   },
+   {
+    "path": "/home/user/x86/a",
+    "content": true,
+    "trusted": true,
+    "type": "f",
+    "mode": "755",
+    "size": 0,
+    "uid": 1000,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "by": "x86-ops (pid 262)"
+   },
+   {
+    "path": "/home/user/x86/c",
+    "content": true,
+    "trusted": true,
+    "type": "f",
+    "mode": "644",
+    "size": 0,
+    "uid": 1000,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "by": "x86-ops (pid 262)"
+   },
+   {
+    "path": "/home/user/x86/e",
+    "content": true,
+    "trusted": true,
+    "type": "l",
+    "mode": "777",
+    "size": 1,
+    "uid": 1000,
+    "link": "a",
+    "by": "x86-ops (pid 262)"
+   },
+   {
+    "path": "/mnt/x86-mount",
+    "content": true,
+    "trusted": true,
+    "type": "d",
+    "mode": "755",
+    "size": 4096,
+    "uid": 0,
+    "by": "x86-mount (pid 268)"
+   },
+   {
+    "path": "/tmp/i386-creat",
+    "content": true,
+    "trusted": true,
+    "type": "f",
+    "mode": "755",
+    "size": 484,
+    "uid": 1000,
+    "sha256": "3d3c101df6e5f204cee7233fc472a8b446c88405b7d119fd724f63c6dbe090af",
+    "by": "gzip (pid 254)"
+   },
+   {
+    "path": "/tmp/x86-int80",
+    "content": true,
+    "trusted": true,
+    "type": "f",
+    "mode": "755",
+    "size": 712,
+    "uid": 1000,
+    "sha256": "53914eb018f8c14fb8a875561aeca013ea33b1bdbbcc9efc864dc38c295a9907",
+    "by": "gzip (pid 260)"
+   },
+   {
+    "path": "/tmp/x86-mount",
+    "content": true,
+    "trusted": true,
+    "type": "f",
+    "mode": "755",
+    "size": 832,
+    "uid": 1000,
+    "sha256": "4ab57571b1e86b7d9fbe429837a7f9b948ead81bbd4737ff35967d93535ed8af",
+    "by": "gzip (pid 257)"
+   },
+   {
+    "path": "/tmp/x86-ops",
+    "content": true,
+    "trusted": true,
+    "type": "f",
+    "mode": "755",
+    "size": 1264,
+    "uid": 1000,
+    "sha256": "bdb63b2d37ad3cd3ed3b4b21fce8e9e3f04b4c6f23a554ce516f8963f274d72b",
+    "by": "gzip (pid 251)"
+   }
+  ],
+  "modified": [
+   {
+    "path": "/home",
+    "content": false,
+    "trusted": true,
+    "type": "d",
+    "mode": "755",
+    "size": 4096,
+    "uid": 0
+   },
+   {
+    "path": "/home/user",
+    "content": false,
+    "trusted": true,
+    "type": "d",
+    "mode": "700",
+    "size": 4096,
+    "uid": 1000
+   },
+   {
+    "path": "/mnt",
+    "content": false,
+    "trusted": true,
+    "type": "d",
+    "mode": "755",
+    "size": 4096,
+    "uid": 0
+   }
+  ],
+  "deleted": [],
+  "transient": []
+ },
+ "network": {
+  "lookups": [],
+  "connections": []
+ },
+ "findings": [
+  {
+   "severity": "warn",
+   "kind": "runtime.mounts",
+   "message": "mounts file systems or changes its root (what a mount holds is not in the file diff)",
+   "evidence": [
+    "mount tmpfs (none) on /mnt/x86-mount (unmounted again) ← x86-mount (pid 268)",
+    "chroot / ← x86-mount (pid 268)"
+   ]
+  },
+  {
+   "severity": "warn",
+   "kind": "files.untraced",
+   "message": "changes files the trace has no record of (a service still starting when the recording ended, or a change raced past it)",
+   "evidence": [
+    "/home/user/i386",
+    "/home/user/int80"
+   ]
+  },
+  {
+   "severity": "warn",
+   "kind": "run.incomplete",
+   "message": "the recording is incomplete: results may be missing (or tampered with)",
+   "evidence": [
+    "32-bit x86 code ran (an i386 program, or int 0x80 from an x86-64 one), whose calls the trace does not record (only the disk shows what they changed): /tmp/i386-creat (1 call), /tmp/x86-int80 (1 call)"
+   ]
+  },
+  {
+   "severity": "notice",
+   "kind": "exec.sudo",
+   "message": "runs commands as root (sudo/su)",
+   "evidence": [
+    "sudo /tmp/x86-mount"
+   ]
+  },
+  {
+   "severity": "notice",
+   "kind": "exec.decode",
+   "message": "decodes data at run time",
+   "evidence": [
+    "base64 -d",
+    "base64 -d",
+    "base64 -d",
+    "base64 -d"
+   ]
+  },
+  {
+   "severity": "info",
+   "kind": "process.namespaces",
+   "message": "makes namespaces (containers, sandboxed services)",
+   "evidence": [
+    "x86-mount: unshare mnt"
+   ]
+  }
+ ],
+ "output": {
+  "stdout": "-rw-r--r-- 1 user user    0 Dec 19 18:10 /home/user/i386\n-rw-r--r-- 1 user user    0 Dec 19 18:10 /home/user/int80\n\n/home/user/x86:\ntotal 8\ndrwxr-xr-x 2 user user 4096 Dec 19 18:10 .\ndrwx------ 1 user user 4096 Dec 19 18:10 ..\n-rwxr-xr-x 1 user user    0 Dec 19 18:10 a\n-rw-r--r-- 1 user user    0 Dec 19 18:10 c\nlrwxrwxrwx 1 user user    1 Dec 19 18:10 e -> a\n",
+  "stderr": ""
+ }
+}

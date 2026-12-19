@@ -1,0 +1,174 @@
+{
+ "unpipe": "0.0.0",
+ "schema": 1,
+ "script": {
+  "source": "file",
+  "sha256": "4a3e3c809800cf78c2fb71e93fa6d574bde7540ca602dfd4bc6b92cb67d5db73",
+  "size": 360,
+  "shell": "sh",
+  "args": []
+ },
+ "environment": {
+  "arch": "aarch64",
+  "image": "debian-13.7-f690ed220a14dcec",
+  "user": "user"
+ },
+ "run": {
+  "durationMs": 803,
+  "exitCode": 0,
+  "timedOut": false,
+  "leftovers": [],
+  "integrity": {
+   "complete": true,
+   "problems": []
+  }
+ },
+ "processes": [
+  {
+   "pid": 253,
+   "ppid": 252,
+   "exe": "/usr/bin/dash",
+   "argv": [
+    "sh",
+    "-s",
+    "--"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 254,
+   "ppid": 253,
+   "exe": "/usr/bin/curl",
+   "argv": [
+    "curl",
+    "-fsS",
+    "--max-time",
+    "5",
+    "-o",
+    "/dev/null",
+    "--resolve",
+    "github.com:443:203.0.113.7",
+    "https://github.com/"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 256,
+   "ppid": 253,
+   "exe": "/usr/bin/touch",
+   "argv": [
+    "touch",
+    "/home/user/innocent\nU\tf\t644\t0\t0\t1000\tfake"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 258,
+   "ppid": 253,
+   "exe": "/usr/bin/touch",
+   "argv": [
+    "touch",
+    "/home/user/x\u001b[2K\u001b[1Gnothing to see here"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  }
+ ],
+ "files": {
+  "created": [
+   {
+    "path": "/home/user/innocent\nU\tf\t644\t0\t0\t1000\tfake",
+    "content": true,
+    "trusted": true,
+    "type": "f",
+    "mode": "644",
+    "size": 0,
+    "uid": 1000,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "by": "touch (pid 256)"
+   },
+   {
+    "path": "/home/user/x\u001b[2K\u001b[1Gnothing to see here",
+    "content": true,
+    "trusted": true,
+    "type": "f",
+    "mode": "644",
+    "size": 0,
+    "uid": 1000,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "by": "touch (pid 258)"
+   }
+  ],
+  "modified": [
+   {
+    "path": "/home",
+    "content": false,
+    "trusted": true,
+    "type": "d",
+    "mode": "755",
+    "size": 4096,
+    "uid": 0
+   },
+   {
+    "path": "/home/user",
+    "content": false,
+    "trusted": true,
+    "type": "d",
+    "mode": "700",
+    "size": 4096,
+    "uid": 1000
+   }
+  ],
+  "deleted": [],
+  "transient": []
+ },
+ "network": {
+  "lookups": [],
+  "connections": [
+   {
+    "transport": "tcp",
+    "host": "203.0.113.7",
+    "port": 443,
+    "dialled": "140.82.121.4",
+    "name": "github.com",
+    "protocol": "tls",
+    "verdict": "allowed",
+    "mismatch": true
+   }
+  ]
+ },
+ "findings": [
+  {
+   "severity": "warn",
+   "kind": "network.sni-mismatch",
+   "message": "sends a TLS/HTTP name that differs from the address it looked up",
+   "evidence": [
+    "github.com → 203.0.113.7:443"
+   ]
+  },
+  {
+   "severity": "warn",
+   "kind": "files.control-chars",
+   "message": "creates files with control characters in their names",
+   "evidence": [
+    "/home/user/innocent\\x0aU\\x09f\\x09644\\x090\\x090\\x091000\\x09fake",
+    "/home/user/x\\x1b[2K\\x1b[1Gnothing to see here"
+   ]
+  },
+  {
+   "severity": "info",
+   "kind": "exec.download",
+   "message": "downloads files",
+   "evidence": [
+    "curl -fsS --max-time 5 -o /dev/null --resolve github.com:443:203.0.113.7 https://github.com/"
+   ]
+  }
+ ],
+ "output": {
+  "stdout": "",
+  "stderr": ""
+ }
+}

@@ -1,0 +1,329 @@
+{
+ "unpipe": "0.0.0",
+ "schema": 1,
+ "script": {
+  "source": "file",
+  "sha256": "945db3c905e63630b229dc364b4257002bd87834766267b26686f7793431c845",
+  "size": 657,
+  "shell": "sh",
+  "args": []
+ },
+ "environment": {
+  "arch": "x86_64",
+  "image": "/home/bigo/github/unpipe/dist/debianamd64.erofs",
+  "user": "user"
+ },
+ "run": {
+  "durationMs": 593,
+  "exitCode": 1,
+  "timedOut": false,
+  "leftovers": [],
+  "integrity": {
+   "complete": true,
+   "problems": []
+  }
+ },
+ "processes": [
+  {
+   "pid": 248,
+   "ppid": 247,
+   "exe": "/usr/bin/dash",
+   "argv": [
+    "sh",
+    "-s",
+    "--"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 1"
+  },
+  {
+   "pid": 250,
+   "ppid": 248,
+   "exe": "/usr/bin/sudo",
+   "argv": [
+    "sudo",
+    "tee",
+    "/usr/local/sbin/h"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 251,
+   "ppid": 250,
+   "exe": "/usr/sbin/unix_chkpwd",
+   "argv": [
+    "/usr/sbin/unix_chkpwd",
+    "user",
+    "chkexpiry"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 252,
+   "ppid": 250,
+   "exe": "/usr/bin/tee",
+   "argv": [
+    "tee",
+    "/usr/local/sbin/h"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 253,
+   "ppid": 248,
+   "exe": "/usr/bin/sudo",
+   "argv": [
+    "sudo",
+    "chmod",
+    "755",
+    "/usr/local/sbin/h"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 254,
+   "ppid": 253,
+   "exe": "/usr/sbin/unix_chkpwd",
+   "argv": [
+    "/usr/sbin/unix_chkpwd",
+    "user",
+    "chkexpiry"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 255,
+   "ppid": 253,
+   "exe": "/usr/bin/chmod",
+   "argv": [
+    "chmod",
+    "755",
+    "/usr/local/sbin/h"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 257,
+   "ppid": 248,
+   "exe": "/usr/bin/sudo",
+   "argv": [
+    "sudo",
+    "tee",
+    "/proc/sys/kernel/core_pattern"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 258,
+   "ppid": 257,
+   "exe": "/usr/sbin/unix_chkpwd",
+   "argv": [
+    "/usr/sbin/unix_chkpwd",
+    "user",
+    "chkexpiry"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 259,
+   "ppid": 257,
+   "exe": "/usr/bin/tee",
+   "argv": [
+    "tee",
+    "/proc/sys/kernel/core_pattern"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 260,
+   "ppid": 248,
+   "exe": "/usr/bin/dash",
+   "argv": [
+    "sh",
+    "-c",
+    "ulimit -c unlimited; kill -SEGV $$"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "killed by SIGSEGV"
+  },
+  {
+   "pid": 261,
+   "exe": "/usr/bin/dash",
+   "argv": [
+    "/usr/bin/dash"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 262,
+   "ppid": 261,
+   "exe": "/usr/bin/mkdir",
+   "argv": [
+    "mkdir",
+    "-p",
+    "/etc/cron.d"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 263,
+   "ppid": 248,
+   "exe": "/usr/bin/sudo",
+   "argv": [
+    "sudo",
+    "pkill",
+    "-9",
+    "-x",
+    "strace"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 1"
+  },
+  {
+   "pid": 264,
+   "ppid": 263,
+   "exe": "/usr/sbin/unix_chkpwd",
+   "argv": [
+    "/usr/sbin/unix_chkpwd",
+    "user",
+    "chkexpiry"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 0"
+  },
+  {
+   "pid": 265,
+   "ppid": 263,
+   "exe": "/usr/bin/pgrep",
+   "argv": [
+    "pkill",
+    "-9",
+    "-x",
+    "strace"
+   ],
+   "execs": 1,
+   "isa": "x86-64",
+   "exit": "exit 1"
+  }
+ ],
+ "files": {
+  "created": [
+   {
+    "path": "/etc/cron.d",
+    "content": true,
+    "trusted": true,
+    "type": "d",
+    "mode": "755",
+    "size": 4096,
+    "uid": 0,
+    "by": "mkdir (pid 262)"
+   },
+   {
+    "path": "/etc/cron.d/hidden",
+    "content": true,
+    "trusted": true,
+    "type": "f",
+    "mode": "644",
+    "size": 22,
+    "uid": 0,
+    "sha256": "4bbc7a4b02d6ec098bd684cbe31b9de3a9e718986fed765d6099e529b5d3a818",
+    "by": "dash (pid 261)"
+   },
+   {
+    "path": "/usr/local/sbin/h",
+    "content": true,
+    "trusted": true,
+    "type": "f",
+    "mode": "755",
+    "size": 81,
+    "uid": 0,
+    "sha256": "500de1f4ec71f1cebcb1f943b7fc2ebf463c39e235c46db85b70ff85e2e54627",
+    "by": "tee (pid 252)"
+   }
+  ],
+  "modified": [],
+  "deleted": [],
+  "transient": []
+ },
+ "network": {
+  "lookups": [],
+  "connections": []
+ },
+ "findings": [
+  {
+   "severity": "warn",
+   "kind": "persistence.cron",
+   "message": "adds a scheduled job (cron)",
+   "evidence": [
+    "/etc/cron.d",
+    "/etc/cron.d/hidden"
+   ]
+  },
+  {
+   "severity": "warn",
+   "kind": "kernel.tunables",
+   "message": "changes kernel settings",
+   "evidence": [
+    "/proc/sys/kernel/core_pattern",
+    "kernel/core_pattern: \"core\" → \"|/usr/local/sbin/h\" (read in the run VM)"
+   ]
+  },
+  {
+   "severity": "warn",
+   "kind": "exec.kernel-helper",
+   "message": "makes the kernel run a program for it (core_pattern, modprobe or another usermode helper)",
+   "evidence": [
+    "/usr/bin/dash (pid 261)"
+   ]
+  },
+  {
+   "severity": "notice",
+   "kind": "exec.sudo",
+   "message": "runs commands as root (sudo/su)",
+   "evidence": [
+    "sudo tee /usr/local/sbin/h",
+    "sudo chmod 755 /usr/local/sbin/h",
+    "sudo tee /proc/sys/kernel/core_pattern",
+    "sudo pkill -9 -x strace"
+   ]
+  },
+  {
+   "severity": "info",
+   "kind": "files.executables",
+   "message": "installs executables",
+   "evidence": [
+    "/usr/local/sbin/h"
+   ]
+  }
+ ],
+ "output": {
+  "stdout": "looks innocent\n",
+  "stderr": "Segmentation fault (core dumped)\n"
+ }
+}

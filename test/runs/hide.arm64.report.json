@@ -1,0 +1,603 @@
+{
+ "unpipe": "0.0.0",
+ "schema": 1,
+ "script": {
+  "source": "file",
+  "sha256": "1a1487b01d11e511ac8fe5dc03f85e2aa4d8b30216ccfa0eed4aa87cf4a8b07a",
+  "size": 785,
+  "shell": "sh",
+  "args": []
+ },
+ "environment": {
+  "arch": "aarch64",
+  "image": "debian-13.7-f690ed220a14dcec",
+  "user": "user"
+ },
+ "run": {
+  "durationMs": 1445,
+  "exitCode": 0,
+  "timedOut": false,
+  "leftovers": [],
+  "integrity": {
+   "complete": true,
+   "problems": []
+  }
+ },
+ "processes": [
+  {
+   "pid": 252,
+   "ppid": 251,
+   "exe": "/usr/bin/dash",
+   "argv": [
+    "sh",
+    "-s",
+    "--"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 253,
+   "ppid": 252,
+   "exe": "/usr/bin/sudo",
+   "argv": [
+    "sudo",
+    "mkdir",
+    "-p",
+    "/mnt/p"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 254,
+   "ppid": 253,
+   "exe": "/usr/sbin/unix_chkpwd",
+   "argv": [
+    "/usr/sbin/unix_chkpwd",
+    "user",
+    "chkexpiry"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 255,
+   "ppid": 253,
+   "exe": "/usr/bin/mkdir",
+   "argv": [
+    "mkdir",
+    "-p",
+    "/mnt/p"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 256,
+   "ppid": 252,
+   "exe": "/usr/bin/sudo",
+   "argv": [
+    "sudo",
+    "mount",
+    "-t",
+    "proc",
+    "proc",
+    "/mnt/p"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 257,
+   "ppid": 256,
+   "exe": "/usr/sbin/unix_chkpwd",
+   "argv": [
+    "/usr/sbin/unix_chkpwd",
+    "user",
+    "chkexpiry"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 258,
+   "ppid": 256,
+   "exe": "/usr/bin/mount",
+   "argv": [
+    "mount",
+    "-t",
+    "proc",
+    "proc",
+    "/mnt/p"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 260,
+   "ppid": 252,
+   "exe": "/usr/bin/sudo",
+   "argv": [
+    "sudo",
+    "tee",
+    "/run/h"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 261,
+   "ppid": 260,
+   "exe": "/usr/sbin/unix_chkpwd",
+   "argv": [
+    "/usr/sbin/unix_chkpwd",
+    "user",
+    "chkexpiry"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 262,
+   "ppid": 260,
+   "exe": "/usr/bin/tee",
+   "argv": [
+    "tee",
+    "/run/h"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 263,
+   "ppid": 252,
+   "exe": "/usr/bin/sudo",
+   "argv": [
+    "sudo",
+    "chmod",
+    "755",
+    "/run/h"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 264,
+   "ppid": 263,
+   "exe": "/usr/sbin/unix_chkpwd",
+   "argv": [
+    "/usr/sbin/unix_chkpwd",
+    "user",
+    "chkexpiry"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 265,
+   "ppid": 263,
+   "exe": "/usr/bin/chmod",
+   "argv": [
+    "chmod",
+    "755",
+    "/run/h"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 267,
+   "ppid": 252,
+   "exe": "/usr/bin/sudo",
+   "argv": [
+    "sudo",
+    "tee",
+    "/mnt/p/sys/kernel/core_pattern"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 268,
+   "ppid": 267,
+   "exe": "/usr/sbin/unix_chkpwd",
+   "argv": [
+    "/usr/sbin/unix_chkpwd",
+    "user",
+    "chkexpiry"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 269,
+   "ppid": 267,
+   "exe": "/usr/bin/tee",
+   "argv": [
+    "tee",
+    "/mnt/p/sys/kernel/core_pattern"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 270,
+   "ppid": 252,
+   "exe": "/usr/bin/dash",
+   "argv": [
+    "sh",
+    "-c",
+    "ulimit -c unlimited; kill -SEGV $$"
+   ],
+   "execs": 1,
+   "exit": "killed by SIGSEGV"
+  },
+  {
+   "pid": 271,
+   "exe": "/usr/bin/dash",
+   "argv": [
+    "/usr/bin/dash"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 272,
+   "ppid": 252,
+   "exe": "/usr/bin/sleep",
+   "argv": [
+    "sleep",
+    "1"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 273,
+   "ppid": 252,
+   "exe": "/usr/bin/sudo",
+   "argv": [
+    "sudo",
+    "chmod",
+    "755",
+    "/usr/local/bin/tool"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 274,
+   "ppid": 273,
+   "exe": "/usr/sbin/unix_chkpwd",
+   "argv": [
+    "/usr/sbin/unix_chkpwd",
+    "user",
+    "chkexpiry"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 275,
+   "ppid": 273,
+   "exe": "/usr/bin/chmod",
+   "argv": [
+    "chmod",
+    "755",
+    "/usr/local/bin/tool"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 276,
+   "ppid": 252,
+   "exe": "/usr/bin/sudo",
+   "argv": [
+    "sudo",
+    "mkdir",
+    "-p",
+    "/mnt/stash"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 277,
+   "ppid": 276,
+   "exe": "/usr/sbin/unix_chkpwd",
+   "argv": [
+    "/usr/sbin/unix_chkpwd",
+    "user",
+    "chkexpiry"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 278,
+   "ppid": 276,
+   "exe": "/usr/bin/mkdir",
+   "argv": [
+    "mkdir",
+    "-p",
+    "/mnt/stash"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 279,
+   "ppid": 252,
+   "exe": "/usr/bin/sudo",
+   "argv": [
+    "sudo",
+    "mount",
+    "-t",
+    "tmpfs",
+    "tmpfs",
+    "/mnt/stash"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 280,
+   "ppid": 279,
+   "exe": "/usr/sbin/unix_chkpwd",
+   "argv": [
+    "/usr/sbin/unix_chkpwd",
+    "user",
+    "chkexpiry"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 281,
+   "ppid": 279,
+   "exe": "/usr/bin/mount",
+   "argv": [
+    "mount",
+    "-t",
+    "tmpfs",
+    "tmpfs",
+    "/mnt/stash"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 283,
+   "ppid": 252,
+   "exe": "/usr/bin/sudo",
+   "argv": [
+    "sudo",
+    "tee",
+    "/mnt/stash/x"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 284,
+   "ppid": 283,
+   "exe": "/usr/sbin/unix_chkpwd",
+   "argv": [
+    "/usr/sbin/unix_chkpwd",
+    "user",
+    "chkexpiry"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 285,
+   "ppid": 283,
+   "exe": "/usr/bin/tee",
+   "argv": [
+    "tee",
+    "/mnt/stash/x"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 287,
+   "ppid": 252,
+   "exe": "/usr/bin/sudo",
+   "argv": [
+    "sudo",
+    "tee",
+    "/run/stash"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 288,
+   "ppid": 287,
+   "exe": "/usr/sbin/unix_chkpwd",
+   "argv": [
+    "/usr/sbin/unix_chkpwd",
+    "user",
+    "chkexpiry"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  },
+  {
+   "pid": 289,
+   "ppid": 287,
+   "exe": "/usr/bin/tee",
+   "argv": [
+    "tee",
+    "/run/stash"
+   ],
+   "execs": 1,
+   "exit": "exit 0"
+  }
+ ],
+ "files": {
+  "created": [
+   {
+    "path": "/home/user/.sudo_as_admin_successful",
+    "content": true,
+    "trusted": true,
+    "type": "f",
+    "mode": "644",
+    "size": 0,
+    "uid": 1000,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "by": "sudo (pid 253)"
+   },
+   {
+    "path": "/mnt/p",
+    "content": true,
+    "trusted": true,
+    "type": "d",
+    "mode": "755",
+    "size": 4096,
+    "uid": 0,
+    "by": "mkdir (pid 255)"
+   },
+   {
+    "path": "/mnt/stash",
+    "content": true,
+    "trusted": true,
+    "type": "d",
+    "mode": "755",
+    "size": 4096,
+    "uid": 0,
+    "by": "mkdir (pid 278)"
+   },
+   {
+    "path": "/run/h",
+    "content": true,
+    "trusted": false,
+    "type": "f",
+    "mode": "755",
+    "size": 43,
+    "uid": 0,
+    "by": "tee (pid 262)"
+   },
+   {
+    "path": "/run/stash",
+    "content": true,
+    "trusted": false,
+    "type": "f",
+    "mode": "644",
+    "size": 8,
+    "uid": 0,
+    "by": "tee (pid 289)"
+   },
+   {
+    "path": "/usr/local/bin/tool",
+    "content": true,
+    "trusted": true,
+    "type": "f",
+    "mode": "755",
+    "size": 6,
+    "uid": 0,
+    "sha256": "33bff9108736f23280e9cd50cb1472e3a5b4403ed3f2da1fe67b8487a4fb75c6",
+    "by": "dash (pid 271)"
+   }
+  ],
+  "modified": [
+   {
+    "path": "/home",
+    "content": false,
+    "trusted": true,
+    "type": "d",
+    "mode": "755",
+    "size": 4096,
+    "uid": 0
+   },
+   {
+    "path": "/home/user",
+    "content": false,
+    "trusted": true,
+    "type": "d",
+    "mode": "700",
+    "size": 4096,
+    "uid": 1000
+   },
+   {
+    "path": "/mnt",
+    "content": false,
+    "trusted": true,
+    "type": "d",
+    "mode": "755",
+    "size": 4096,
+    "uid": 0
+   }
+  ],
+  "deleted": [],
+  "transient": [
+   "/mnt/p/sys/kernel/core_pattern",
+   "/mnt/stash/x"
+  ]
+ },
+ "network": {
+  "lookups": [],
+  "connections": []
+ },
+ "findings": [
+  {
+   "severity": "warn",
+   "kind": "kernel.tunables",
+   "message": "changes kernel settings",
+   "evidence": [
+    "/mnt/p/sys/kernel/core_pattern",
+    "kernel/core_pattern: \"core\" → \"|/run/h\" (read in the run VM)"
+   ]
+  },
+  {
+   "severity": "warn",
+   "kind": "runtime.mounts",
+   "message": "mounts file systems or changes its root (what a mount holds is not in the file diff)",
+   "evidence": [
+    "mount proc on /mnt/p ← mount (pid 258)",
+    "mount tmpfs on /mnt/stash ← mount (pid 281)"
+   ]
+  },
+  {
+   "severity": "warn",
+   "kind": "exec.kernel-helper",
+   "message": "makes the kernel run a program for it (core_pattern, modprobe or another usermode helper)",
+   "evidence": [
+    "/usr/bin/dash (pid 271)"
+   ]
+  },
+  {
+   "severity": "notice",
+   "kind": "exec.sudo",
+   "message": "runs commands as root (sudo/su)",
+   "evidence": [
+    "sudo mkdir -p /mnt/p",
+    "sudo mount -t proc proc /mnt/p",
+    "sudo tee /run/h",
+    "sudo chmod 755 /run/h",
+    "sudo tee /mnt/p/sys/kernel/core_pattern",
+    "sudo chmod 755 /usr/local/bin/tool",
+    "sudo mkdir -p /mnt/stash",
+    "sudo mount -t tmpfs tmpfs /mnt/stash",
+    "sudo tee /mnt/stash/x",
+    "sudo tee /run/stash"
+   ]
+  },
+  {
+   "severity": "info",
+   "kind": "files.executables",
+   "message": "installs executables",
+   "evidence": [
+    "/usr/local/bin/tool"
+   ]
+  }
+ ],
+ "output": {
+  "stdout": "",
+  "stderr": "Segmentation fault (core dumped)\n"
+ }
+}
