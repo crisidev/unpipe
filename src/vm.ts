@@ -34,7 +34,7 @@ import type { Units } from "./guest.ts";
 import { CALLS_PER_NAME, KernelTrace } from "./ktrace.ts";
 import { createNet } from "./net.ts";
 import type { Connection, Lookup } from "./net.ts";
-import type { Trace } from "./trace.ts";
+import { procExe, type Trace } from "./trace.ts";
 
 /** Bump when the base disk's setup changes, to rebuild the cached image. */
 const BASE_RECIPE = "9";
@@ -419,10 +419,18 @@ export async function run(opts: RunOptions): Promise<RunResult> {
   const leftovers = kt.alive();
   if (!rootProc) problems.push("the trace recorded nothing");
   if (kt.lost) problems.push(`the kernel dropped ${kt.lost} trace records (its ring was full)`);
-  // The kernel runs i386 programs too, but records none of their calls.
-  const i386 = [...trace.procs.values()].flatMap((p) => p.execs.filter((e) => e.isa === "i386").map((e) => e.path));
-  if (i386.length)
-    problems.push(`32-bit x86 programs ran, whose calls the trace does not record (only the disk shows what they changed): ${[...new Set(i386)].slice(0, 5).join(", ")}`);
+  // The kernel runs 32-bit x86 code too (i386 programs, and int 0x80 from
+  // x86-64 ones), but does not decode its calls: it only counts them.
+  const ia32 = new Map<string, number>(); // program → calls
+  for (const [key, n] of kt.ia32) {
+    const exe = procExe(trace, key) ?? "?";
+    ia32.set(exe, (ia32.get(exe) ?? 0) + n);
+  }
+  for (const p of trace.procs.values()) for (const e of p.execs) if (e.isa === "i386" && !ia32.has(e.path)) ia32.set(e.path, 0);
+  if (ia32.size)
+    problems.push(
+      `32-bit x86 code ran (an i386 program, or int 0x80 from an x86-64 one), whose calls the trace does not record (only the disk shows what they changed): ${[...ia32].slice(0, 5).map(([exe, n]) => (n ? `${exe} (${n} call${n === 1 ? "" : "s"})` : exe)).join(", ")}`,
+    );
   if (kt.truncated) problems.push(`${kt.truncated} trace records were cut short (a path or argv too long to record whole)`);
   if (kt.unresolved) problems.push(`${kt.unresolved} file changes were recorded without a path`);
   if (kt.callsDropped) problems.push(`${kt.callsDropped} recorded calls were not kept (a flood of one call past ${CALLS_PER_NAME} of its kind)`);

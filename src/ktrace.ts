@@ -16,6 +16,10 @@ const TYPE_PAD = 0, TYPE_SYSCALL = 1, TYPE_EXIT = 2, TYPE_EXEC = 3;
 const FLAG_TRUNC = 1;
 /** On an exec record: the new program is x86-64 (or i386) code. On a call: an x86-64 task's, translated to arm64's. */
 const FLAG_X86 = 2, FLAG_IA32 = 4;
+// Calls through the i386 table (int 0x80, sysenter; from i386 programs or
+// x86-64 ones): not decoded, numbered IA32_RAW + their i386 number.
+const IA32_RAW = 0x20000;
+const IA32_EXEC = new Set([IA32_RAW + 11, IA32_RAW + 358]); // execve, execveat
 const F = { PATH: 1, PATH2: 2, TARGET: 3, ARGV: 4, ADDR: 5, FDPATH: 6, EXE: 7, CGROUP: 8, CHILD: 9, STR: 10, FLAGS: 11, PID: 12 } as const;
 
 /** arm64's (asm-generic) syscall numbers (include/uapi/asm-generic/unistd.h, Linux 7.3). */
@@ -142,6 +146,8 @@ export class KernelTrace {
   lost = 0;
   /** Records with a field cut short. */
   truncated = 0;
+  /** Calls through the i386 table, which the trace does not decode: by process key. */
+  readonly ia32 = new Map<number, number>();
   /** Successful file changes whose path the kernel could not resolve. */
   unresolved = 0;
   records = 0;
@@ -300,7 +306,8 @@ export class KernelTrace {
     const nr = type === TYPE_SYSCALL ? dv.getUint32(at + S_NR, true) : -1;
     // An exec the kernel saw with no exec syscall after it: the kernel
     // started this program itself (a usermode helper). Keep it as an exec.
-    const execSyscall = NAMES[nr] === "execve" || NAMES[nr] === "execveat";
+    const ia32 = type === TYPE_SYSCALL && (hflags & FLAG_IA32) !== 0;
+    const execSyscall = NAMES[nr] === "execve" || NAMES[nr] === "execveat" || (ia32 && IA32_EXEC.has(nr));
     if (!execSyscall) this.#flushPending(p.key);
 
     if (type === TYPE_EXIT) {
@@ -314,6 +321,20 @@ export class KernelTrace {
       return;
     }
     if (type !== TYPE_SYSCALL && type !== TYPE_EXEC) return;
+    if (ia32) {
+      this.ia32.set(p.key, (this.ia32.get(p.key) ?? 0) + 1);
+      // An exec through the i386 table: the kernel's exec record, just
+      // before, names the program (not a usermode helper).
+      const e = execSyscall ? this.#pending.get(p.key) : undefined;
+      if (e) {
+        this.#pending.delete(p.key);
+        p.execs.push({ path: e.path, argv: [e.path], t, isa: e.isa });
+        p.cgroup = e.cgroup ?? p.cgroup;
+        p.exit = undefined;
+        p.thread = false;
+      }
+      return;
+    }
 
     const nfields = dv.getUint32(at + S_NFIELDS, true);
     const ret = Number(dv.getBigInt64(at + S_RET, true));
@@ -332,6 +353,8 @@ export class KernelTrace {
       const exe = str(f1(F.EXE));
       const isa = hflags & FLAG_IA32 ? "i386" : hflags & FLAG_X86 ? "x86-64" : undefined;
       if (exe) this.#pending.set(p.key, { path: exe, cgroup: str(f1(F.CGROUP)), t, isa });
+      // An i386 program the record cannot name: its calls go unrecorded all the same.
+      else if (isa === "i386") this.ia32.set(p.key, this.ia32.get(p.key) ?? 0);
       return;
     }
     const path = str(f1(F.PATH));

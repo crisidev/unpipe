@@ -25,18 +25,21 @@ are translated to their arm64 calls, open flags in arm64's numbering;
 x86's forms of the calls left out on arm64 are left out; any other is
 recorded as it is, as KW_TRACE_X86_RAW + its x86-64 number. Such records
 carry KW_TRACE_X86; an exec record says what the new program is built for
-(KW_TRACE_X86, or KW_TRACE_IA32: i386 calls are not recorded).
+(KW_TRACE_X86, or KW_TRACE_IA32). Calls through the i386 table (int 0x80
+or sysenter, from an i386 task or an x86-64 one) are not decoded, but
+recorded all the same: KW_TRACE_IA32_RAW + their i386 number, the
+arguments as passed, flagged KW_TRACE_IA32.
 ---
  arch/wasm/Kconfig               |   13 +
  arch/wasm/Makefile              |    1 +
  arch/wasm/configs/kw_defconfig  |    2 +
- arch/wasm/include/asm/kwtrace.h |  131 ++++
+ arch/wasm/include/asm/kwtrace.h |  139 ++++
  arch/wasm/kernel/Makefile       |    1 +
- arch/wasm/kernel/kwtrace.c      | 1279 +++++++++++++++++++++++++++++++
+ arch/wasm/kernel/kwtrace.c      | 1289 +++++++++++++++++++++++++++++++
  arch/wasm/kernel/process.c      |    3 +
  arch/wasm/kernel/setup.c        |    2 +
- arch/wasm/kernel/traps.c        |   14 +-
- 9 files changed, 1445 insertions(+), 1 deletion(-)
+ arch/wasm/kernel/traps.c        |   17 +-
+ 9 files changed, 1466 insertions(+), 1 deletion(-)
  create mode 100644 arch/wasm/include/asm/kwtrace.h
  create mode 100644 arch/wasm/kernel/kwtrace.c
 
@@ -88,10 +91,10 @@ index 5829553f3..dc8b45378 100644
 +# CONFIG_DEVMEM is not set
 diff --git a/arch/wasm/include/asm/kwtrace.h b/arch/wasm/include/asm/kwtrace.h
 new file mode 100644
-index 000000000..8211ca443
+index 000000000..6738cdc98
 --- /dev/null
 +++ b/arch/wasm/include/asm/kwtrace.h
-@@ -0,0 +1,131 @@
+@@ -0,0 +1,139 @@
 +/* SPDX-License-Identifier: GPL-2.0-only */
 +/*
 + * Syscall trace for the host (kwtrace.c). With kwtrace=<MiB> on the command
@@ -142,8 +145,14 @@ index 000000000..8211ca443
 + * harmless: KW_TRACE_X86_RAW + its x86-64 number, the arguments as passed.
 + */
 +#define KW_TRACE_X86_RAW	0x10000
-+/* On an exec record: the new program is i386 code, whose calls are not recorded. */
++/*
++ * A call through the i386 table (int 0x80 or sysenter, from an i386 task
++ * or an x86-64 one): not decoded, nr is KW_TRACE_IA32_RAW + its i386
++ * number, the arguments as passed. On an exec record: the new program is
++ * i386 code.
++ */
 +#define KW_TRACE_IA32		4
++#define KW_TRACE_IA32_RAW	0x20000
 +
 +/*
 + * Fields after struct kw_trace_sys: u8 tag, u8 0, u16 len, then len bytes,
@@ -213,12 +222,14 @@ index 000000000..8211ca443
 +void kw_trace_exec(void);
 +void *kw_trace_enter(struct pt_regs *regs, long nr);
 +void *kw_trace_enter_x86(struct pt_regs *regs, long nr);
++void *kw_trace_enter_ia32(struct pt_regs *regs, long nr);
 +void kw_trace_exit(void *rec, struct pt_regs *regs, long ret);
 +#else
 +static inline void kw_trace_setup(void) {}
 +static inline void kw_trace_exec(void) {}
 +static inline void *kw_trace_enter(struct pt_regs *regs, long nr) { return NULL; }
 +static inline void *kw_trace_enter_x86(struct pt_regs *regs, long nr) { return NULL; }
++static inline void *kw_trace_enter_ia32(struct pt_regs *regs, long nr) { return NULL; }
 +static inline void kw_trace_exit(void *rec, struct pt_regs *regs, long ret) {}
 +#endif
 +
@@ -237,10 +248,10 @@ index ced8df53c..55bda7d89 100644
  obj-y += reboot.o
 diff --git a/arch/wasm/kernel/kwtrace.c b/arch/wasm/kernel/kwtrace.c
 new file mode 100644
-index 000000000..fc69cdb2d
+index 000000000..efb7634c9
 --- /dev/null
 +++ b/arch/wasm/kernel/kwtrace.c
-@@ -0,0 +1,1279 @@
+@@ -0,0 +1,1289 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Syscall trace for the host (asm/kwtrace.h): one record per syscall of
@@ -1402,6 +1413,16 @@ index 000000000..fc69cdb2d
 +}
 +#endif
 +
++/*
++ * A call through the i386 table, from any x86 task: an x86-64 program can
++ * make them too (int 0x80, sysenter). Not decoded, but never unrecorded:
++ * the host marks a run with any of them incomplete.
++ */
++void *kw_trace_enter_ia32(struct pt_regs *regs, long nr)
++{
++	return kwt_enter(KW_TRACE_IA32_RAW + nr, regs->user.x, KW_TRACE_IA32);
++}
++
 +void kw_trace_exit(void *rec, struct pt_regs *regs, long ret)
 +{
 +	struct kwt_scratch *s = rec;
@@ -1562,7 +1583,7 @@ index 6b58421e0..9e97dd225 100644
  	max_pfn = PFN_DOWN(memory_end);
  	min_low_pfn = PFN_DOWN(memory_start);
 diff --git a/arch/wasm/kernel/traps.c b/arch/wasm/kernel/traps.c
-index 404434a21..15d5c541e 100644
+index 404434a21..d9f327b0b 100644
 --- a/arch/wasm/kernel/traps.c
 +++ b/arch/wasm/kernel/traps.c
 @@ -20,6 +20,7 @@
@@ -1586,7 +1607,25 @@ index 404434a21..15d5c541e 100644
  		} else {
  			regs->user.x[0] = -ENOSYS;
  		}
-@@ -350,9 +355,16 @@ static void x86_do_syscall(struct pt_regs *regs, u64 kind)
+@@ -317,6 +322,7 @@ static void x86_do_syscall(struct pt_regs *regs, u64 kind)
+ 		regs->cause = PT_CAUSE_SYSCALL;
+ 		if (syscall_enter_from_user_mode_randomize_stack(regs, &nr) && nr != NO_SYSCALL) {
+ 			long ret = -ENOSYS;
++			void *rec;
+ 			if (nr >= 0 && nr < __NR_ia32_syscalls) {
+ 				nr = array_index_nospec(nr, __NR_ia32_syscalls);
+ 				regs->orig_x0 = regs->user.x[0] = (u32)r->gpr[X64_RBX];
+@@ -326,7 +332,9 @@ static void x86_do_syscall(struct pt_regs *regs, u64 kind)
+ 				regs->user.x[4] = (u32)r->gpr[X64_RDI];
+ 				regs->user.x[5] = kind == KW_SYSCALL_SYSENTER ?
+ 					regs->ia32_arg6 : (u32)r->gpr[X64_RBP];
++				rec = kw_trace_enter_ia32(regs, nr);
+ 				ret = ((syscall_t)ia32_sys_call_table[nr])(regs);
++				kw_trace_exit(rec, regs, ret);
+ 			}
+ 			if (pt_regs_is_x86(regs))
+ 				r->gpr[X64_RAX] = r->is_compat ? (u32)ret : (u64)ret;
+@@ -350,9 +358,16 @@ static void x86_do_syscall(struct pt_regs *regs, u64 kind)
  	if (syscall_enter_from_user_mode_randomize_stack(regs, &nr) &&
  	    nr != NO_SYSCALL) {
  		if (nr >= 0 && nr < __NR_x86_syscalls) {
