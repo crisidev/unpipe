@@ -35,11 +35,11 @@ arguments as passed, flagged KW_TRACE_IA32.
  arch/wasm/configs/kw_defconfig  |    2 +
  arch/wasm/include/asm/kwtrace.h |  139 ++++
  arch/wasm/kernel/Makefile       |    1 +
- arch/wasm/kernel/kwtrace.c      | 1293 +++++++++++++++++++++++++++++++
+ arch/wasm/kernel/kwtrace.c      | 1313 +++++++++++++++++++++++++++++++
  arch/wasm/kernel/process.c      |    3 +
  arch/wasm/kernel/setup.c        |    2 +
  arch/wasm/kernel/traps.c        |   17 +-
- 9 files changed, 1470 insertions(+), 1 deletion(-)
+ 9 files changed, 1490 insertions(+), 1 deletion(-)
  create mode 100644 arch/wasm/include/asm/kwtrace.h
  create mode 100644 arch/wasm/kernel/kwtrace.c
 
@@ -248,10 +248,10 @@ index ced8df53c..55bda7d89 100644
  obj-y += reboot.o
 diff --git a/arch/wasm/kernel/kwtrace.c b/arch/wasm/kernel/kwtrace.c
 new file mode 100644
-index 000000000..856fb6dc7
+index 000000000..77c5cb55d
 --- /dev/null
 +++ b/arch/wasm/kernel/kwtrace.c
-@@ -0,0 +1,1293 @@
+@@ -0,0 +1,1313 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Syscall trace for the host (asm/kwtrace.h): one record per syscall of
@@ -300,6 +300,7 @@ index 000000000..856fb6dc7
 +#include <linux/kw_park.h>
 +#include <linux/log2.h>
 +#include <linux/memblock.h>
++#include <linux/mempool.h>
 +#include <linux/delay.h>
 +#include <linux/mm.h>
 +#include <linux/namei.h>
@@ -341,6 +342,15 @@ index 000000000..856fb6dc7
 +#define KWT_REC_MAX	(20 * 1024)
 +#define KWT_ARGV_MAX	(8 * 1024)
 +#define KWT_SCRATCH	(KWT_REC_MAX + 2 * PATH_MAX)
++
++/*
++ * A full scratch is an order-3 allocation, which fragmented memory can
++ * refuse (a record lost, the run marked incomplete). These are kept back for
++ * then, taken without waiting: a task blocked in a call while it holds one
++ * must not hold up the others.
++ */
++#define KWT_RESERVE	16
++static mempool_t *kwt_reserve;
 +
 +/* kwtrace=<MiB>: an early parameter, read before memblock has the memory. */
 +static int __init kwt_param(char *s)
@@ -647,6 +657,7 @@ index 000000000..856fb6dc7
 +	u8 *pa, *pb;	/* PATH_MAX each */
 +	struct kw_trace_sys *sys;
 +	bool follow;	/* the call follows a symlink in its last component */
++	bool pooled;	/* a full scratch: freed back to kwt_reserve */
 +};
 +
 +/* Reserve a field of @len bytes; NULL (and the record marked) if it does not fit. */
@@ -992,6 +1003,8 @@ index 000000000..856fb6dc7
 +	size_t size = small ? sizeof(struct kw_trace_sys) : KWT_SCRATCH;
 +	struct kwt_scratch *s = kmalloc(sizeof(*s) + size, GFP_KERNEL | __GFP_NOWARN);
 +
++	if (!s && !small && kwt_reserve)
++		s = mempool_alloc(kwt_reserve, GFP_NOWAIT | __GFP_NOWARN);
 +	if (!s) {
 +		unsigned long fl;
 +
@@ -1001,6 +1014,7 @@ index 000000000..856fb6dc7
 +		return NULL;
 +	}
 +	s->sys = (void *)(s + 1);
++	s->pooled = !small;
 +	if (small) {
 +		s->pa = s->pb = NULL;
 +		s->cap = sizeof(struct kw_trace_sys);
@@ -1045,7 +1059,11 @@ index 000000000..856fb6dc7
 +	sys->h.len = ALIGN(s->len, 8);
 +	memset((u8 *)sys + s->len, 0, sys->h.len - s->len);
 +	kwt_commit(sys, sys->h.len, true);
-+	kfree(s);
++	/* Any full scratch goes back through the reserve: it refills it. */
++	if (s->pooled && kwt_reserve)
++		mempool_free(s, kwt_reserve);
++	else
++		kfree(s);
 +}
 +
 +static bool kwt_on(void)
@@ -1539,8 +1557,10 @@ index 000000000..856fb6dc7
 +
 +static int __init kwt_flusher_init(void)
 +{
-+	if (kw_trace.size)
-+		kthread_run(kwt_flusher, NULL, "kwflush");
++	if (!kw_trace.size)
++		return 0;
++	kwt_reserve = mempool_create_kmalloc_pool(KWT_RESERVE, sizeof(struct kwt_scratch) + KWT_SCRATCH);
++	kthread_run(kwt_flusher, NULL, "kwflush");
 +	return 0;
 +}
 +late_initcall(kwt_flusher_init);

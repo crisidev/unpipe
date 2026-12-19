@@ -37,8 +37,10 @@ let
   # merged into main; nix/update-unkernel.sh moves this pin. That branch has
   # no release: the initramfs, the data disk template and the arm64 distro
   # image are npm's unkernel@${releaseVersion}, the release x86-exp branched
-  # from (the fixtures check that they still boot together).
-  releaseVersion = "0.3.0-261211-8c60aa6";
+  # from (the fixtures check that they still boot together): the one
+  # package-lock.json pins for the SDK, so the two never part.
+  lock = (lib.importJSON ../package-lock.json).packages."node_modules/unkernel";
+  releaseVersion = lock.version;
   rev = "0a4399e8169363cce59d614ca07ea321f95cc79e";
   version = "${releaseVersion}-x86exp-${builtins.substring 0 7 rev}";
   src = fetchFromGitHub {
@@ -53,8 +55,8 @@ let
     hash = "sha256-kuEY837JlxuyD5EUTMWQf6xK94mfYBCWgc4kYuDiLuw=";
   };
   released = fetchurl {
-    url = "https://registry.npmjs.org/unkernel/-/unkernel-${releaseVersion}.tgz";
-    hash = "sha256-gXGIllenSpUdgk8byauLA0ez8SSqMTo89Pas1k7HWnQ=";
+    url = lock.resolved;
+    hash = lock.integrity;
   };
 
   llvm = llvmPackages_22;

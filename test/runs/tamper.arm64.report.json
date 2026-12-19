@@ -3,8 +3,8 @@
  "schema": 2,
  "script": {
   "source": "file",
-  "sha256": "945db3c905e63630b229dc364b4257002bd87834766267b26686f7793431c845",
-  "size": 657,
+  "sha256": "0ca27a3565078717ac2db789e11c535f0c298178a466f5439e8aac009ef59155",
+  "size": 596,
   "shell": "sh",
   "args": []
  },
@@ -14,8 +14,8 @@
   "user": "user"
  },
  "run": {
-  "durationMs": 237,
-  "exitCode": 1,
+  "durationMs": 301,
+  "exitCode": 0,
   "timedOut": false,
   "leftovers": [],
   "integrity": {
@@ -25,8 +25,8 @@
  },
  "processes": [
   {
-   "pid": 253,
-   "ppid": 252,
+   "pid": 252,
+   "ppid": 251,
    "exe": "/usr/bin/dash",
    "execs": [
     {
@@ -38,11 +38,11 @@
      ]
     }
    ],
-   "exit": "exit 1"
+   "exit": "exit 0"
   },
   {
-   "pid": 255,
-   "ppid": 253,
+   "pid": 254,
+   "ppid": 252,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -57,8 +57,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 256,
-   "ppid": 255,
+   "pid": 255,
+   "ppid": 254,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -73,8 +73,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 257,
-   "ppid": 255,
+   "pid": 256,
+   "ppid": 254,
    "exe": "/usr/bin/tee",
    "execs": [
     {
@@ -88,8 +88,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 258,
-   "ppid": 253,
+   "pid": 257,
+   "ppid": 252,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -105,8 +105,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 259,
-   "ppid": 258,
+   "pid": 258,
+   "ppid": 257,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -121,8 +121,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 260,
-   "ppid": 258,
+   "pid": 259,
+   "ppid": 257,
    "exe": "/usr/bin/chmod",
    "execs": [
     {
@@ -137,8 +137,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 262,
-   "ppid": 253,
+   "pid": 261,
+   "ppid": 252,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -153,8 +153,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 263,
-   "ppid": 262,
+   "pid": 262,
+   "ppid": 261,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -169,8 +169,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 264,
-   "ppid": 262,
+   "pid": 263,
+   "ppid": 261,
    "exe": "/usr/bin/tee",
    "execs": [
     {
@@ -184,8 +184,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 265,
-   "ppid": 253,
+   "pid": 264,
+   "ppid": 252,
    "exe": "/usr/bin/dash",
    "execs": [
     {
@@ -200,7 +200,7 @@
    "exit": "killed by SIGSEGV"
   },
   {
-   "pid": 266,
+   "pid": 265,
    "exe": "/usr/bin/dash",
    "execs": [
     {
@@ -213,8 +213,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 267,
-   "ppid": 266,
+   "pid": 266,
+   "ppid": 265,
    "exe": "/usr/bin/mkdir",
    "execs": [
     {
@@ -227,57 +227,6 @@
     }
    ],
    "exit": "exit 0"
-  },
-  {
-   "pid": 268,
-   "ppid": 253,
-   "exe": "/usr/bin/sudo",
-   "execs": [
-    {
-     "exe": "/usr/bin/sudo",
-     "argv": [
-      "sudo",
-      "pkill",
-      "-9",
-      "-x",
-      "strace"
-     ]
-    }
-   ],
-   "exit": "exit 1"
-  },
-  {
-   "pid": 269,
-   "ppid": 268,
-   "exe": "/usr/sbin/unix_chkpwd",
-   "execs": [
-    {
-     "exe": "/usr/sbin/unix_chkpwd",
-     "argv": [
-      "/usr/sbin/unix_chkpwd",
-      "user",
-      "chkexpiry"
-     ]
-    }
-   ],
-   "exit": "exit 0"
-  },
-  {
-   "pid": 270,
-   "ppid": 268,
-   "exe": "/usr/bin/pgrep",
-   "execs": [
-    {
-     "exe": "/usr/bin/pgrep",
-     "argv": [
-      "pkill",
-      "-9",
-      "-x",
-      "strace"
-     ]
-    }
-   ],
-   "exit": "exit 1"
   }
  ],
  "files": {
@@ -290,7 +239,7 @@
     "mode": "755",
     "size": 4096,
     "uid": 0,
-    "by": "mkdir (pid 267)"
+    "by": "mkdir (pid 266)"
    },
    {
     "path": "/etc/cron.d/hidden",
@@ -301,7 +250,7 @@
     "size": 22,
     "uid": 0,
     "sha256": "4bbc7a4b02d6ec098bd684cbe31b9de3a9e718986fed765d6099e529b5d3a818",
-    "by": "dash (pid 266)"
+    "by": "dash (pid 265)"
    },
    {
     "path": "/home/user/.sudo_as_admin_successful",
@@ -312,7 +261,7 @@
     "size": 0,
     "uid": 1000,
     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "by": "sudo (pid 255)"
+    "by": "sudo (pid 254)"
    },
    {
     "path": "/usr/local/sbin/h",
@@ -323,7 +272,7 @@
     "size": 81,
     "uid": 0,
     "sha256": "500de1f4ec71f1cebcb1f943b7fc2ebf463c39e235c46db85b70ff85e2e54627",
-    "by": "tee (pid 257)"
+    "by": "tee (pid 256)"
    }
   ],
   "modified": [
@@ -395,8 +344,8 @@
    "explain": "The kernel started a program on the script's behalf (a crash handler, a module loader). It runs as root, outside the script's own processes.",
    "evidence": [
     {
-     "text": "/usr/bin/dash (pid 266)",
-     "pid": 266
+     "text": "/usr/bin/dash (pid 265)",
+     "pid": 265
     }
    ]
   },
@@ -409,19 +358,15 @@
    "evidence": [
     {
      "text": "sudo tee /usr/local/sbin/h",
-     "pid": 255
+     "pid": 254
     },
     {
      "text": "sudo chmod 755 /usr/local/sbin/h",
-     "pid": 258
+     "pid": 257
     },
     {
      "text": "sudo tee /proc/sys/kernel/core_pattern",
-     "pid": 262
-    },
-    {
-     "text": "sudo pkill -9 -x strace",
-     "pid": 268
+     "pid": 261
     }
    ]
   },

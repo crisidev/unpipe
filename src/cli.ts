@@ -30,6 +30,10 @@ options:
   --shell sh|bash     shell to run it with (default: bash if its #! says so, else sh)
   --timeout SECONDS   stop after this long (default 600)
   --grace SECONDS     keep watching after the script exits (default 10)
+  --settle SECONDS    end the grace sooner, once nothing the run started has
+                      been running for this long (default 2; 0 = watch the
+                      whole grace: something set to start later, such as a
+                      timer, is then seen if it starts within it)
   --json              print the report as JSON on stdout
   -o, --output FILE   also write the JSON report to FILE
   --record FILE       also save the run itself (trace, file diff, network),
@@ -57,6 +61,7 @@ async function main(): Promise<number> {
       shell: { type: "string" },
       timeout: { type: "string", default: "600" },
       grace: { type: "string", default: "10" },
+      settle: { type: "string", default: "2" },
       json: { type: "boolean", default: false },
       output: { type: "string", short: "o" },
       record: { type: "string" },
@@ -68,6 +73,9 @@ async function main(): Promise<number> {
   if (values.help) return void process.stdout.write(USAGE), 0;
   if (values.version) return void process.stdout.write(`${pkg.version}\n`), 0;
 
+  const timeoutMs = seconds("--timeout", values.timeout);
+  const graceMs = seconds("--grace", values.grace);
+  const settleMs = seconds("--settle", values.settle);
   const [target, ...args] = positionals;
   const progress = progressOut(values.quiet);
   let script: Uint8Array;
@@ -106,8 +114,9 @@ async function main(): Promise<number> {
     arch: arch as Arch,
     shell,
     args,
-    timeoutMs: Number(values.timeout) * 1000,
-    graceMs: Number(values.grace) * 1000,
+    timeoutMs,
+    graceMs,
+    settleMs,
     progress,
   });
   const meta = { source, url, sha256, size: script.length, shell, args, version: pkg.version };
@@ -119,8 +128,15 @@ async function main(): Promise<number> {
   const json = JSON.stringify(report, null, 2) + "\n";
   if (values.output) await writeFile(values.output, json);
   // Written in full before the exit: process.exit() does not wait for a pipe.
-  await new Promise<void>((ok, fail) => process.stdout.write(values.json ? json : renderReport(report) + "\n", (e) => (e ? fail(e) : ok())));
+  await new Promise<void>((ok, fail) => process.stdout.write(values.json ? json : renderReport(report, { color: process.stdout.isTTY && !process.env.NO_COLOR }) + "\n", (e) => (e ? fail(e) : ok())));
   return 0;
+}
+
+/** A non-negative number of seconds, in ms. */
+function seconds(flag: string, value: string): number {
+  const n = Number(value);
+  if (value.trim() === "" || !Number.isFinite(n) || n < 0) throw new Error(`${flag} takes a number of seconds, not "${value}"`);
+  return n * 1000;
 }
 
 main().then(

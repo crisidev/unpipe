@@ -10,6 +10,20 @@ export const units: Detector = {
   detect: (ctx) => asText((ctx.r.runtime?.units ?? []).map((u) => `${u.unit}: ${u.before} → ${u.after} (read in the run VM)`)),
 };
 
+export const timers: Detector = {
+  id: "services.timers",
+  severity: "warn",
+  title: "schedules work for after the run (a systemd timer): what it runs was not watched",
+  explain:
+    "A timer the script started is waiting to fire after the run ended, so nothing it does is in this report. Installers rarely need one; it is also a way to act once the watching has stopped. The timer's service says what it would run.",
+  detect: (ctx) =>
+    asText(
+      (ctx.r.runtime?.units ?? [])
+        .filter((u) => u.unit.endsWith(".timer") && u.after.startsWith("active") && u.before !== u.after)
+        .map((u) => `${u.unit}: ${u.after} (read in the run VM)`),
+    ),
+};
+
 export const incomplete: Detector = {
   id: "run.incomplete",
   severity: "warn",

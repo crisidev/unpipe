@@ -31,6 +31,7 @@ export const DETECTORS: readonly Detector[] = [
   processes.setns,
   processes.namespaces,
   run.units,
+  run.timers,
   files.untraced,
   files.setuid,
   files.executables,

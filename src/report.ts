@@ -165,8 +165,10 @@ export function buildReport(r: RunResult, meta: ReportMeta): Report {
 
 // ---- terminal rendering ----
 
-const tty = process.stderr.isTTY && !process.env.NO_COLOR;
-const c = (code: string) => (s: string) => (tty ? `\x1b[${code}m${s}\x1b[0m` : s);
+// Set by renderReport for the call: colours only where the caller says the
+// output is a terminal.
+let color = false;
+const c = (code: string) => (s: string) => (color ? `\x1b[${code}m${s}\x1b[0m` : s);
 const bold = c("1");
 const dim = c("2");
 const red = c("31");
@@ -174,7 +176,7 @@ const yellow = c("33");
 const cyan = c("36");
 const green = c("32");
 
-const sev = { warn: red("warn  "), notice: yellow("notice"), info: cyan("info  ") };
+const sev = { warn: () => red("warn  "), notice: () => yellow("notice"), info: () => cyan("info  ") };
 
 function list(items: string[], max = 12): string[] {
   const out = items.slice(0, max).map((s) => `    ${s}`);
@@ -184,7 +186,8 @@ function list(items: string[], max = 12): string[] {
 
 const short = (p: string) => esc(p.replace(/^\/home\/user/, "~"));
 
-export function renderReport(rep: Report): string {
+export function renderReport(rep: Report, opts: { color?: boolean } = {}): string {
+  color = opts.color ?? false;
   const out: string[] = [];
   const s = rep.script;
   out.push(bold(`unpipe report`) + dim(`  ${esc(s.url ?? s.source)}`));
@@ -197,7 +200,7 @@ export function renderReport(rep: Report): string {
   out.push(bold("findings"));
   if (!rep.findings.length) out.push(dim("  nothing stood out"));
   for (const f of rep.findings) {
-    out.push(`  ${sev[f.severity]} ${f.title}`);
+    out.push(`  ${sev[f.severity]()} ${f.title}`);
     out.push(...list(f.evidence.map((e) => short(e.text)), 6).map((l) => dim(l)));
   }
   out.push("");

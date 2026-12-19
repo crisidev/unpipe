@@ -164,6 +164,15 @@ describe("on made-up runs", () => {
     const f = run({ procs: [p], calls: [{ proc: p.key, name: "setns", ret: 0, args: [3n, 0n], fdpath: "/proc/1/ns/mnt" }] });
     assert.deepEqual(texts(f, "process.setns"), ["setns /proc/1/ns/mnt ← nsenter (pid 500)"]);
   });
+  test("services.timers: a timer left waiting, not one that was already there", () => {
+    const units = [
+      { unit: "late-job.timer", before: "absent", after: "active (waiting)" },
+      { unit: "apt-daily.timer", before: "active (waiting)", after: "active (waiting)" },
+      { unit: "late-job.service", before: "absent", after: "inactive (dead)" },
+    ];
+    const f = run({ extra: { runtime: { mountsAdded: [], tunables: [], units } } });
+    assert.deepEqual(texts(f, "services.timers"), ["late-job.timer: active (waiting) (read in the run VM)"]);
+  });
   test("system.swap", () => {
     const p = proc(500, [["/usr/sbin/swapon"]]);
     assert.deepEqual(texts(run({ procs: [p], calls: [{ proc: p.key, name: "swapon", ret: 0, args: [] }] }), "system.swap"), ["swapon ← swapon (pid 500)"]);

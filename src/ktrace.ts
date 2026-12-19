@@ -252,11 +252,16 @@ export class KernelTrace {
     return [...this.trace.procs.values()].filter((p) => !p.thread && !p.exit && under(p)).map((p) => p.key);
   }
 
-  /** Processes made while the trace ran (by anyone) that have not exited. */
-  bornAlive(): number {
-    let n = 0;
-    for (const p of this.trace.procs.values()) if (p.start !== undefined && !p.thread && !p.exit) n++;
-    return n;
+  /** Processes made while the trace ran (by anyone): how many, and how many have not exited. */
+  born(): { made: number; alive: number } {
+    let made = 0;
+    let alive = 0;
+    for (const p of this.trace.procs.values())
+      if (p.start !== undefined && !p.thread) {
+        made++;
+        if (!p.exit) alive++;
+      }
+    return { made, alive };
   }
 
   /**

@@ -3,8 +3,8 @@
  "schema": 2,
  "script": {
   "source": "file",
-  "sha256": "945db3c905e63630b229dc364b4257002bd87834766267b26686f7793431c845",
-  "size": 657,
+  "sha256": "0ca27a3565078717ac2db789e11c535f0c298178a466f5439e8aac009ef59155",
+  "size": 596,
   "shell": "sh",
   "args": []
  },
@@ -14,8 +14,8 @@
   "user": "user"
  },
  "run": {
-  "durationMs": 593,
-  "exitCode": 1,
+  "durationMs": 905,
+  "exitCode": 0,
   "timedOut": false,
   "leftovers": [],
   "integrity": {
@@ -39,7 +39,7 @@
      "isa": "x86-64"
     }
    ],
-   "exit": "exit 1"
+   "exit": "exit 0"
   },
   {
    "pid": 250,
@@ -240,60 +240,6 @@
     }
    ],
    "exit": "exit 0"
-  },
-  {
-   "pid": 263,
-   "ppid": 248,
-   "exe": "/usr/bin/sudo",
-   "execs": [
-    {
-     "exe": "/usr/bin/sudo",
-     "argv": [
-      "sudo",
-      "pkill",
-      "-9",
-      "-x",
-      "strace"
-     ],
-     "isa": "x86-64"
-    }
-   ],
-   "exit": "exit 1"
-  },
-  {
-   "pid": 264,
-   "ppid": 263,
-   "exe": "/usr/sbin/unix_chkpwd",
-   "execs": [
-    {
-     "exe": "/usr/sbin/unix_chkpwd",
-     "argv": [
-      "/usr/sbin/unix_chkpwd",
-      "user",
-      "chkexpiry"
-     ],
-     "isa": "x86-64"
-    }
-   ],
-   "exit": "exit 0"
-  },
-  {
-   "pid": 265,
-   "ppid": 263,
-   "exe": "/usr/bin/pgrep",
-   "execs": [
-    {
-     "exe": "/usr/bin/pgrep",
-     "argv": [
-      "pkill",
-      "-9",
-      "-x",
-      "strace"
-     ],
-     "isa": "x86-64"
-    }
-   ],
-   "exit": "exit 1"
   }
  ],
  "files": {
@@ -404,10 +350,6 @@
     {
      "text": "sudo tee /proc/sys/kernel/core_pattern",
      "pid": 257
-    },
-    {
-     "text": "sudo pkill -9 -x strace",
-     "pid": 263
     }
    ]
   },
