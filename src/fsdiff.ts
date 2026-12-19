@@ -137,7 +137,12 @@ export interface Entry {
 
 export type Listing = Map<string, Entry>;
 
-export function parseListing(text: string): Listing {
+/**
+ * Parse a listing. `kinds` limits the record kinds taken: the run VM's
+ * listing comes from a machine the script may own, so it is read for /run
+ * records only, with names that stay inside /run.
+ */
+export function parseListing(text: string, kinds: readonly string[] = Object.keys(KINDS)): Listing {
   const out: Listing = new Map();
   const parts = text.split("\0");
   for (let i = 0; i + 1 < parts.length; i += 2) {
@@ -145,10 +150,12 @@ export function parseListing(text: string): Listing {
     const link = parts[i + 1];
     // Six fixed fields, then the path (which may itself hold tabs or newlines).
     const f = rec.split("\t");
-    const kind = KINDS[f[0]];
+    const kind = kinds.includes(f[0]) ? KINDS[f[0]] : undefined;
     if (f.length < 7 || !kind) continue;
     const upper = kind.upper;
     const rel = f.slice(6).join("\t");
+    // find prints clean relative names: anything else is not from find.
+    if (rel.split("/").some((c) => c === "" || c === "." || c === "..")) continue;
     const path = kind.at + rel;
     out.set(path, {
       src: `${kind.dir}/${rel}`,

@@ -6,8 +6,8 @@
 import type { Proc, Trace } from "./trace.ts";
 
 // struct kw_trace (asm/kwtrace.h)
-const VERSION = 1;
-const T_VERSION = 0, T_ENABLED = 4, T_SIZE = 8, T_DATA = 16, T_HEAD = 24, T_TAIL = 32, T_LOST = 40, T_RECORDS = 48;
+const VERSION = 2;
+const T_VERSION = 0, T_ENABLED = 4, T_SIZE = 8, T_DATA = 16, T_HEAD = 24, T_TAIL = 32, T_LOST = 40, T_RECORDS = 48, T_FLUSH = 56, T_FLUSHED = 60;
 // struct kw_trace_hdr, kw_trace_sys, kw_trace_exit
 const H_LEN = 0, H_TYPE = 2, H_FLAGS = 3, H_TID = 4, H_TGID = 8, H_UID = 12, H_NS = 16;
 const S_NR = 32, S_NFIELDS = 36, S_RET = 48, S_ARGS = 56, S_FIELDS = 104;
@@ -162,6 +162,24 @@ export class KernelTrace {
 
   enable(on: boolean): void {
     new DataView(this.#k.memory.buffer).setUint32(this.#addr + T_ENABLED, on ? 1 : 0, true);
+  }
+
+  /**
+   * Have the kernel freeze every user task and flush the disks, so the disk
+   * holds everything the guest wrote and nothing can be written after. The
+   * guest cannot fake or stop it: "partial" if a task would not freeze (the
+   * disks were flushed anyway), "timeout" if the kernel never answered.
+   */
+  async flush(timeoutMs: number): Promise<"ok" | "partial" | "timeout"> {
+    new DataView(this.#k.memory.buffer).setUint32(this.#addr + T_FLUSH, 1, true);
+    const end = Date.now() + timeoutMs;
+    while (Date.now() < end) {
+      const state = new DataView(this.#k.memory.buffer).getUint32(this.#addr + T_FLUSHED, true);
+      if (state === 1) return "ok";
+      if (state === 2) return "partial";
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    return "timeout";
   }
 
   /** Read every record the kernel has written since the last drain. */

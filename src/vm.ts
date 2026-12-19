@@ -59,7 +59,9 @@ const TRACE_CMDLINE = `${BOOT_CMDLINE} kwtrace=16`;
 const DRAIN_MS = 20;
 /** pid TAB executable, for every process with one (kernel threads have none). */
 const PROGRAMS_SCRIPT = `for d in /proc/[0-9]*; do e=$(readlink "$d/exe") && printf '%s\\t%s\\n' "\${d#/proc/}" "$e"; done 2>/dev/null`;
-const SYNC_TIMEOUT_MS = 30_000;
+const READ_TIMEOUT_MS = 30_000;
+/** The kernel's flush: up to 20 s to freeze user space (and as long for the OOM killer), then the sync. */
+const FLUSH_TIMEOUT_MS = 90_000;
 /** How long systemd may take to finish booting. */
 const BOOT_TIMEOUT_MS = 120_000;
 
@@ -244,19 +246,21 @@ export async function run(opts: RunOptions): Promise<RunResult> {
 
     // What the disk will not hold: /run (a tmpfs), the mount table and kernel
     // settings. Only the run VM can read them, after the script: untrusted.
-    const quick = AbortSignal.timeout(SYNC_TIMEOUT_MS);
+    const quick = AbortSignal.timeout(READ_TIMEOUT_MS);
     const runList = await root(vm, RUN_LIST_SCRIPT, undefined, quick).catch(() => null);
     const kState = await root(vm, KERNEL_STATE_SCRIPT, undefined, quick).catch(() => null);
     const units = await root(vm, UNITS_SCRIPT, undefined, quick).catch(() => null);
     if (units?.exitCode === 0) uAfter = parseUnits(units.stdout);
-    if (runList) runAfter = parseListing(runList.stdout);
+    if (runList) runAfter = parseListing(runList.stdout, ["R"]);
     if (kState?.exitCode === 0) kAfter = parseKernelState(kState.stdout);
     else problems.push("could not read /run and kernel settings after the script");
 
-    // Flush the guest's page cache to the disk. A script that is root can
-    // stop this; then the disk may lack its last changes, and we say so.
-    const flushed = await root(vm, "sync", undefined, AbortSignal.timeout(SYNC_TIMEOUT_MS)).catch(() => null);
-    if (!flushed || flushed.exitCode !== 0) problems.push("the disk could not be flushed before collection: recent changes may be missing");
+    // Flush the guest's page cache to the disk, by the kernel: it freezes
+    // every user task first, so the disk then holds all the guest wrote and
+    // nothing is written after (a sync the guest runs, the script can fake).
+    const flushed = await kt.flush(FLUSH_TIMEOUT_MS);
+    if (flushed === "partial") problems.push("a process would not stop before the disk was flushed: changes it made after may be missing");
+    else if (flushed === "timeout") problems.push("the disk could not be flushed before collection: recent changes may be missing");
   } finally {
     if (drainer) clearInterval(drainer);
     // Stop the machine: nothing the script started survives into collection.
@@ -274,7 +278,9 @@ export async function run(opts: RunOptions): Promise<RunResult> {
     // kw.root=initramfs: this VM's root is the plain image; the run's disk is
     // only mounted at /data, and listed with this VM's own (pristine) tools.
     const after = parseListing((await root(fx, LIST_SCRIPT)).stdout);
-    for (const [path, e] of runAfter) after.set(path, e);
+    // The run VM's /run listing adds what the disk cannot hold; it never
+    // replaces what this machine read.
+    for (const [path, e] of runAfter) if (!after.get(path)?.trusted) after.set(path, e);
     fs = await diffListings(before, after, async (paths) => {
       const out = (await fx.exec("bash", ["-c", LOWER_SCRIPT], { user: "root", input: paths.map((p) => p + "\0").join(""), timeout: 600_000 })).stdout.split("\n");
       return paths.map((_, i): Lower => {

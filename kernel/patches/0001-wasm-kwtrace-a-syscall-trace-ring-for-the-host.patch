@@ -15,24 +15,24 @@ memory by the exported symbol kw_trace. Guest user space cannot see,
 stop or forge it; kw_defconfig turns /dev/mem off so that root cannot
 reach it either.
 ---
- arch/wasm/Kconfig               |   10 +
+ arch/wasm/Kconfig               |   13 +
  arch/wasm/Makefile              |    1 +
  arch/wasm/configs/kw_defconfig  |    2 +
- arch/wasm/include/asm/kwtrace.h |  112 ++++
+ arch/wasm/include/asm/kwtrace.h |  114 ++++
  arch/wasm/kernel/Makefile       |    1 +
- arch/wasm/kernel/kwtrace.c      | 1026 +++++++++++++++++++++++++++++++
+ arch/wasm/kernel/kwtrace.c      | 1060 +++++++++++++++++++++++++++++++
  arch/wasm/kernel/process.c      |    3 +
  arch/wasm/kernel/setup.c        |    2 +
  arch/wasm/kernel/traps.c        |    5 +
- 9 files changed, 1162 insertions(+)
+ 9 files changed, 1201 insertions(+)
  create mode 100644 arch/wasm/include/asm/kwtrace.h
  create mode 100644 arch/wasm/kernel/kwtrace.c
 
 diff --git a/arch/wasm/Kconfig b/arch/wasm/Kconfig
-index ec1eda88f..f184b4256 100644
+index ec1eda88f..b80bd3d6a 100644
 --- a/arch/wasm/Kconfig
 +++ b/arch/wasm/Kconfig
-@@ -73,6 +73,16 @@ config SMP
+@@ -73,6 +73,19 @@ config SMP
  
  # Parking every task on demand (arch/wasm/kernel/park.c, linux/kw_park.h),
  # and the snapshots built on it (kernel.md, Parking).
@@ -40,11 +40,14 @@ index ec1eda88f..f184b4256 100644
 +	bool "Syscall trace ring for the host"
 +	default y
 +	select HAVE_EXIT_THREAD
++	select FREEZER
 +	help
 +	  With kwtrace=<MiB> on the command line, a ring in kernel memory
 +	  that the host reads (the exported symbol kw_trace): a record for
 +	  every syscall that touches files, programs, processes, mounts or
 +	  sockets, and for every task that exits, invisible to the guest.
++	  The host can also have the kernel freeze user space and flush the
++	  disks (the freezer), which nothing in the guest can fake or stop.
 +
  config KW_PARK
  	def_bool y
@@ -73,10 +76,10 @@ index 8d592ed59..759eab02d 100644
 +# CONFIG_DEVMEM is not set
 diff --git a/arch/wasm/include/asm/kwtrace.h b/arch/wasm/include/asm/kwtrace.h
 new file mode 100644
-index 000000000..1c25a0f98
+index 000000000..fa29f6375
 --- /dev/null
 +++ b/arch/wasm/include/asm/kwtrace.h
-@@ -0,0 +1,112 @@
+@@ -0,0 +1,114 @@
 +/* SPDX-License-Identifier: GPL-2.0-only */
 +/*
 + * Syscall trace for the host (kwtrace.c). With kwtrace=<MiB> on the command
@@ -99,7 +102,7 @@ index 000000000..1c25a0f98
 +#include <linux/types.h>
 +
 +/* The layout below; the host refuses another. */
-+#define KW_TRACE_VERSION	1
++#define KW_TRACE_VERSION	2
 +
 +/* kw_trace_hdr.type */
 +#define KW_TRACE_PAD		0	/* skip to the start of the ring */
@@ -170,7 +173,9 @@ index 000000000..1c25a0f98
 +	u64 tail;	/* host: bytes read */
 +	u64 lost;	/* records dropped: no room even after a yield, or no memory */
 +	u64 records;	/* records written */
-+	u32 _pad1[4];
++	u32 flush;	/* host: 1 asks to stop user space and flush the disks */
++	u32 flushed;	/* kernel: 1 flushed, 2 flushed but user space would not stop */
++	u32 _pad1[2];
 +};
 +
 +extern struct kw_trace kw_trace;
@@ -203,10 +208,10 @@ index b772b6c7a..bd2ad0e15 100644
  obj-y += reboot.o
 diff --git a/arch/wasm/kernel/kwtrace.c b/arch/wasm/kernel/kwtrace.c
 new file mode 100644
-index 000000000..2236736a1
+index 000000000..b4482f24c
 --- /dev/null
 +++ b/arch/wasm/kernel/kwtrace.c
-@@ -0,0 +1,1026 @@
+@@ -0,0 +1,1060 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Syscall trace for the host (asm/kwtrace.h): one record per syscall of
@@ -249,9 +254,12 @@ index 000000000..2236736a1
 +#include <linux/file.h>
 +#include <linux/fs.h>
 +#include <linux/fs_struct.h>
++#include <linux/freezer.h>
 +#include <linux/init.h>
++#include <linux/kthread.h>
 +#include <linux/log2.h>
 +#include <linux/memblock.h>
++#include <linux/delay.h>
 +#include <linux/mm.h>
 +#include <linux/namei.h>
 +#include <linux/pid.h>
@@ -262,6 +270,7 @@ index 000000000..2236736a1
 +#include <linux/socket.h>
 +#include <linux/spinlock.h>
 +#include <linux/string.h>
++#include <linux/syscalls.h>
 +#include <linux/timekeeping.h>
 +#include <linux/uio.h>
 +#include <linux/un.h>
@@ -1233,6 +1242,36 @@ index 000000000..2236736a1
 +	e.group_dead = !atomic_read(&tsk->signal->live);
 +	kwt_commit(&e, sizeof(e), true);
 +}
++
++/*
++ * The host's flush. After a run the disk must hold everything the guest
++ * wrote, but anything the guest runs to flush it (sync, the shell) is the
++ * script's to replace, and the script could keep writing after it. So the
++ * host asks here (kw_trace.flush): this thread freezes every user task, then
++ * syncs, then answers in kw_trace.flushed. It is the kernel's own thread,
++ * so no signal stops it; a task that will not freeze (stuck in the kernel)
++ * makes freeze_processes() give up after 20 s, and the host is told.
++ */
++static int kwt_flusher(void *unused)
++{
++	int err;
++
++	while (!READ_ONCE(kw_trace.flush))
++		msleep(50);
++	err = freeze_processes();
++	ksys_sync();
++	WRITE_ONCE(kw_trace.flushed, err ? 2 : 1);
++	return 0;
++}
++
++static int __init kwt_flusher_init(void)
++{
++	if (kw_trace.size)
++		kthread_run(kwt_flusher, NULL, "kwflush");
++	return 0;
++}
++late_initcall(kwt_flusher_init);
++
 diff --git a/arch/wasm/kernel/process.c b/arch/wasm/kernel/process.c
 index 1a63b4ef8..2d1a9417f 100644
 --- a/arch/wasm/kernel/process.c
