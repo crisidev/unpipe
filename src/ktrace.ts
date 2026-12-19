@@ -3,7 +3,7 @@
 // syscall outside its hot list into a ring in kernel memory; the host finds
 // the ring by the exported symbol kw_trace and drains it. Guest user space
 // cannot see it, stop it or write to it.
-import type { Proc, Trace } from "./trace.ts";
+import { type Proc, SIGNALS, type Trace } from "./trace.ts";
 
 // struct kw_trace (asm/kwtrace.h)
 const VERSION = 2;
@@ -86,9 +86,6 @@ const NAMES: Record<number, string> = {
 };
 
 const O_WRONLY = 1, O_RDWR = 2, O_CREAT = 0o100, O_TRUNC = 0o1000;
-const SIGNALS = ["", "SIGHUP", "SIGINT", "SIGQUIT", "SIGILL", "SIGTRAP", "SIGABRT", "SIGBUS", "SIGFPE", "SIGKILL", "SIGUSR1",
-  "SIGSEGV", "SIGUSR2", "SIGPIPE", "SIGALRM", "SIGTERM", "SIGSTKFLT", "SIGCHLD", "SIGCONT", "SIGSTOP", "SIGTSTP",
-  "SIGTTIN", "SIGTTOU", "SIGURG", "SIGXCPU", "SIGXFSZ", "SIGVTALRM", "SIGPROF", "SIGWINCH", "SIGIO", "SIGPWR", "SIGSYS"];
 
 /** What createKernel's low-level Kernel offers (vm.kernel). */
 export interface TracedKernel {
@@ -103,28 +100,27 @@ interface Fields {
 const dec = new TextDecoder();
 const str = (b?: Uint8Array) => (b ? dec.decode(b) : undefined);
 
-/** A recorded syscall the Trace model has no place for (mounts, credentials, signals...). */
-const OTHER_MAX = 100_000;
-
-export interface OtherOp {
-  pid: number;
-  t: string;
-  name: string;
-  ret: number;
-  args: string[];
-  paths: string[];
-}
+/**
+ * The calls kept in trace.calls (the kernel records every call outside its
+ * hot list; the rest only feed the file, process and network models).
+ */
+const NOTABLE = new Set([
+  "mount", "umount2", "fsopen", "move_mount", "fsmount", "pivot_root", "chroot", "fchroot",
+  "ptrace", "process_vm_writev", "pidfd_getfd", "kill", "tkill", "tgkill",
+  "init_module", "finit_module", "delete_module", "kexec_load", "kexec_file_load", "bpf",
+  "settimeofday", "clock_settime", "reboot", "sethostname", "setdomainname", "syslog",
+  "swapon", "swapoff", "unshare", "setns",
+]);
+/** clone(2) flags that make namespaces. */
+const CLONE_NEW = 0x80n | 0x20000n | 0x02000000n | 0x04000000n | 0x08000000n | 0x10000000n | 0x20000000n | 0x40000000n;
 
 export class KernelTrace {
-  readonly trace: Trace & { other: OtherOp[]; counts: Map<string, number> } = {
+  readonly trace: Trace = {
     procs: new Map(),
     files: [],
     connects: [],
-    other: [],
-    counts: new Map(),
+    calls: [],
   };
-  /** Records past OTHER_MAX, counted in trace.counts but not kept. */
-  otherDropped = 0;
   /** Records the kernel dropped (ring full after a yield, or no memory). */
   lost = 0;
   /** Records with a field cut short. */
@@ -296,7 +292,8 @@ export class KernelTrace {
     const fdpath = str(f1(F.FDPATH));
     const ok = ret >= 0;
     const name = NAMES[nr] ?? `syscall_${nr}`;
-    this.trace.counts.set(name, (this.trace.counts.get(name) ?? 0) + 1);
+    const call = (callArgs = args) =>
+      this.trace.calls.push({ pid: tid, t, name, ret, args: callArgs, path, path2, fdpath, strs: (fields[F.STR] ?? []).map((b) => dec.decode(b)) });
     const mode = (m: bigint) => `0${(Number(m) & 0o7777).toString(8)}`;
     const push = (op: Trace["files"][number]["op"], file: string | undefined, extra: { from?: string; mode?: string } = {}) => {
       if (!ok) return;
@@ -307,6 +304,11 @@ export class KernelTrace {
     switch (name) {
       case "clone":
       case "clone3": {
+        // A clone that makes namespaces is kept as a call too (clone3's
+        // flags are in its struct: the kernel records them).
+        const fl = name === "clone3" ? f1(F.FLAGS) : undefined;
+        const cflags = fl && fl.length >= 8 ? new DataView(fl.buffer, fl.byteOffset, 8).getBigUint64(0, true) : name === "clone" ? args[0] : 0n;
+        if (cflags & CLONE_NEW) call([cflags, ...args.slice(1)]);
         const child = f1(F.CHILD);
         if (!ok || !child || child.length < 8) return;
         const cv = new DataView(child.buffer, child.byteOffset, 8);
@@ -346,6 +348,12 @@ export class KernelTrace {
         return;
       case "mkdirat":
         push("mkdir", path, { mode: mode(args[2]) });
+        return;
+      case "utimensat":
+        // Setting a file's times (touch, systemd's touch(): O_PATH, then
+        // futimens): the change the diff sees as new content. The kernel
+        // records the fd's path when there is no pathname.
+        push("touch", path);
         return;
       case "mknodat":
         push("create", path, { mode: mode(args[2]) });
@@ -393,22 +401,7 @@ export class KernelTrace {
       case "fchdir":
         return;
       default:
-        // The kernel records every call outside its hot list: keep the
-        // first OTHER_MAX whole, count them all.
-        if (this.trace.other.length >= OTHER_MAX) {
-          this.otherDropped++;
-          return;
-        }
-        this.trace.other.push({
-          pid: tid,
-          t,
-          name,
-          ret,
-          args: args.map((x) => `0x${x.toString(16)}`),
-          paths: [path, path2, fdpath, str(f1(F.TARGET)), ...(fields[F.STR] ?? []).map((b) => dec.decode(b))].filter(
-            (x): x is string => x !== undefined,
-          ),
-        });
+        if (NOTABLE.has(name)) call();
     }
   }
 }

@@ -20,7 +20,7 @@ export interface Proc {
 export interface FileOp {
   pid: number;
   t: string;
-  op: "write" | "create" | "unlink" | "rename" | "mkdir" | "symlink" | "link" | "chmod" | "chown";
+  op: "write" | "create" | "unlink" | "rename" | "mkdir" | "symlink" | "link" | "chmod" | "chown" | "touch";
   path: string;
   /** rename/link: the source; symlink: the target. */
   from?: string;
@@ -37,10 +37,30 @@ export interface ConnectOp {
   result: string;
 }
 
+/**
+ * A recorded syscall a finding reads, kept whole: mounts and root changes,
+ * other processes (ptrace, signals), kernel code, the clock, power, the host
+ * name, the kernel log, swap, namespaces. Failed ones too: this kernel lacks
+ * modules and kexec, a real one would not.
+ */
+export interface Call {
+  pid: number;
+  t: string;
+  name: string;
+  ret: number;
+  args: bigint[];
+  path?: string;
+  path2?: string;
+  fdpath?: string;
+  /** The call's recorded strings, in order (mount: source, then type). */
+  strs: string[];
+}
+
 export interface Trace {
   procs: Map<number, Proc>;
   files: FileOp[];
   connects: ConnectOp[];
+  calls: Call[];
   /** The script's shell: the process that exec'd with the run's marker. */
   root?: number;
 }
@@ -55,3 +75,8 @@ export function procExe(trace: Trace, pid: number | undefined): string | undefin
   }
   return undefined;
 }
+
+/** Signal names by number (arm64: asm-generic signal.h). */
+export const SIGNALS = ["", "SIGHUP", "SIGINT", "SIGQUIT", "SIGILL", "SIGTRAP", "SIGABRT", "SIGBUS", "SIGFPE", "SIGKILL", "SIGUSR1",
+  "SIGSEGV", "SIGUSR2", "SIGPIPE", "SIGALRM", "SIGTERM", "SIGSTKFLT", "SIGCHLD", "SIGCONT", "SIGSTOP", "SIGTSTP",
+  "SIGTTIN", "SIGTTOU", "SIGURG", "SIGXCPU", "SIGXFSZ", "SIGVTALRM", "SIGPROF", "SIGWINCH", "SIGIO", "SIGPWR", "SIGSYS"];

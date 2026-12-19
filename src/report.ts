@@ -1,7 +1,7 @@
 // The report: what ran, what changed, where it connected, and what stands out.
 import { type Change, runNoise } from "./fsdiff.ts";
 import type { Connection, Lookup } from "./net.ts";
-import { procExe } from "./trace.ts";
+import { type Call, procExe, SIGNALS as SIGNAL_NAMES } from "./trace.ts";
 import type { RunResult } from "./vm.ts";
 
 export const SCHEMA = 1;
@@ -56,6 +56,24 @@ const HOME = "/home/user";
 // Guest-controlled text (paths, argv, host names) never reaches the terminal
 // raw: control characters become \xNN, so a script cannot forge report lines.
 const CONTROL = /[\x00-\x1f\x7f-\x9f]/;
+
+// Decoding recorded calls (include/uapi/linux: mount.h, ptrace.h, reboot.h, sched.h; syslog(2)).
+const ERRNO: Record<number, string> = {
+  1: "EPERM", 2: "ENOENT", 3: "ESRCH", 9: "EBADF", 13: "EACCES", 14: "EFAULT", 16: "EBUSY", 17: "EEXIST",
+  19: "ENODEV", 20: "ENOTDIR", 22: "EINVAL", 38: "ENOSYS", 95: "EOPNOTSUPP",
+};
+const MS_REMOUNT = 0x20, MS_BIND = 0x1000, MS_MOVE = 0x2000;
+const MS_PROPAGATION = (1 << 17) | (1 << 18) | (1 << 19) | (1 << 20);
+const PTRACE: Record<number, string> = {
+  4: "POKETEXT", 5: "POKEDATA", 6: "POKEUSER", 13: "SETREGS", 15: "SETFPREGS", 16: "ATTACH", 0x4205: "SETREGSET", 0x4206: "SEIZE",
+};
+const REBOOT: Record<number, string> = {
+  0x01234567: "RESTART", 0xcdef0123: "HALT", 0x4321fedc: "POWER_OFF", 0xa1b2c3d4: "RESTART2", 0x45584543: "KEXEC", 0xd000fce2: "SW_SUSPEND",
+};
+const SYSLOG: Record<number, string> = { 4: "syslog READ_CLEAR", 5: "syslog CLEAR", 6: "syslog CONSOLE_OFF", 8: "syslog CONSOLE_LEVEL" };
+const CLONE_NS: Record<string, bigint> = {
+  mnt: 0x20000n, cgroup: 0x02000000n, uts: 0x04000000n, ipc: 0x08000000n, user: 0x10000000n, pid: 0x20000000n, net: 0x40000000n, time: 0x80n,
+};
 export const esc = (s: string) => s.replace(/[\x00-\x1f\x7f-\x9f]/g, (ch) => `\\x${ch.charCodeAt(0).toString(16).padStart(2, "0")}`);
 const tail = (s: string, n = 8000) => (s.length > n ? `…${s.slice(-n)}` : s);
 
@@ -106,8 +124,9 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
   const processes = [...trace.procs.values()].filter((p) => !p.thread && p.execs.length).map((p) => proc(p.pid));
 
   // Who changed each path, from the trace. Content changes (writes, creates,
-  // renames, links, deletions) and metadata changes (chmod, chown) are kept
-  // apart: a traced chmod must not take the credit for an untraced write.
+  // renames, links, deletions, and times set: a new mtime is what the diff
+  // calls new content) and metadata changes (chmod, chown) are kept apart: a
+  // traced chmod must not take the credit for an untraced write.
   const contentBy = new Map<string, string>();
   const metaBy = new Map<string, string>();
   // Files the trace saw made, under the names they have at the end.
@@ -178,23 +197,213 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
   // /proc), or to sysfs; and any change in the values read after the run.
   // systemd (PID 1) writing cgroupfs is it placing services, the script's
   // or not: its units are reported on their own.
+  // PID 1 is left out of some findings (it places, mounts and signals the
+  // services it runs, which the units diff reports), but only while it runs
+  // the program it booted with: a script can replace systemd and have it
+  // re-execute (daemon-reexec), and from then on PID 1 is the script's.
+  const pid1 = trace.procs.get(1);
+  const reexec = pid1?.execs[0] ? Number(pid1.execs[0].t) : Infinity;
+  add(
+    "warn",
+    "exec.pid1",
+    "makes the service manager (pid 1) run a new program: what it does after is reported",
+    (pid1?.execs ?? []).map((e) => esc(e.argv.join(" ") || e.path)),
+  );
+  // systemd itself, at time t: PID 1, or a process it forked for a service
+  // that has not exec'd its program yet (its sandbox setup), before any re-exec.
+  const bySystemd = (pid: number, t: string) => {
+    if (Number(t) >= reexec) return false;
+    if (pid === 1) return true;
+    const p = trace.procs.get(pid);
+    return !!p && p.ppid === 1 && p.exe === undefined && !p.execs.some((e) => Number(e.t) <= Number(t));
+  };
   const SYSCTL = /(^|\/)sys\/(kernel|vm|fs|net|dev|abi|user|debug)\/|^\/sys\//;
   // Writing cgroup.procs or cgroup.threads moves a process (container
   // runtimes place their own): not a setting.
-  const serviceManager = (f: { pid: number; path: string }) =>
-    (f.pid === 1 && f.path.startsWith("/sys/fs/cgroup/")) || /^\/sys\/fs\/cgroup\/(.+\/)?cgroup\.(procs|threads)$/.test(f.path);
+  // Writing a pressure file registers a PSI monitor (systemd, sd-event): not a setting either.
+  const serviceManager = (f: { pid: number; t: string; path: string }) =>
+    (bySystemd(f.pid, f.t) && f.path.startsWith("/sys/fs/cgroup/")) ||
+    /^\/sys\/fs\/cgroup\/(.+\/)?(cgroup\.(procs|threads)|(cpu|memory|io|irq)\.pressure)$|^\/proc\/pressure\//.test(f.path);
   add("warn", "kernel.tunables", "changes kernel settings", [
     ...new Set(
       trace.files.filter((f) => (f.op === "write" || f.op === "create") && SYSCTL.test(f.path) && !serviceManager(f)).map((f) => f.path),
     ),
     ...(r.runtime?.tunables ?? []).map((t) => `${t.name}: ${JSON.stringify(t.before)} → ${JSON.stringify(t.after)} (read in the run VM)`),
   ]);
+  // What the kernel recorded (calls the script cannot hide), systemd's own
+  // left out (bySystemd).
+  const calls = trace.calls.filter((c) => !bySystemd(c.pid, c.t));
+  // The program a process ran at time t: its last exec by then, else what it
+  // ran when the recording began, else its parent's (a fork, before exec).
+  const exeAt = (pid: number, t: string) => {
+    for (let p = trace.procs.get(pid), n = 0; p && n < 64; p = p.ppid !== undefined ? trace.procs.get(p.ppid) : undefined, n++) {
+      const e = p.execs.filter((x) => Number(x.t) <= Number(t)).at(-1);
+      if (e) return e.path;
+      if (p.exe) return p.exe;
+    }
+    return undefined;
+  };
+  const who = (pid: number, t?: string) => `${((t ? exeAt(pid, t) : procExe(trace, pid)) ?? "?").split("/").pop()} (pid ${pid})`;
+  const failed = (c: Call) => (c.ret < 0 ? ` (failed: ${ERRNO[-c.ret] ?? `error ${-c.ret}`})` : "");
+  const line = (c: Call, what: string) => esc(`${what}${failed(c)} ← ${who(c.pid, c.t)}`);
+  const callsTo = (names: string[], what: (c: Call) => string | undefined) =>
+    calls.flatMap((c) => {
+      if (!names.includes(c.name)) return [];
+      const w = what(c);
+      return w === undefined ? [] : [line(c, w)];
+    });
+  // Whether pid is under (or is) ancestor: a debugger on its own child, a
+  // shell killing its own job, is no finding.
+  const under = (pid: number, ancestor: number) => {
+    for (let p = trace.procs.get(pid), n = 0; p && n < 64; p = p.ppid !== undefined ? trace.procs.get(p.ppid) : undefined, n++)
+      if (p.pid === ancestor) return true;
+    return false;
+  };
+  const tgidOf = (pid: number) => {
+    let p = trace.procs.get(pid);
+    for (let n = 0; p?.thread && p.ppid !== undefined && n < 64; n++) p = trace.procs.get(p.ppid);
+    return p?.pid ?? pid;
+  };
+  const procName = (pid: number) => (trace.procs.has(pid) ? who(pid) : `pid ${pid}`);
+  const foreign = (c: Call, pid: number) => pid > 0 && !under(pid, tgidOf(c.pid));
+
+  // The new mount API: fsopen names the type, move_mount attaches what
+  // fsmount made (from an fd: MOVE_MOUNT_F_EMPTY_PATH).
+  const fsType = new Map<number, string>();
+  type MountEvent = { c: Call; what: string; target?: string; umount?: boolean; again?: boolean };
+  const events: MountEvent[] = [];
+  for (const c of calls) {
+    const ev = (what: string, extra: Partial<MountEvent> = {}) => events.push({ c, what, ...extra });
+    switch (c.name) {
+      case "fsopen":
+        if (c.strs[0]) fsType.set(c.pid, c.strs[0]);
+        break;
+      case "mount": {
+        // The kernel records source and type only where the pointer is set.
+        const src = c.args[0] ? c.strs[0] : undefined;
+        const fstype = c.args[2] ? c.strs[c.args[0] ? 1 : 0] : undefined;
+        const fl = Number(c.args[3] & 0xffffffffn);
+        // Propagation alone (private, slave, shared) mounts nothing.
+        if (fl & MS_PROPAGATION && !(fl & (MS_BIND | MS_MOVE | MS_REMOUNT))) break;
+        const kind = fl & MS_BIND ? `bind${src ? ` ${src}` : ""}` : fl & MS_MOVE ? `move ${src ?? "?"}` : fl & MS_REMOUNT ? "remount" : `${fstype ?? "?"}${src && src !== fstype ? ` (${src})` : ""}`;
+        ev(`mount ${kind} on ${c.path ?? "?"}`, { target: c.path });
+        break;
+      }
+      case "umount2":
+        // EINVAL: not a mount point (a cleanup that found nothing mounted).
+        if (c.ret !== -22) ev(`umount ${c.path ?? "?"}`, { target: c.path, umount: true });
+        break;
+      case "move_mount":
+        if (c.args[4] & 4n) ev(`mount ${fsType.get(c.pid) ?? "?"} on ${c.path2 ?? "?"}`, { target: c.path2 });
+        else ev(`move_mount ${c.path ?? "?"} → ${c.path2 ?? "?"}`, { target: c.path2 });
+        break;
+      case "pivot_root":
+        ev(`pivot_root ${c.path ?? "?"} (old root at ${c.path2 ?? "?"})`);
+        break;
+      case "chroot":
+        ev(`chroot ${c.path ?? "?"}`);
+        break;
+      case "fchroot":
+        ev("fchroot");
+        break;
+    }
+  }
+  // A mount unmounted again (a runtime probing what the kernel supports, or
+  // a script hiding what it mounted) is one line: the unmount folds into it.
+  const shown: MountEvent[] = [];
+  for (const e of events) {
+    if (e.umount && e.c.ret >= 0) {
+      const m = shown.findLast((x) => !x.umount && !x.again && x.c.ret >= 0 && x.target === e.target);
+      if (m) {
+        m.again = true;
+        continue;
+      }
+    }
+    shown.push(e);
+  }
+  // Three or more lines alike but for their numbers (temp dirs, pids):
+  // the first, and how many more.
+  const alike = new Map<string, string[]>();
+  for (const e of shown) {
+    const l = line(e.c, e.what + (e.again ? " (unmounted again)" : ""));
+    const key = l.replace(/\d+/g, "#");
+    alike.set(key, [...(alike.get(key) ?? []), l]);
+  }
+  const mounts = [...alike.values()].flatMap((ls) => (ls.length >= 3 ? [`${ls[0]} (and ${ls.length - 1} more like it)`] : ls));
+  // The run VM's mount table, for mounts the trace has no call for.
+  const mounted = new Set(calls.filter((c) => c.ret >= 0 && (c.name === "mount" || c.name === "move_mount")).map((c) => (c.name === "mount" ? c.path : c.path2)));
+  add("warn", "runtime.mounts", "mounts file systems or changes its root (what a mount holds is not in the file diff)", [
+    ...mounts,
+    ...(r.runtime?.mountsAdded ?? []).filter((m) => !mounted.has(m.point)).map((m) => `${m.fstype} on ${m.point} (read in the run VM)`),
+  ]);
   add(
     "warn",
-    "runtime.mounts",
-    "mounts file systems (their contents are not in the file diff)",
-    (r.runtime?.mountsAdded ?? []).map((m) => `${m.fstype} on ${m.point} (read in the run VM)`),
+    "process.control",
+    "controls or writes into processes it did not start (ptrace, process_vm_writev, pidfd_getfd)",
+    callsTo(["ptrace", "process_vm_writev", "pidfd_getfd"], (c) => {
+      if (c.name === "pidfd_getfd") return "pidfd_getfd (takes a file from another process)";
+      if (c.name === "process_vm_writev") return foreign(c, Number(c.args[0])) ? `process_vm_writev into ${procName(Number(c.args[0]))}` : undefined;
+      const req = PTRACE[Number(c.args[0])];
+      const pid = Number(c.args[1]);
+      return req && foreign(c, pid) ? `ptrace ${req} ${procName(pid)}` : undefined;
+    }),
   );
+  add(
+    "notice",
+    "process.signals",
+    "signals processes it did not start",
+    callsTo(["kill", "tkill", "tgkill"], (c) => {
+      const [pid, sig] = c.name === "tgkill" ? [Number(BigInt.asIntN(32, c.args[0])), Number(c.args[2])] : [Number(BigInt.asIntN(32, c.args[0])), Number(c.args[1])];
+      if (!sig) return undefined; // signal 0: a liveness check
+      const name = SIGNAL_NAMES[sig] ?? `signal ${sig}`;
+      if (c.name === "kill" && pid === -1) return `kill ${name} to every process`;
+      return foreign(c, c.name === "tkill" ? tgidOf(pid) : pid) ? `${c.name} ${name} ${procName(pid)}` : undefined;
+    }),
+  );
+  add(
+    "warn",
+    "kernel.code",
+    "loads or unloads kernel code (modules, kexec; this kernel has neither, so it fails here)",
+    callsTo(["init_module", "finit_module", "delete_module", "kexec_load", "kexec_file_load"], (c) =>
+      c.name === "finit_module" ? `finit_module ${c.fdpath ?? "?"}` : c.name === "delete_module" ? `delete_module ${c.strs[0] ?? "?"}` : c.name,
+    ),
+  );
+  add("notice", "kernel.bpf", "loads eBPF programs", callsTo(["bpf"], (c) => (c.args[0] === 5n ? "bpf PROG_LOAD" : undefined)));
+  add(
+    "warn",
+    "system.clock",
+    "sets the system clock",
+    callsTo(["settimeofday", "clock_settime"], (c) => (c.name === "clock_settime" || c.args[0] !== 0n ? c.name : undefined)),
+  );
+  add(
+    "warn",
+    "system.power",
+    "reboots or powers off the machine",
+    callsTo(["reboot"], (c) => {
+      const cmd = Number(c.args[2] & 0xffffffffn);
+      return cmd === 0 || cmd === 0x89abcdef ? undefined : `reboot ${REBOOT[cmd] ?? `0x${cmd.toString(16)}`}`;
+    }),
+  );
+  add("notice", "system.hostname", "changes the host name", callsTo(["sethostname", "setdomainname"], (c) => c.name));
+  add(
+    "notice",
+    "kernel.log",
+    "clears or silences the kernel log",
+    callsTo(["syslog"], (c) => SYSLOG[Number(c.args[0])]),
+  );
+  add("info", "system.swap", "adds or removes swap", callsTo(["swapon", "swapoff"], (c) => c.name));
+  add("notice", "process.setns", "enters other namespaces (setns)", callsTo(["setns"], (c) => `setns ${c.fdpath ?? "?"}`));
+  // Namespaces made (container runtimes, sandboxed services): one line per
+  // program and kind.
+  const nsMade = new Map<string, number>();
+  for (const c of calls)
+    if ((c.name === "unshare" || c.name === "clone" || c.name === "clone3") && c.ret >= 0) {
+      const kinds = Object.entries(CLONE_NS).filter(([, bit]) => c.args[0] & bit).map(([n]) => n);
+      if (!kinds.length) continue;
+      const k = esc(`${(exeAt(c.pid, c.t) ?? "?").split("/").pop()}: ${c.name} ${kinds.join(",")}`);
+      nsMade.set(k, (nsMade.get(k) ?? 0) + 1);
+    }
+  add("info", "process.namespaces", "makes namespaces (containers, sandboxed services)", [...nsMade].map(([k, n]) => (n > 1 ? `${k} ×${n}` : k)));
   // The kernel traces the whole machine, so a change it cannot attribute
   // raced past a recorded path (another thread rewrote it between the
   // kernel's copy and ours), or came after the recording ended (a service

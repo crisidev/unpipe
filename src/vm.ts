@@ -314,8 +314,6 @@ export async function run(opts: RunOptions): Promise<RunResult> {
   if (kt.lost) problems.push(`the kernel dropped ${kt.lost} trace records (its ring was full)`);
   if (kt.truncated) problems.push(`${kt.truncated} trace records were cut short (a path or argv too long to record whole)`);
   if (kt.unresolved) problems.push(`${kt.unresolved} file changes were recorded without a path`);
-  // kt.otherDropped is no problem: records the report interprets (files,
-  // execs, connections) are never capped, and every call is still counted.
 
   return {
     trace,
