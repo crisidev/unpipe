@@ -34,6 +34,7 @@ export interface Report {
     exitCode?: number;
     signal?: string;
     timedOut: boolean;
+    stopped?: string;
     leftovers: ProcessReport[];
     integrity: { complete: boolean; problems: string[] };
   };
@@ -379,10 +380,12 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
         const [pid, sig] =
           c.name === "tgkill" || c.name === "rt_tgsigqueueinfo" ? [i32(c.args[0]), Number(c.args[2])]
           : c.name === "tkill" ? [tgidOf(i32(c.args[0])), Number(c.args[1])]
-          : c.name === "pidfd_send_signal" ? [c.target ?? 0, Number(c.args[1])]
+          : c.name === "pidfd_send_signal" ? [c.target ?? NaN, Number(c.args[1])]
           : [i32(c.args[0]), Number(c.args[1])];
         if (!sig || pid === 0) return undefined; // signal 0: a liveness check; pid 0: its own process group
         const name = SIGNAL_NAMES[sig] ?? `signal ${sig}`;
+        // A pidfd the kernel could not name a process for: still a signal sent.
+        if (Number.isNaN(pid)) return bySystemd(c.pid, c.t) ? undefined : `${c.name} ${name} to an unknown process`;
         if (pid === -1) return `${c.name} ${name} to every process`;
         // systemd signals for units: only processes that were running before
         // the script (a script can ask systemd to kill or restart them).
@@ -551,6 +554,7 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
   if (r.integrity.complete)
     add("warn", "process.leftover", "leaves processes running after it exits", leftovers.map((p) => `${p.exe ?? "?"} (pid ${p.pid})`));
   add("warn", "run.incomplete", "the recording is incomplete: results may be missing (or tampered with)", r.integrity.problems);
+  if (r.stopped) add("warn", "run.stopped", "stops the machine (power off, reboot or a kernel crash): the run ended there", [`the machine ${r.stopped}`]);
   if (r.timedOut) add("notice", "run.timeout", "did not finish before the timeout", [`${Math.round(r.durationMs / 1000)} s`]);
 
   const order: Record<Severity, number> = { warn: 0, notice: 1, info: 2 };
@@ -561,7 +565,7 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
     schema: SCHEMA,
     script: { source: meta.source, url: meta.url, sha256: meta.sha256, size: meta.size, shell: meta.shell, args: meta.args },
     environment: { arch: "aarch64", image: r.image, user: "user" },
-    run: { durationMs: r.durationMs, exitCode: r.exitCode, signal: r.signal, timedOut: r.timedOut, leftovers, integrity: r.integrity },
+    run: { durationMs: r.durationMs, exitCode: r.exitCode, signal: r.signal, timedOut: r.timedOut, stopped: r.stopped, leftovers, integrity: r.integrity },
     processes,
     files: { created, modified, deleted, transient },
     network: { lookups: r.lookups, connections: r.connections },
@@ -597,7 +601,7 @@ export function renderReport(rep: Report): string {
   out.push(bold(`unpipe report`) + dim(`  ${esc(s.url ?? s.source)}`));
   out.push(dim(`  sha256 ${s.sha256}  ${s.size} bytes  ${s.shell}  ${rep.environment.arch} ${rep.environment.image}`));
   const r = rep.run;
-  const status = r.timedOut ? yellow("timed out") : r.signal ? red(`killed by ${r.signal}`) : r.exitCode === 0 ? green("exit 0") : red(`exit ${r.exitCode ?? "?"}`);
+  const status = r.stopped ? red(`machine ${r.stopped}`) : r.timedOut ? yellow("timed out") : r.signal ? red(`killed by ${r.signal}`) : r.exitCode === 0 ? green("exit 0") : red(`exit ${r.exitCode ?? "?"}`);
   out.push(`  ${status} after ${(r.durationMs / 1000).toFixed(1)} s, ${rep.processes.length} programs run`);
   out.push("");
 

@@ -133,8 +133,9 @@ let
       export KBUILD_BUILD_VERSION=${buildId}
       export KBUILD_BUILD_TIMESTAMP="Thu Dec 11 01:36:46 UTC 2026"
       make "''${makeFlags[@]}" kw_defconfig kw_unpipe.config
-      # Kconfig drops an option whose dependencies are not met without a word.
-      grep '^CONFIG_' arch/wasm/configs/kw_unpipe.config | while read -r opt; do
+      # Kconfig drops an option whose dependencies are not met without a word
+      # (and an option turned off must stay off).
+      grep -E '^(CONFIG_|# CONFIG_[A-Z0-9_]+ is not set$)' arch/wasm/configs/kw_unpipe.config | while read -r opt; do
         grep -qx "$opt" out/.config || { echo "kw_unpipe.config: $opt did not take" >&2; exit 1; }
       done
       runHook postConfigure

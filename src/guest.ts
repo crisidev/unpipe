@@ -104,6 +104,10 @@ apt-get -qq install -y --no-install-recommends systemd systemd-sysv kmod >/dev/n
 apt-get -qq clean
 cp -p /usr/local/sbin/kw-init /usr/local/sbin/kw-init.sysv
 install -m 755 /run/unpipe-base/kw-init /usr/local/sbin/kw-init
+# unkernel's halt, poweroff and reboot ask its own init (SIGUSR1 to PID 1)
+# and shadow systemd's: a script's poweroff must do what it would on a
+# real machine.
+rm -f /usr/local/sbin/halt /usr/local/sbin/poweroff /usr/local/sbin/reboot
 install -m 644 /run/unpipe-base/kw-net.service /run/unpipe-base/kwtty.service /etc/systemd/system/
 install -d /etc/systemd/journald.conf.d
 install -m 644 /run/unpipe-base/journald.conf /etc/systemd/journald.conf.d/unpipe.conf

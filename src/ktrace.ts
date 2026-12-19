@@ -127,7 +127,7 @@ export class KernelTrace {
   };
   /** Calls past CALLS_PER_NAME, not kept. */
   callsDropped = 0;
-  readonly #callCounts = new Map<string, number>();
+  readonly #callKeys = new Map<string, Set<string>>();
   /** Records the kernel dropped (ring full after a yield, or no memory). */
   lost = 0;
   /** Records with a field cut short. */
@@ -300,14 +300,20 @@ export class KernelTrace {
     const ok = ret >= 0;
     const name = NAMES[nr] ?? `syscall_${nr}`;
     const call = (callArgs = args) => {
-      const n = (this.#callCounts.get(name) ?? 0) + 1;
-      this.#callCounts.set(name, n);
-      if (n > CALLS_PER_NAME) {
+      const pidf = f1(F.PID);
+      const target = pidf && pidf.length >= 4 ? new DataView(pidf.buffer, pidf.byteOffset, 4).getInt32(0, true) : undefined;
+      // An exact repeat (same caller, arguments, paths, target, result) adds
+      // nothing: dropped, so a flood of one call cannot push out another.
+      // Distinct calls past the cap are dropped and make the run incomplete.
+      const keys = this.#callKeys.get(name) ?? new Set<string>();
+      this.#callKeys.set(name, keys);
+      const key = [tid, ret, ...callArgs, path, path2, fdpath, target, ...(fields[F.STR] ?? []).map((b) => dec.decode(b))].join("\0");
+      if (keys.has(key)) return;
+      if (keys.size >= CALLS_PER_NAME) {
         this.callsDropped++;
         return;
       }
-      const pidf = f1(F.PID);
-      const target = pidf && pidf.length >= 4 ? new DataView(pidf.buffer, pidf.byteOffset, 4).getInt32(0, true) : undefined;
+      keys.add(key);
       this.trace.calls.push({ pid: tid, t, name, ret, args: callArgs, path, path2, fdpath, target, strs: (fields[F.STR] ?? []).map((b) => dec.decode(b)) });
     };
     const mode = (m: bigint) => `0${(Number(m) & 0o7777).toString(8)}`;

@@ -11,16 +11,16 @@ device filter, keys, bridge netfilter and the iptables-nft matches
 Docker, kube-proxy and flannel use, VXLAN and ufw's limit and LOG. Merged
 over kw_defconfig: make kw_defconfig kw_unpipe.config.
 ---
- arch/wasm/configs/kw_unpipe.config | 25 +++++++++++++++++++++++++
- 1 file changed, 25 insertions(+)
+ arch/wasm/configs/kw_unpipe.config | 28 ++++++++++++++++++++++++++++
+ 1 file changed, 28 insertions(+)
  create mode 100644 arch/wasm/configs/kw_unpipe.config
 
 diff --git a/arch/wasm/configs/kw_unpipe.config b/arch/wasm/configs/kw_unpipe.config
 new file mode 100644
-index 000000000..99b588eb8
+index 000000000..76e7fa520
 --- /dev/null
 +++ b/arch/wasm/configs/kw_unpipe.config
-@@ -0,0 +1,25 @@
+@@ -0,0 +1,28 @@
 +# unpipe's UP kernel: merged over kw_defconfig (make kw_defconfig kw_unpipe.config).
 +# What an install script's services need to start in the throwaway machine:
 +# kw_smp.config's container and Kubernetes set, without what needs SMP. The
@@ -46,3 +46,6 @@ index 000000000..99b588eb8
 +CONFIG_VXLAN=y
 +CONFIG_NFT_LIMIT=y
 +CONFIG_NETFILTER_XT_TARGET_LOG=y
++# And what the script under test must not have: magic SysRq (crash the
++# kernel, kill every process, remount read-only, all from one write).
++# CONFIG_MAGIC_SYSRQ is not set

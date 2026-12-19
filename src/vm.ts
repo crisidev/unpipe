@@ -12,7 +12,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { bundledBoot, createImageFromKwsparse, createKernel, fetchDistro, openDisk } from "unkernel";
-import type { BlockDevice, KernelInstance } from "unkernel";
+import type { BlockDevice, ExitResult, KernelInstance } from "unkernel";
 import {
   DATA_SHM,
   DATA_TMP,
@@ -36,7 +36,7 @@ import type { Connection, Lookup } from "./net.ts";
 import type { Trace } from "./trace.ts";
 
 /** Bump when the base disk's setup changes, to rebuild the cached image. */
-const BASE_RECIPE = "6";
+const BASE_RECIPE = "7";
 const MEMORY_MIB = 2048;
 const HASH_LIMIT = 64 * 1024 * 1024;
 const GUEST_USER = "user";
@@ -128,14 +128,24 @@ async function ensureBase(progress: (m: string) => void) {
   await writeFile(`${manifest}.tmp`, m.stdout);
   await writeFile(`${listing}.tmp`, (await root(vm, LIST_SCRIPT)).stdout);
   // PID 1 is still unkernel's init here, which systemd-sysv's poweroff
-  // cannot ask: the disk is synced, so power off at once.
-  await vm.exec("poweroff", ["-ff"], { user: "root" }).catch(() => {});
-  await vm.exited;
+  // cannot ask (and the setup took away its own): the disk is synced, so
+  // stop the machine.
+  vm.stop();
+  await vm.exited.catch(() => {});
   net.close();
   await rename(tmp, img);
   await rename(`${manifest}.tmp`, manifest);
   await rename(`${listing}.tmp`, listing);
   return load();
+}
+
+const STOPPED = Symbol("stopped");
+
+/** How the kernel exited, in words (unkernel: halt codes 0 power off, 1 halt, 2 restart). */
+function stopReason(x: ExitResult): string {
+  if (x.kind === "halt") return x.code === 2 ? "rebooted" : x.code === 1 ? "halted" : "powered off";
+  if (x.kind === "panic") return "crashed (kernel panic)";
+  return `crashed (${x.kind}${x.reason ? `: ${x.reason}` : ""})`;
 }
 
 export interface RunOptions {
@@ -159,6 +169,8 @@ export interface RunResult {
   exitCode?: number;
   signal?: string;
   timedOut: boolean;
+  /** The machine went away during the run: how (powered off, rebooted, crashed). */
+  stopped?: string;
   durationMs: number;
   /** Processes still alive when unpipe stopped watching. */
   leftovers: number[];
@@ -204,11 +216,21 @@ export async function run(opts: RunOptions): Promise<RunResult> {
   let timedOut = false;
   let durationMs = 0;
   let before: Listing = new Map();
-  let runAfter: Listing = new Map();
+  let runAfter: Listing | undefined;
   let kBefore: KernelState | undefined;
   let kAfter: KernelState | undefined;
   let uBefore: Units | undefined;
   let uAfter: Units | undefined;
+  // The machine going away on its own (the script powered it off, rebooted
+  // it, or crashed the kernel): what was recorded until then still counts.
+  let stopped: string | undefined;
+  let stopping = false;
+  void vm.exited.then(
+    (x) => {
+      if (!stopping) stopped = stopReason(x);
+    },
+    () => {},
+  );
   try {
     // Let systemd finish booting, so its own start-up is not in the diff.
     const boot = await root(vm, "systemctl is-system-running --wait", undefined, AbortSignal.timeout(BOOT_TIMEOUT_MS));
@@ -270,19 +292,28 @@ export async function run(opts: RunOptions): Promise<RunResult> {
       timedOut = true;
       ac.abort();
     }, opts.timeoutMs);
-    r = await root(vm, cmd, undefined, ac.signal).catch((e: unknown) => {
-      if (!timedOut) throw e;
+    r = await root(vm, cmd, undefined, ac.signal).catch(async (e: unknown) => {
+      if (!timedOut) {
+        // Did the machine go? Its exit may settle a moment after the command fails.
+        await Promise.race([vm.exited.catch(() => {}), new Promise((ok) => setTimeout(ok, 2000))]);
+        if (!stopped) throw e;
+      }
       return { stdout: "", stderr: "", exitCode: null, signal: null } as unknown as Awaited<ReturnType<typeof root>>;
     });
     clearTimeout(timer);
     durationMs = Date.now() - t0;
     // Daemons it started go on: keep recording for the grace period.
-    if (!timedOut) await new Promise((ok) => setTimeout(ok, opts.graceMs));
+    if (!timedOut && !stopped) await new Promise((ok) => setTimeout(ok, opts.graceMs));
     clearInterval(drainer);
     kt.drain();
     kt.enable(false);
     kt.drain();
     kt.finish();
+    if (stopped) {
+      // Nothing left to read or flush: the disk holds what reached it.
+      problems.push(`the machine ${stopped} during the run: what had not reached its disk is missing, and /run, the mounts and kernel settings could not be read`);
+      throw STOPPED;
+    }
 
     // What the disk will not hold: /run (a tmpfs), the mount table and kernel
     // settings. Only the run VM can read them, after the script: untrusted.
@@ -301,9 +332,12 @@ export async function run(opts: RunOptions): Promise<RunResult> {
     const flushed = await kt.flush(FLUSH_TIMEOUT_MS);
     if (flushed === "partial") problems.push("a process would not stop before the disk was flushed: changes it made after may be missing");
     else if (flushed === "timeout") problems.push("the disk could not be flushed before collection: recent changes may be missing");
+  } catch (e) {
+    if (e !== STOPPED) throw e;
   } finally {
     if (drainer) clearInterval(drainer);
     // Stop the machine: nothing the script started survives into collection.
+    stopping = true;
     vm.stop();
     await vm.exited.catch(() => {});
   }
@@ -320,7 +354,13 @@ export async function run(opts: RunOptions): Promise<RunResult> {
     const after = parseListing((await root(fx, LIST_SCRIPT)).stdout);
     // The run VM's /run listing adds what the disk cannot hold; it never
     // replaces what this machine read.
-    for (const [path, e] of runAfter) if (!after.get(path)?.trusted) after.set(path, e);
+    if (runAfter) {
+      for (const [path, e] of runAfter) if (!after.get(path)?.trusted) after.set(path, e);
+    } else {
+      // No /run listing after the script (the machine went, or would not
+      // answer): /run is unknown, not deleted.
+      for (const [path, e] of before) if (!e.trusted) before.delete(path);
+    }
     fs = await diffListings(before, after, async (paths) => {
       const out = (await fx.exec("bash", ["-c", LOWER_SCRIPT], { user: "root", input: paths.map((p) => p + "\0").join(""), timeout: 600_000 })).stdout.split("\n");
       return paths.map((_, i): Lower => {
@@ -365,6 +405,7 @@ export async function run(opts: RunOptions): Promise<RunResult> {
     exitCode: rootProc?.exit?.code,
     signal: rootProc?.exit?.signal,
     timedOut,
+    stopped,
     durationMs,
     leftovers,
     image: vm.distro?.image ?? "debian",
