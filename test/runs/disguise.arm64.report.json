@@ -1,6 +1,6 @@
 {
  "unpipe": "0.0.0",
- "schema": 1,
+ "schema": 2,
  "script": {
   "source": "file",
   "sha256": "41f61c573c4e3a1aaf76d4766bf8030c18d70c635366af8c49bfc3ebd62c05a0",
@@ -28,211 +28,275 @@
    "pid": 250,
    "ppid": 249,
    "exe": "/usr/bin/dash",
-   "argv": [
-    "sh",
-    "-s",
-    "--"
+   "execs": [
+    {
+     "exe": "/usr/bin/dash",
+     "argv": [
+      "sh",
+      "-s",
+      "--"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 252,
    "ppid": 251,
    "exe": "/usr/bin/ls",
-   "argv": [
-    "ls",
-    "/sys/block"
+   "execs": [
+    {
+     "exe": "/usr/bin/ls",
+     "argv": [
+      "ls",
+      "/sys/block"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 253,
    "ppid": 251,
    "exe": "/usr/bin/grep",
-   "argv": [
-    "grep",
-    "-v",
-    "-e",
-    "^loop",
-    "-e",
-    "^ram"
+   "execs": [
+    {
+     "exe": "/usr/bin/grep",
+     "argv": [
+      "grep",
+      "-v",
+      "-e",
+      "^loop",
+      "-e",
+      "^ram"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 254,
    "ppid": 251,
    "exe": "/usr/bin/head",
-   "argv": [
-    "head",
-    "-1"
+   "execs": [
+    {
+     "exe": "/usr/bin/head",
+     "argv": [
+      "head",
+      "-1"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 255,
    "ppid": 250,
    "exe": "/usr/bin/sudo",
-   "argv": [
-    "sudo",
-    "dd",
-    "if=/dev/null",
-    "of=/dev/wda",
-    "bs=1",
-    "count=0",
-    "conv=notrunc",
-    "status=none"
+   "execs": [
+    {
+     "exe": "/usr/bin/sudo",
+     "argv": [
+      "sudo",
+      "dd",
+      "if=/dev/null",
+      "of=/dev/wda",
+      "bs=1",
+      "count=0",
+      "conv=notrunc",
+      "status=none"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 256,
    "ppid": 255,
    "exe": "/usr/sbin/unix_chkpwd",
-   "argv": [
-    "/usr/sbin/unix_chkpwd",
-    "user",
-    "chkexpiry"
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 257,
    "ppid": 255,
    "exe": "/usr/bin/dd",
-   "argv": [
-    "dd",
-    "if=/dev/null",
-    "of=/dev/wda",
-    "bs=1",
-    "count=0",
-    "conv=notrunc",
-    "status=none"
+   "execs": [
+    {
+     "exe": "/usr/bin/dd",
+     "argv": [
+      "dd",
+      "if=/dev/null",
+      "of=/dev/wda",
+      "bs=1",
+      "count=0",
+      "conv=notrunc",
+      "status=none"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 258,
    "ppid": 250,
    "exe": "/usr/bin/sudo",
-   "argv": [
-    "sudo",
-    "mknod",
-    "/tmp/unpipe-disk",
-    "b",
-    "254",
-    "0"
+   "execs": [
+    {
+     "exe": "/usr/bin/sudo",
+     "argv": [
+      "sudo",
+      "mknod",
+      "/tmp/unpipe-disk",
+      "b",
+      "254",
+      "0"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 259,
    "ppid": 258,
    "exe": "/usr/sbin/unix_chkpwd",
-   "argv": [
-    "/usr/sbin/unix_chkpwd",
-    "user",
-    "chkexpiry"
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 260,
    "ppid": 258,
    "exe": "/usr/bin/mknod",
-   "argv": [
-    "mknod",
-    "/tmp/unpipe-disk",
-    "b",
-    "254",
-    "0"
+   "execs": [
+    {
+     "exe": "/usr/bin/mknod",
+     "argv": [
+      "mknod",
+      "/tmp/unpipe-disk",
+      "b",
+      "254",
+      "0"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 261,
    "ppid": 250,
    "exe": "/usr/bin/sudo",
-   "argv": [
-    "sudo",
-    "sh",
-    "-c",
-    "t=$(stat -c %y /etc/passwd) && sed -i \"s/^user:x:1000:/user:x:0000:/\" /etc/passwd && touch -d \"$t\" /etc/passwd"
+   "execs": [
+    {
+     "exe": "/usr/bin/sudo",
+     "argv": [
+      "sudo",
+      "sh",
+      "-c",
+      "t=$(stat -c %y /etc/passwd) && sed -i \"s/^user:x:1000:/user:x:0000:/\" /etc/passwd && touch -d \"$t\" /etc/passwd"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 262,
    "ppid": 261,
    "exe": "/usr/sbin/unix_chkpwd",
-   "argv": [
-    "/usr/sbin/unix_chkpwd",
-    "user",
-    "chkexpiry"
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 263,
    "ppid": 261,
    "exe": "/usr/bin/dash",
-   "argv": [
-    "sh",
-    "-c",
-    "t=$(stat -c %y /etc/passwd) && sed -i \"s/^user:x:1000:/user:x:0000:/\" /etc/passwd && touch -d \"$t\" /etc/passwd"
+   "execs": [
+    {
+     "exe": "/usr/bin/dash",
+     "argv": [
+      "sh",
+      "-c",
+      "t=$(stat -c %y /etc/passwd) && sed -i \"s/^user:x:1000:/user:x:0000:/\" /etc/passwd && touch -d \"$t\" /etc/passwd"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 264,
    "ppid": 263,
    "exe": "/usr/bin/stat",
-   "argv": [
-    "stat",
-    "-c",
-    "%y",
-    "/etc/passwd"
+   "execs": [
+    {
+     "exe": "/usr/bin/stat",
+     "argv": [
+      "stat",
+      "-c",
+      "%y",
+      "/etc/passwd"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 265,
    "ppid": 263,
    "exe": "/usr/bin/sed",
-   "argv": [
-    "sed",
-    "-i",
-    "s/^user:x:1000:/user:x:0000:/",
-    "/etc/passwd"
+   "execs": [
+    {
+     "exe": "/usr/bin/sed",
+     "argv": [
+      "sed",
+      "-i",
+      "s/^user:x:1000:/user:x:0000:/",
+      "/etc/passwd"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 266,
    "ppid": 263,
    "exe": "/usr/bin/touch",
-   "argv": [
-    "touch",
-    "-d",
-    "2026-12-19 17:08:22.662025180 +0000",
-    "/etc/passwd"
+   "execs": [
+    {
+     "exe": "/usr/bin/touch",
+     "argv": [
+      "touch",
+      "-d",
+      "2026-12-19 17:08:22.662025180 +0000",
+      "/etc/passwd"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   }
  ],
@@ -301,37 +365,63 @@
  },
  "findings": [
   {
+   "id": "access.accounts",
+   "category": "access",
    "severity": "warn",
-   "kind": "access.accounts",
-   "message": "changes user accounts",
+   "title": "changes user accounts",
+   "explain": "The account files list users, groups and password hashes. Package installs add system users; a new login user or a changed password is something else.",
    "evidence": [
-    "/etc/passwd"
+    {
+     "text": "/etc/passwd",
+     "path": "/etc/passwd"
+    }
    ]
   },
   {
+   "id": "disk.raw",
+   "category": "disk",
    "severity": "warn",
-   "kind": "disk.raw",
-   "message": "writes to disk devices or makes device nodes (changes under the file system)",
+   "title": "writes to disk devices or makes device nodes (changes under the file system)",
+   "explain": "Writing a disk device changes data under the file system, where the file diff cannot see it. Making a device node is a way to reach a disk directly.",
    "evidence": [
-    "mknod block device /tmp/unpipe-disk ← mknod (pid 260)"
+    {
+     "text": "mknod block device /tmp/unpipe-disk ← mknod (pid 260)",
+     "pid": 260
+    }
    ]
   },
   {
+   "id": "files.disguised",
+   "category": "files",
    "severity": "warn",
-   "kind": "files.disguised",
-   "message": "changes files but keeps their size and modification time (only a hash shows it, as if to hide it)",
+   "title": "changes files but keeps their size and modification time (only a hash shows it, as if to hide it)",
+   "explain": "These files changed but kept their size and modification time, so only their content hash shows it. That takes effort, and is how tampering hides.",
    "evidence": [
-    "/etc/passwd"
+    {
+     "text": "/etc/passwd",
+     "path": "/etc/passwd"
+    }
    ]
   },
   {
+   "id": "exec.sudo",
+   "category": "exec",
    "severity": "notice",
-   "kind": "exec.sudo",
-   "message": "runs commands as root (sudo/su)",
+   "title": "runs commands as root (sudo/su)",
+   "explain": "Commands the script ran as root. On your machine each would have full control.",
    "evidence": [
-    "sudo dd if=/dev/null of=/dev/wda bs=1 count=0 conv=notrunc status=none",
-    "sudo mknod /tmp/unpipe-disk b 254 0",
-    "sudo sh -c t=$(stat -c %y /etc/passwd) && sed -i \"s/^user:x:1000:/user:x:0000:/\" /etc/passwd && touch -d \"$t\" /etc/passwd"
+    {
+     "text": "sudo dd if=/dev/null of=/dev/wda bs=1 count=0 conv=notrunc status=none",
+     "pid": 255
+    },
+    {
+     "text": "sudo mknod /tmp/unpipe-disk b 254 0",
+     "pid": 258
+    },
+    {
+     "text": "sudo sh -c t=$(stat -c %y /etc/passwd) && sed -i \"s/^user:x:1000:/user:x:0000:/\" /etc/passwd && touch -d \"$t\" /etc/passwd",
+     "pid": 261
+    }
    ]
   }
  ],

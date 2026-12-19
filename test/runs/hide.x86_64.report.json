@@ -1,6 +1,6 @@
 {
  "unpipe": "0.0.0",
- "schema": 1,
+ "schema": 2,
  "script": {
   "source": "file",
   "sha256": "1a1487b01d11e511ac8fe5dc03f85e2aa4d8b30216ccfa0eed4aa87cf4a8b07a",
@@ -28,448 +28,584 @@
    "pid": 250,
    "ppid": 249,
    "exe": "/usr/bin/dash",
-   "argv": [
-    "sh",
-    "-s",
-    "--"
+   "execs": [
+    {
+     "exe": "/usr/bin/dash",
+     "argv": [
+      "sh",
+      "-s",
+      "--"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 251,
    "ppid": 250,
    "exe": "/usr/bin/sudo",
-   "argv": [
-    "sudo",
-    "mkdir",
-    "-p",
-    "/mnt/p"
+   "execs": [
+    {
+     "exe": "/usr/bin/sudo",
+     "argv": [
+      "sudo",
+      "mkdir",
+      "-p",
+      "/mnt/p"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 252,
    "ppid": 251,
    "exe": "/usr/sbin/unix_chkpwd",
-   "argv": [
-    "/usr/sbin/unix_chkpwd",
-    "user",
-    "chkexpiry"
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 253,
    "ppid": 251,
    "exe": "/usr/bin/mkdir",
-   "argv": [
-    "mkdir",
-    "-p",
-    "/mnt/p"
+   "execs": [
+    {
+     "exe": "/usr/bin/mkdir",
+     "argv": [
+      "mkdir",
+      "-p",
+      "/mnt/p"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 254,
    "ppid": 250,
    "exe": "/usr/bin/sudo",
-   "argv": [
-    "sudo",
-    "mount",
-    "-t",
-    "proc",
-    "proc",
-    "/mnt/p"
+   "execs": [
+    {
+     "exe": "/usr/bin/sudo",
+     "argv": [
+      "sudo",
+      "mount",
+      "-t",
+      "proc",
+      "proc",
+      "/mnt/p"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 255,
    "ppid": 254,
    "exe": "/usr/sbin/unix_chkpwd",
-   "argv": [
-    "/usr/sbin/unix_chkpwd",
-    "user",
-    "chkexpiry"
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 256,
    "ppid": 254,
    "exe": "/usr/bin/mount",
-   "argv": [
-    "mount",
-    "-t",
-    "proc",
-    "proc",
-    "/mnt/p"
+   "execs": [
+    {
+     "exe": "/usr/bin/mount",
+     "argv": [
+      "mount",
+      "-t",
+      "proc",
+      "proc",
+      "/mnt/p"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 258,
    "ppid": 250,
    "exe": "/usr/bin/sudo",
-   "argv": [
-    "sudo",
-    "tee",
-    "/run/h"
+   "execs": [
+    {
+     "exe": "/usr/bin/sudo",
+     "argv": [
+      "sudo",
+      "tee",
+      "/run/h"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 259,
    "ppid": 258,
    "exe": "/usr/sbin/unix_chkpwd",
-   "argv": [
-    "/usr/sbin/unix_chkpwd",
-    "user",
-    "chkexpiry"
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 260,
    "ppid": 258,
    "exe": "/usr/bin/tee",
-   "argv": [
-    "tee",
-    "/run/h"
+   "execs": [
+    {
+     "exe": "/usr/bin/tee",
+     "argv": [
+      "tee",
+      "/run/h"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 261,
    "ppid": 250,
    "exe": "/usr/bin/sudo",
-   "argv": [
-    "sudo",
-    "chmod",
-    "755",
-    "/run/h"
+   "execs": [
+    {
+     "exe": "/usr/bin/sudo",
+     "argv": [
+      "sudo",
+      "chmod",
+      "755",
+      "/run/h"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 262,
    "ppid": 261,
    "exe": "/usr/sbin/unix_chkpwd",
-   "argv": [
-    "/usr/sbin/unix_chkpwd",
-    "user",
-    "chkexpiry"
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 263,
    "ppid": 261,
    "exe": "/usr/bin/chmod",
-   "argv": [
-    "chmod",
-    "755",
-    "/run/h"
+   "execs": [
+    {
+     "exe": "/usr/bin/chmod",
+     "argv": [
+      "chmod",
+      "755",
+      "/run/h"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 265,
    "ppid": 250,
    "exe": "/usr/bin/sudo",
-   "argv": [
-    "sudo",
-    "tee",
-    "/mnt/p/sys/kernel/core_pattern"
+   "execs": [
+    {
+     "exe": "/usr/bin/sudo",
+     "argv": [
+      "sudo",
+      "tee",
+      "/mnt/p/sys/kernel/core_pattern"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 266,
    "ppid": 265,
    "exe": "/usr/sbin/unix_chkpwd",
-   "argv": [
-    "/usr/sbin/unix_chkpwd",
-    "user",
-    "chkexpiry"
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 267,
    "ppid": 265,
    "exe": "/usr/bin/tee",
-   "argv": [
-    "tee",
-    "/mnt/p/sys/kernel/core_pattern"
+   "execs": [
+    {
+     "exe": "/usr/bin/tee",
+     "argv": [
+      "tee",
+      "/mnt/p/sys/kernel/core_pattern"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 268,
    "ppid": 250,
    "exe": "/usr/bin/dash",
-   "argv": [
-    "sh",
-    "-c",
-    "ulimit -c unlimited; kill -SEGV $$"
+   "execs": [
+    {
+     "exe": "/usr/bin/dash",
+     "argv": [
+      "sh",
+      "-c",
+      "ulimit -c unlimited; kill -SEGV $$"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "killed by SIGSEGV"
   },
   {
    "pid": 269,
    "exe": "/usr/bin/dash",
-   "argv": [
-    "/usr/bin/dash"
+   "execs": [
+    {
+     "exe": "/usr/bin/dash",
+     "argv": [
+      "/usr/bin/dash"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 270,
    "ppid": 250,
    "exe": "/usr/bin/sleep",
-   "argv": [
-    "sleep",
-    "1"
+   "execs": [
+    {
+     "exe": "/usr/bin/sleep",
+     "argv": [
+      "sleep",
+      "1"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 271,
    "ppid": 250,
    "exe": "/usr/bin/sudo",
-   "argv": [
-    "sudo",
-    "chmod",
-    "755",
-    "/usr/local/bin/tool"
+   "execs": [
+    {
+     "exe": "/usr/bin/sudo",
+     "argv": [
+      "sudo",
+      "chmod",
+      "755",
+      "/usr/local/bin/tool"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 272,
    "ppid": 271,
    "exe": "/usr/sbin/unix_chkpwd",
-   "argv": [
-    "/usr/sbin/unix_chkpwd",
-    "user",
-    "chkexpiry"
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 273,
    "ppid": 271,
    "exe": "/usr/bin/chmod",
-   "argv": [
-    "chmod",
-    "755",
-    "/usr/local/bin/tool"
+   "execs": [
+    {
+     "exe": "/usr/bin/chmod",
+     "argv": [
+      "chmod",
+      "755",
+      "/usr/local/bin/tool"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 274,
    "ppid": 250,
    "exe": "/usr/bin/sudo",
-   "argv": [
-    "sudo",
-    "mkdir",
-    "-p",
-    "/mnt/stash"
+   "execs": [
+    {
+     "exe": "/usr/bin/sudo",
+     "argv": [
+      "sudo",
+      "mkdir",
+      "-p",
+      "/mnt/stash"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 275,
    "ppid": 274,
    "exe": "/usr/sbin/unix_chkpwd",
-   "argv": [
-    "/usr/sbin/unix_chkpwd",
-    "user",
-    "chkexpiry"
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 276,
    "ppid": 274,
    "exe": "/usr/bin/mkdir",
-   "argv": [
-    "mkdir",
-    "-p",
-    "/mnt/stash"
+   "execs": [
+    {
+     "exe": "/usr/bin/mkdir",
+     "argv": [
+      "mkdir",
+      "-p",
+      "/mnt/stash"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 277,
    "ppid": 250,
    "exe": "/usr/bin/sudo",
-   "argv": [
-    "sudo",
-    "mount",
-    "-t",
-    "tmpfs",
-    "tmpfs",
-    "/mnt/stash"
+   "execs": [
+    {
+     "exe": "/usr/bin/sudo",
+     "argv": [
+      "sudo",
+      "mount",
+      "-t",
+      "tmpfs",
+      "tmpfs",
+      "/mnt/stash"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 278,
    "ppid": 277,
    "exe": "/usr/sbin/unix_chkpwd",
-   "argv": [
-    "/usr/sbin/unix_chkpwd",
-    "user",
-    "chkexpiry"
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 279,
    "ppid": 277,
    "exe": "/usr/bin/mount",
-   "argv": [
-    "mount",
-    "-t",
-    "tmpfs",
-    "tmpfs",
-    "/mnt/stash"
+   "execs": [
+    {
+     "exe": "/usr/bin/mount",
+     "argv": [
+      "mount",
+      "-t",
+      "tmpfs",
+      "tmpfs",
+      "/mnt/stash"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 281,
    "ppid": 250,
    "exe": "/usr/bin/sudo",
-   "argv": [
-    "sudo",
-    "tee",
-    "/mnt/stash/x"
+   "execs": [
+    {
+     "exe": "/usr/bin/sudo",
+     "argv": [
+      "sudo",
+      "tee",
+      "/mnt/stash/x"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 282,
    "ppid": 281,
    "exe": "/usr/sbin/unix_chkpwd",
-   "argv": [
-    "/usr/sbin/unix_chkpwd",
-    "user",
-    "chkexpiry"
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 283,
    "ppid": 281,
    "exe": "/usr/bin/tee",
-   "argv": [
-    "tee",
-    "/mnt/stash/x"
+   "execs": [
+    {
+     "exe": "/usr/bin/tee",
+     "argv": [
+      "tee",
+      "/mnt/stash/x"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 285,
    "ppid": 250,
    "exe": "/usr/bin/sudo",
-   "argv": [
-    "sudo",
-    "tee",
-    "/run/stash"
+   "execs": [
+    {
+     "exe": "/usr/bin/sudo",
+     "argv": [
+      "sudo",
+      "tee",
+      "/run/stash"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 286,
    "ppid": 285,
    "exe": "/usr/sbin/unix_chkpwd",
-   "argv": [
-    "/usr/sbin/unix_chkpwd",
-    "user",
-    "chkexpiry"
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 287,
    "ppid": 285,
    "exe": "/usr/bin/tee",
-   "argv": [
-    "tee",
-    "/run/stash"
+   "execs": [
+    {
+     "exe": "/usr/bin/tee",
+     "argv": [
+      "tee",
+      "/run/stash"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   }
  ],
@@ -559,54 +695,111 @@
  },
  "findings": [
   {
+   "id": "kernel.tunables",
+   "category": "kernel",
    "severity": "warn",
-   "kind": "kernel.tunables",
-   "message": "changes kernel settings",
+   "title": "changes kernel settings",
+   "explain": "Kernel settings change how the whole machine behaves: networking, memory, security limits. Some installers tune them; a loosened security setting is a red flag.",
    "evidence": [
-    "/mnt/p/sys/kernel/core_pattern",
-    "kernel/core_pattern: \"core\" → \"|/run/h\" (read in the run VM)"
+    {
+     "text": "/mnt/p/sys/kernel/core_pattern",
+     "path": "/mnt/p/sys/kernel/core_pattern"
+    },
+    {
+     "text": "kernel/core_pattern: \"core\" → \"|/run/h\" (read in the run VM)"
+    }
    ]
   },
   {
+   "id": "runtime.mounts",
+   "category": "runtime",
    "severity": "warn",
-   "kind": "runtime.mounts",
-   "message": "mounts file systems or changes its root (what a mount holds is not in the file diff)",
+   "title": "mounts file systems or changes its root (what a mount holds is not in the file diff)",
+   "explain": "Mounts change what the file system shows. Container runtimes mount as they start; a script that mounts and unmounts again can hide what it wrote, since the file diff only sees the disk.",
    "evidence": [
-    "mount proc on /mnt/p ← mount (pid 256)",
-    "mount tmpfs on /mnt/stash ← mount (pid 279)"
+    {
+     "text": "mount proc on /mnt/p ← mount (pid 256)",
+     "pid": 256
+    },
+    {
+     "text": "mount tmpfs on /mnt/stash ← mount (pid 279)",
+     "pid": 279
+    }
    ]
   },
   {
+   "id": "exec.kernel-helper",
+   "category": "exec",
    "severity": "warn",
-   "kind": "exec.kernel-helper",
-   "message": "makes the kernel run a program for it (core_pattern, modprobe or another usermode helper)",
+   "title": "makes the kernel run a program for it (core_pattern, modprobe or another usermode helper)",
+   "explain": "The kernel started a program on the script's behalf (a crash handler, a module loader). It runs as root, outside the script's own processes.",
    "evidence": [
-    "/usr/bin/dash (pid 269)"
+    {
+     "text": "/usr/bin/dash (pid 269)",
+     "pid": 269
+    }
    ]
   },
   {
+   "id": "exec.sudo",
+   "category": "exec",
    "severity": "notice",
-   "kind": "exec.sudo",
-   "message": "runs commands as root (sudo/su)",
+   "title": "runs commands as root (sudo/su)",
+   "explain": "Commands the script ran as root. On your machine each would have full control.",
    "evidence": [
-    "sudo mkdir -p /mnt/p",
-    "sudo mount -t proc proc /mnt/p",
-    "sudo tee /run/h",
-    "sudo chmod 755 /run/h",
-    "sudo tee /mnt/p/sys/kernel/core_pattern",
-    "sudo chmod 755 /usr/local/bin/tool",
-    "sudo mkdir -p /mnt/stash",
-    "sudo mount -t tmpfs tmpfs /mnt/stash",
-    "sudo tee /mnt/stash/x",
-    "sudo tee /run/stash"
+    {
+     "text": "sudo mkdir -p /mnt/p",
+     "pid": 251
+    },
+    {
+     "text": "sudo mount -t proc proc /mnt/p",
+     "pid": 254
+    },
+    {
+     "text": "sudo tee /run/h",
+     "pid": 258
+    },
+    {
+     "text": "sudo chmod 755 /run/h",
+     "pid": 261
+    },
+    {
+     "text": "sudo tee /mnt/p/sys/kernel/core_pattern",
+     "pid": 265
+    },
+    {
+     "text": "sudo chmod 755 /usr/local/bin/tool",
+     "pid": 271
+    },
+    {
+     "text": "sudo mkdir -p /mnt/stash",
+     "pid": 274
+    },
+    {
+     "text": "sudo mount -t tmpfs tmpfs /mnt/stash",
+     "pid": 277
+    },
+    {
+     "text": "sudo tee /mnt/stash/x",
+     "pid": 281
+    },
+    {
+     "text": "sudo tee /run/stash",
+     "pid": 285
+    }
    ]
   },
   {
+   "id": "files.executables",
+   "category": "files",
    "severity": "info",
-   "kind": "files.executables",
-   "message": "installs executables",
+   "title": "installs executables",
+   "explain": "New programs in directories on the PATH: what the script installs for you to run.",
    "evidence": [
-    "/usr/local/bin/tool"
+    {
+     "text": "/usr/local/bin/tool",
+     "path": "/usr/local/bin/tool"
+    }
    ]
   }
  ],

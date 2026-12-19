@@ -151,6 +151,8 @@ export class KernelTrace {
   /** Successful file changes whose path the kernel could not resolve. */
   unresolved = 0;
   records = 0;
+  /** Execs of the script's shell still to come that are unpipe's (setpriv, env), not the script's. */
+  #launcher = 0;
   /** Called once, when the script's shell (the process that exec'd with the nonce) exits. */
   onRootExit?: () => void;
   readonly #k: TracedKernel;
@@ -419,7 +421,18 @@ export class KernelTrace {
         // and the leader's exit is recorded just before: the process lives on.
         p.exit = undefined;
         p.thread = false;
-        if (this.trace.root === undefined && argv.includes(this.#marker)) this.trace.root = p.key;
+        // The root: what it ran up to the marker's shell, that shell, and
+        // the setpriv and env it execs next are unpipe's launcher (vm.ts),
+        // run before any of the script's code: its programs start at the
+        // script's shell.
+        if (this.trace.root === undefined && argv.includes(this.#marker)) {
+          this.trace.root = p.key;
+          p.execs.length = 0;
+          this.#launcher = 2;
+        } else if (p.key === this.trace.root && this.#launcher > 0) {
+          this.#launcher--;
+          p.execs.pop();
+        }
         return;
       }
       case "openat":

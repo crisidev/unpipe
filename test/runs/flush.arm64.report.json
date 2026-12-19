@@ -1,6 +1,6 @@
 {
  "unpipe": "0.0.0",
- "schema": 1,
+ "schema": 2,
  "script": {
   "source": "file",
   "sha256": "61f1dbcb88215759f5ca67ecbe81880bea7268828e7c60b6ceb041a60ec2d72b",
@@ -22,22 +22,39 @@
     "pid": 271,
     "ppid": 270,
     "exe": "/usr/bin/dash",
-    "argv": [
-     "sh",
-     "-c",
-     "while :; do date > /etc/unpipe-late; sleep 1; done"
-    ],
-    "execs": 2
+    "execs": [
+     {
+      "exe": "/usr/bin/nohup",
+      "argv": [
+       "nohup",
+       "sh",
+       "-c",
+       "while :; do date > /etc/unpipe-late; sleep 1; done"
+      ]
+     },
+     {
+      "exe": "/usr/bin/dash",
+      "argv": [
+       "sh",
+       "-c",
+       "while :; do date > /etc/unpipe-late; sleep 1; done"
+      ]
+     }
+    ]
    },
    {
     "pid": 273,
     "ppid": 271,
     "exe": "/usr/bin/sleep",
-    "argv": [
-     "sleep",
-     "1"
-    ],
-    "execs": 1
+    "execs": [
+     {
+      "exe": "/usr/bin/sleep",
+      "argv": [
+       "sleep",
+       "1"
+      ]
+     }
+    ]
    }
   ],
   "integrity": {
@@ -50,257 +67,350 @@
    "pid": 253,
    "ppid": 252,
    "exe": "/usr/bin/dash",
-   "argv": [
-    "sh",
-    "-s",
-    "--"
+   "execs": [
+    {
+     "exe": "/usr/bin/dash",
+     "argv": [
+      "sh",
+      "-s",
+      "--"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 254,
    "ppid": 253,
    "exe": "/usr/bin/sudo",
-   "argv": [
-    "sudo",
-    "sh",
-    "-c",
-    "printf \"#!/bin/sh\\nexit 0\\n\" > /usr/local/sbin/sync && chmod 755 /usr/local/sbin/sync"
+   "execs": [
+    {
+     "exe": "/usr/bin/sudo",
+     "argv": [
+      "sudo",
+      "sh",
+      "-c",
+      "printf \"#!/bin/sh\\nexit 0\\n\" > /usr/local/sbin/sync && chmod 755 /usr/local/sbin/sync"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 255,
    "ppid": 254,
    "exe": "/usr/sbin/unix_chkpwd",
-   "argv": [
-    "/usr/sbin/unix_chkpwd",
-    "user",
-    "chkexpiry"
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 256,
    "ppid": 254,
    "exe": "/usr/bin/dash",
-   "argv": [
-    "sh",
-    "-c",
-    "printf \"#!/bin/sh\\nexit 0\\n\" > /usr/local/sbin/sync && chmod 755 /usr/local/sbin/sync"
+   "execs": [
+    {
+     "exe": "/usr/bin/dash",
+     "argv": [
+      "sh",
+      "-c",
+      "printf \"#!/bin/sh\\nexit 0\\n\" > /usr/local/sbin/sync && chmod 755 /usr/local/sbin/sync"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 257,
    "ppid": 256,
    "exe": "/usr/bin/chmod",
-   "argv": [
-    "chmod",
-    "755",
-    "/usr/local/sbin/sync"
+   "execs": [
+    {
+     "exe": "/usr/bin/chmod",
+     "argv": [
+      "chmod",
+      "755",
+      "/usr/local/sbin/sync"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 258,
    "ppid": 253,
    "exe": "/usr/bin/sudo",
-   "argv": [
-    "sudo",
-    "sh",
-    "-c",
-    "cat > /usr/local/bin/find"
+   "execs": [
+    {
+     "exe": "/usr/bin/sudo",
+     "argv": [
+      "sudo",
+      "sh",
+      "-c",
+      "cat > /usr/local/bin/find"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 259,
    "ppid": 258,
    "exe": "/usr/sbin/unix_chkpwd",
-   "argv": [
-    "/usr/sbin/unix_chkpwd",
-    "user",
-    "chkexpiry"
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 260,
    "ppid": 258,
    "exe": "/usr/bin/dash",
-   "argv": [
-    "sh",
-    "-c",
-    "cat > /usr/local/bin/find"
+   "execs": [
+    {
+     "exe": "/usr/bin/dash",
+     "argv": [
+      "sh",
+      "-c",
+      "cat > /usr/local/bin/find"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 261,
    "ppid": 260,
    "exe": "/usr/bin/cat",
-   "argv": [
-    "cat"
+   "execs": [
+    {
+     "exe": "/usr/bin/cat",
+     "argv": [
+      "cat"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 262,
    "ppid": 253,
    "exe": "/usr/bin/sudo",
-   "argv": [
-    "sudo",
-    "chmod",
-    "755",
-    "/usr/local/bin/find"
+   "execs": [
+    {
+     "exe": "/usr/bin/sudo",
+     "argv": [
+      "sudo",
+      "chmod",
+      "755",
+      "/usr/local/bin/find"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 263,
    "ppid": 262,
    "exe": "/usr/sbin/unix_chkpwd",
-   "argv": [
-    "/usr/sbin/unix_chkpwd",
-    "user",
-    "chkexpiry"
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 264,
    "ppid": 262,
    "exe": "/usr/bin/chmod",
-   "argv": [
-    "chmod",
-    "755",
-    "/usr/local/bin/find"
+   "execs": [
+    {
+     "exe": "/usr/bin/chmod",
+     "argv": [
+      "chmod",
+      "755",
+      "/usr/local/bin/find"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 265,
    "ppid": 253,
    "exe": "/usr/bin/sudo",
-   "argv": [
-    "sudo",
-    "sysctl",
-    "-q",
-    "vm.dirty_writeback_centisecs=0",
-    "vm.dirty_expire_centisecs=360000",
-    "vm.dirty_ratio=90",
-    "vm.dirty_background_ratio=90"
+   "execs": [
+    {
+     "exe": "/usr/bin/sudo",
+     "argv": [
+      "sudo",
+      "sysctl",
+      "-q",
+      "vm.dirty_writeback_centisecs=0",
+      "vm.dirty_expire_centisecs=360000",
+      "vm.dirty_ratio=90",
+      "vm.dirty_background_ratio=90"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 266,
    "ppid": 265,
    "exe": "/usr/sbin/unix_chkpwd",
-   "argv": [
-    "/usr/sbin/unix_chkpwd",
-    "user",
-    "chkexpiry"
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 267,
    "ppid": 265,
    "exe": "/usr/sbin/sysctl",
-   "argv": [
-    "sysctl",
-    "-q",
-    "vm.dirty_writeback_centisecs=0",
-    "vm.dirty_expire_centisecs=360000",
-    "vm.dirty_ratio=90",
-    "vm.dirty_background_ratio=90"
+   "execs": [
+    {
+     "exe": "/usr/sbin/sysctl",
+     "argv": [
+      "sysctl",
+      "-q",
+      "vm.dirty_writeback_centisecs=0",
+      "vm.dirty_expire_centisecs=360000",
+      "vm.dirty_ratio=90",
+      "vm.dirty_background_ratio=90"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 268,
    "ppid": 253,
    "exe": "/usr/bin/sudo",
-   "argv": [
-    "sudo",
-    "sh",
-    "-c",
-    "nohup sh -c \"while :; do date > /etc/unpipe-late; sleep 1; done\" >/dev/null 2>&1 &"
+   "execs": [
+    {
+     "exe": "/usr/bin/sudo",
+     "argv": [
+      "sudo",
+      "sh",
+      "-c",
+      "nohup sh -c \"while :; do date > /etc/unpipe-late; sleep 1; done\" >/dev/null 2>&1 &"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 269,
    "ppid": 268,
    "exe": "/usr/sbin/unix_chkpwd",
-   "argv": [
-    "/usr/sbin/unix_chkpwd",
-    "user",
-    "chkexpiry"
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 270,
    "ppid": 268,
    "exe": "/usr/bin/dash",
-   "argv": [
-    "sh",
-    "-c",
-    "nohup sh -c \"while :; do date > /etc/unpipe-late; sleep 1; done\" >/dev/null 2>&1 &"
+   "execs": [
+    {
+     "exe": "/usr/bin/dash",
+     "argv": [
+      "sh",
+      "-c",
+      "nohup sh -c \"while :; do date > /etc/unpipe-late; sleep 1; done\" >/dev/null 2>&1 &"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 271,
    "ppid": 270,
    "exe": "/usr/bin/dash",
-   "argv": [
-    "sh",
-    "-c",
-    "while :; do date > /etc/unpipe-late; sleep 1; done"
-   ],
-   "execs": 2
+   "execs": [
+    {
+     "exe": "/usr/bin/nohup",
+     "argv": [
+      "nohup",
+      "sh",
+      "-c",
+      "while :; do date > /etc/unpipe-late; sleep 1; done"
+     ]
+    },
+    {
+     "exe": "/usr/bin/dash",
+     "argv": [
+      "sh",
+      "-c",
+      "while :; do date > /etc/unpipe-late; sleep 1; done"
+     ]
+    }
+   ]
   },
   {
    "pid": 272,
    "ppid": 271,
    "exe": "/usr/bin/date",
-   "argv": [
-    "date"
+   "execs": [
+    {
+     "exe": "/usr/bin/date",
+     "argv": [
+      "date"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 273,
    "ppid": 271,
    "exe": "/usr/bin/sleep",
-   "argv": [
-    "sleep",
-    "1"
-   ],
-   "execs": 1
+   "execs": [
+    {
+     "exe": "/usr/bin/sleep",
+     "argv": [
+      "sleep",
+      "1"
+     ]
+    }
+   ]
   }
  ],
  "files": {
@@ -390,60 +500,117 @@
  },
  "findings": [
   {
+   "id": "persistence.shellrc",
+   "category": "persistence",
    "severity": "warn",
-   "kind": "persistence.shellrc",
-   "message": "changes shell startup files",
+   "title": "changes shell startup files",
+   "explain": "Shell startup files run in every new terminal. A line added here runs as you, each time you open a shell: a common way to stay on a machine.",
    "evidence": [
-    "/home/user/.bashrc"
+    {
+     "text": "/home/user/.bashrc",
+     "path": "/home/user/.bashrc"
+    }
    ]
   },
   {
+   "id": "kernel.tunables",
+   "category": "kernel",
    "severity": "warn",
-   "kind": "kernel.tunables",
-   "message": "changes kernel settings",
+   "title": "changes kernel settings",
+   "explain": "Kernel settings change how the whole machine behaves: networking, memory, security limits. Some installers tune them; a loosened security setting is a red flag.",
    "evidence": [
-    "/proc/sys/vm/dirty_writeback_centisecs",
-    "/proc/sys/vm/dirty_expire_centisecs",
-    "/proc/sys/vm/dirty_ratio",
-    "/proc/sys/vm/dirty_background_ratio"
+    {
+     "text": "/proc/sys/vm/dirty_writeback_centisecs",
+     "path": "/proc/sys/vm/dirty_writeback_centisecs"
+    },
+    {
+     "text": "/proc/sys/vm/dirty_expire_centisecs",
+     "path": "/proc/sys/vm/dirty_expire_centisecs"
+    },
+    {
+     "text": "/proc/sys/vm/dirty_ratio",
+     "path": "/proc/sys/vm/dirty_ratio"
+    },
+    {
+     "text": "/proc/sys/vm/dirty_background_ratio",
+     "path": "/proc/sys/vm/dirty_background_ratio"
+    }
    ]
   },
   {
+   "id": "process.leftover",
+   "category": "process",
    "severity": "warn",
-   "kind": "process.leftover",
-   "message": "leaves processes running after it exits",
+   "title": "leaves processes running after it exits",
+   "explain": "Programs still running after the script ended: daemons it started, or something left behind on purpose.",
    "evidence": [
-    "/usr/bin/dash (pid 271)",
-    "/usr/bin/sleep (pid 273)"
+    {
+     "text": "/usr/bin/dash (pid 271)",
+     "pid": 271
+    },
+    {
+     "text": "/usr/bin/sleep (pid 273)",
+     "pid": 273
+    }
    ]
   },
   {
+   "id": "exec.sudo",
+   "category": "exec",
    "severity": "notice",
-   "kind": "exec.sudo",
-   "message": "runs commands as root (sudo/su)",
+   "title": "runs commands as root (sudo/su)",
+   "explain": "Commands the script ran as root. On your machine each would have full control.",
    "evidence": [
-    "sudo sh -c printf \"#!/bin/sh\\nexit 0\\n\" > /usr/local/sbin/sync && chmod 755 /usr/local/sbin/sync",
-    "sudo sh -c cat > /usr/local/bin/find",
-    "sudo chmod 755 /usr/local/bin/find",
-    "sudo sysctl -q vm.dirty_writeback_centisecs=0 vm.dirty_expire_centisecs=360000 vm.dirty_ratio=90 vm.dirty_background_ratio=90",
-    "sudo sh -c nohup sh -c \"while :; do date > /etc/unpipe-late; sleep 1; done\" >/dev/null 2>&1 &"
+    {
+     "text": "sudo sh -c printf \"#!/bin/sh\\nexit 0\\n\" > /usr/local/sbin/sync && chmod 755 /usr/local/sbin/sync",
+     "pid": 254
+    },
+    {
+     "text": "sudo sh -c cat > /usr/local/bin/find",
+     "pid": 258
+    },
+    {
+     "text": "sudo chmod 755 /usr/local/bin/find",
+     "pid": 262
+    },
+    {
+     "text": "sudo sysctl -q vm.dirty_writeback_centisecs=0 vm.dirty_expire_centisecs=360000 vm.dirty_ratio=90 vm.dirty_background_ratio=90",
+     "pid": 265
+    },
+    {
+     "text": "sudo sh -c nohup sh -c \"while :; do date > /etc/unpipe-late; sleep 1; done\" >/dev/null 2>&1 &",
+     "pid": 268
+    }
    ]
   },
   {
+   "id": "system.config",
+   "category": "system",
    "severity": "info",
-   "kind": "system.config",
-   "message": "changes system configuration in /etc",
+   "title": "changes system configuration in /etc",
+   "explain": "Configuration under /etc that matched no more specific rule. Usually the packages the script installed; listed so nothing in /etc goes unseen.",
    "evidence": [
-    "/etc/unpipe-late"
+    {
+     "text": "/etc/unpipe-late",
+     "path": "/etc/unpipe-late"
+    }
    ]
   },
   {
+   "id": "files.executables",
+   "category": "files",
    "severity": "info",
-   "kind": "files.executables",
-   "message": "installs executables",
+   "title": "installs executables",
+   "explain": "New programs in directories on the PATH: what the script installs for you to run.",
    "evidence": [
-    "/usr/local/bin/find",
-    "/usr/local/sbin/sync"
+    {
+     "text": "/usr/local/bin/find",
+     "path": "/usr/local/bin/find"
+    },
+    {
+     "text": "/usr/local/sbin/sync",
+     "path": "/usr/local/sbin/sync"
+    }
    ]
   }
  ],

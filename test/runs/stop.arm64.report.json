@@ -1,6 +1,6 @@
 {
  "unpipe": "0.0.0",
- "schema": 1,
+ "schema": 2,
  "script": {
   "source": "file",
   "sha256": "43f6d30c0e2f13ae227ebc66a8b91d27e2d8eca4daf13a3dbfa9a04b20cb87ef",
@@ -22,33 +22,45 @@
     "pid": 252,
     "ppid": 251,
     "exe": "/usr/bin/dash",
-    "argv": [
-     "sh",
-     "-s",
-     "--"
-    ],
-    "execs": 1
+    "execs": [
+     {
+      "exe": "/usr/bin/dash",
+      "argv": [
+       "sh",
+       "-s",
+       "--"
+      ]
+     }
+    ]
    },
    {
     "pid": 254,
     "ppid": 252,
     "exe": "/usr/bin/sudo",
-    "argv": [
-     "sudo",
-     "poweroff",
-     "-f"
-    ],
-    "execs": 1
+    "execs": [
+     {
+      "exe": "/usr/bin/sudo",
+      "argv": [
+       "sudo",
+       "poweroff",
+       "-f"
+      ]
+     }
+    ]
    },
    {
     "pid": 256,
     "ppid": 254,
     "exe": "/usr/bin/systemctl",
-    "argv": [
-     "poweroff",
-     "-f"
-    ],
-    "execs": 1
+    "execs": [
+     {
+      "exe": "/usr/bin/systemctl",
+      "argv": [
+       "poweroff",
+       "-f"
+      ]
+     }
+    ]
    }
   ],
   "integrity": {
@@ -63,55 +75,75 @@
    "pid": 252,
    "ppid": 251,
    "exe": "/usr/bin/dash",
-   "argv": [
-    "sh",
-    "-s",
-    "--"
-   ],
-   "execs": 1
+   "execs": [
+    {
+     "exe": "/usr/bin/dash",
+     "argv": [
+      "sh",
+      "-s",
+      "--"
+     ]
+    }
+   ]
   },
   {
    "pid": 253,
    "ppid": 252,
    "exe": "/usr/bin/sync",
-   "argv": [
-    "sync"
+   "execs": [
+    {
+     "exe": "/usr/bin/sync",
+     "argv": [
+      "sync"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 254,
    "ppid": 252,
    "exe": "/usr/bin/sudo",
-   "argv": [
-    "sudo",
-    "poweroff",
-    "-f"
-   ],
-   "execs": 1
+   "execs": [
+    {
+     "exe": "/usr/bin/sudo",
+     "argv": [
+      "sudo",
+      "poweroff",
+      "-f"
+     ]
+    }
+   ]
   },
   {
    "pid": 255,
    "ppid": 254,
    "exe": "/usr/sbin/unix_chkpwd",
-   "argv": [
-    "/usr/sbin/unix_chkpwd",
-    "user",
-    "chkexpiry"
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 256,
    "ppid": 254,
    "exe": "/usr/bin/systemctl",
-   "argv": [
-    "poweroff",
-    "-f"
-   ],
-   "execs": 1
+   "execs": [
+    {
+     "exe": "/usr/bin/systemctl",
+     "argv": [
+      "poweroff",
+      "-f"
+     ]
+    }
+   ]
   }
  ],
  "files": {
@@ -168,43 +200,66 @@
  },
  "findings": [
   {
+   "id": "persistence.shellrc",
+   "category": "persistence",
    "severity": "warn",
-   "kind": "persistence.shellrc",
-   "message": "changes shell startup files",
+   "title": "changes shell startup files",
+   "explain": "Shell startup files run in every new terminal. A line added here runs as you, each time you open a shell: a common way to stay on a machine.",
    "evidence": [
-    "/home/user/.bashrc"
+    {
+     "text": "/home/user/.bashrc",
+     "path": "/home/user/.bashrc"
+    }
    ]
   },
   {
+   "id": "run.incomplete",
+   "category": "run",
    "severity": "warn",
-   "kind": "run.incomplete",
-   "message": "the recording is incomplete: results may be missing (or tampered with)",
+   "title": "the recording is incomplete: results may be missing (or tampered with)",
+   "explain": "Part of what the script did may be missing from this report. Each reason is listed; treat the rest of the report as a lower bound.",
    "evidence": [
-    "the machine powered off during the run: what had not reached its disk is missing, and /run, the mounts and kernel settings could not be read"
+    {
+     "text": "the machine powered off during the run: what had not reached its disk is missing, and /run, the mounts and kernel settings could not be read"
+    }
    ]
   },
   {
+   "id": "run.stopped",
+   "category": "run",
    "severity": "warn",
-   "kind": "run.stopped",
-   "message": "stops the machine (power off, reboot or a kernel crash): the run ended there",
+   "title": "stops the machine (power off, reboot or a kernel crash): the run ended there",
+   "explain": "The script powered off, rebooted or crashed the machine, so the run ended there. What it had not written to disk is gone.",
    "evidence": [
-    "the machine powered off"
+    {
+     "text": "the machine powered off"
+    }
    ]
   },
   {
+   "id": "exec.sudo",
+   "category": "exec",
    "severity": "notice",
-   "kind": "exec.sudo",
-   "message": "runs commands as root (sudo/su)",
+   "title": "runs commands as root (sudo/su)",
+   "explain": "Commands the script ran as root. On your machine each would have full control.",
    "evidence": [
-    "sudo poweroff -f"
+    {
+     "text": "sudo poweroff -f",
+     "pid": 254
+    }
    ]
   },
   {
+   "id": "exec.services",
+   "category": "exec",
    "severity": "notice",
-   "kind": "exec.services",
-   "message": "manages services",
+   "title": "manages services",
+   "explain": "The script managed services or scheduled jobs.",
    "evidence": [
-    "poweroff -f"
+    {
+     "text": "poweroff -f",
+     "pid": 256
+    }
    ]
   }
  ],

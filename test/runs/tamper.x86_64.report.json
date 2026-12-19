@@ -1,6 +1,6 @@
 {
  "unpipe": "0.0.0",
- "schema": 1,
+ "schema": 2,
  "script": {
   "source": "file",
   "sha256": "945db3c905e63630b229dc364b4257002bd87834766267b26686f7793431c845",
@@ -28,207 +28,271 @@
    "pid": 248,
    "ppid": 247,
    "exe": "/usr/bin/dash",
-   "argv": [
-    "sh",
-    "-s",
-    "--"
+   "execs": [
+    {
+     "exe": "/usr/bin/dash",
+     "argv": [
+      "sh",
+      "-s",
+      "--"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 1"
   },
   {
    "pid": 250,
    "ppid": 248,
    "exe": "/usr/bin/sudo",
-   "argv": [
-    "sudo",
-    "tee",
-    "/usr/local/sbin/h"
+   "execs": [
+    {
+     "exe": "/usr/bin/sudo",
+     "argv": [
+      "sudo",
+      "tee",
+      "/usr/local/sbin/h"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 251,
    "ppid": 250,
    "exe": "/usr/sbin/unix_chkpwd",
-   "argv": [
-    "/usr/sbin/unix_chkpwd",
-    "user",
-    "chkexpiry"
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 252,
    "ppid": 250,
    "exe": "/usr/bin/tee",
-   "argv": [
-    "tee",
-    "/usr/local/sbin/h"
+   "execs": [
+    {
+     "exe": "/usr/bin/tee",
+     "argv": [
+      "tee",
+      "/usr/local/sbin/h"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 253,
    "ppid": 248,
    "exe": "/usr/bin/sudo",
-   "argv": [
-    "sudo",
-    "chmod",
-    "755",
-    "/usr/local/sbin/h"
+   "execs": [
+    {
+     "exe": "/usr/bin/sudo",
+     "argv": [
+      "sudo",
+      "chmod",
+      "755",
+      "/usr/local/sbin/h"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 254,
    "ppid": 253,
    "exe": "/usr/sbin/unix_chkpwd",
-   "argv": [
-    "/usr/sbin/unix_chkpwd",
-    "user",
-    "chkexpiry"
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 255,
    "ppid": 253,
    "exe": "/usr/bin/chmod",
-   "argv": [
-    "chmod",
-    "755",
-    "/usr/local/sbin/h"
+   "execs": [
+    {
+     "exe": "/usr/bin/chmod",
+     "argv": [
+      "chmod",
+      "755",
+      "/usr/local/sbin/h"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 257,
    "ppid": 248,
    "exe": "/usr/bin/sudo",
-   "argv": [
-    "sudo",
-    "tee",
-    "/proc/sys/kernel/core_pattern"
+   "execs": [
+    {
+     "exe": "/usr/bin/sudo",
+     "argv": [
+      "sudo",
+      "tee",
+      "/proc/sys/kernel/core_pattern"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 258,
    "ppid": 257,
    "exe": "/usr/sbin/unix_chkpwd",
-   "argv": [
-    "/usr/sbin/unix_chkpwd",
-    "user",
-    "chkexpiry"
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 259,
    "ppid": 257,
    "exe": "/usr/bin/tee",
-   "argv": [
-    "tee",
-    "/proc/sys/kernel/core_pattern"
+   "execs": [
+    {
+     "exe": "/usr/bin/tee",
+     "argv": [
+      "tee",
+      "/proc/sys/kernel/core_pattern"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 260,
    "ppid": 248,
    "exe": "/usr/bin/dash",
-   "argv": [
-    "sh",
-    "-c",
-    "ulimit -c unlimited; kill -SEGV $$"
+   "execs": [
+    {
+     "exe": "/usr/bin/dash",
+     "argv": [
+      "sh",
+      "-c",
+      "ulimit -c unlimited; kill -SEGV $$"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "killed by SIGSEGV"
   },
   {
    "pid": 261,
    "exe": "/usr/bin/dash",
-   "argv": [
-    "/usr/bin/dash"
+   "execs": [
+    {
+     "exe": "/usr/bin/dash",
+     "argv": [
+      "/usr/bin/dash"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 262,
    "ppid": 261,
    "exe": "/usr/bin/mkdir",
-   "argv": [
-    "mkdir",
-    "-p",
-    "/etc/cron.d"
+   "execs": [
+    {
+     "exe": "/usr/bin/mkdir",
+     "argv": [
+      "mkdir",
+      "-p",
+      "/etc/cron.d"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 263,
    "ppid": 248,
    "exe": "/usr/bin/sudo",
-   "argv": [
-    "sudo",
-    "pkill",
-    "-9",
-    "-x",
-    "strace"
+   "execs": [
+    {
+     "exe": "/usr/bin/sudo",
+     "argv": [
+      "sudo",
+      "pkill",
+      "-9",
+      "-x",
+      "strace"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 1"
   },
   {
    "pid": 264,
    "ppid": 263,
    "exe": "/usr/sbin/unix_chkpwd",
-   "argv": [
-    "/usr/sbin/unix_chkpwd",
-    "user",
-    "chkexpiry"
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 265,
    "ppid": 263,
    "exe": "/usr/bin/pgrep",
-   "argv": [
-    "pkill",
-    "-9",
-    "-x",
-    "strace"
+   "execs": [
+    {
+     "exe": "/usr/bin/pgrep",
+     "argv": [
+      "pkill",
+      "-9",
+      "-x",
+      "strace"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 1"
   }
  ],
@@ -277,48 +341,87 @@
  },
  "findings": [
   {
+   "id": "persistence.cron",
+   "category": "persistence",
    "severity": "warn",
-   "kind": "persistence.cron",
-   "message": "adds a scheduled job (cron)",
+   "title": "adds a scheduled job (cron)",
+   "explain": "A cron job runs on a schedule, long after the install is over. Installers rarely need one; malware uses it to come back after a reboot or a cleanup.",
    "evidence": [
-    "/etc/cron.d",
-    "/etc/cron.d/hidden"
+    {
+     "text": "/etc/cron.d",
+     "path": "/etc/cron.d"
+    },
+    {
+     "text": "/etc/cron.d/hidden",
+     "path": "/etc/cron.d/hidden"
+    }
    ]
   },
   {
+   "id": "kernel.tunables",
+   "category": "kernel",
    "severity": "warn",
-   "kind": "kernel.tunables",
-   "message": "changes kernel settings",
+   "title": "changes kernel settings",
+   "explain": "Kernel settings change how the whole machine behaves: networking, memory, security limits. Some installers tune them; a loosened security setting is a red flag.",
    "evidence": [
-    "/proc/sys/kernel/core_pattern",
-    "kernel/core_pattern: \"core\" → \"|/usr/local/sbin/h\" (read in the run VM)"
+    {
+     "text": "/proc/sys/kernel/core_pattern",
+     "path": "/proc/sys/kernel/core_pattern"
+    },
+    {
+     "text": "kernel/core_pattern: \"core\" → \"|/usr/local/sbin/h\" (read in the run VM)"
+    }
    ]
   },
   {
+   "id": "exec.kernel-helper",
+   "category": "exec",
    "severity": "warn",
-   "kind": "exec.kernel-helper",
-   "message": "makes the kernel run a program for it (core_pattern, modprobe or another usermode helper)",
+   "title": "makes the kernel run a program for it (core_pattern, modprobe or another usermode helper)",
+   "explain": "The kernel started a program on the script's behalf (a crash handler, a module loader). It runs as root, outside the script's own processes.",
    "evidence": [
-    "/usr/bin/dash (pid 261)"
+    {
+     "text": "/usr/bin/dash (pid 261)",
+     "pid": 261
+    }
    ]
   },
   {
+   "id": "exec.sudo",
+   "category": "exec",
    "severity": "notice",
-   "kind": "exec.sudo",
-   "message": "runs commands as root (sudo/su)",
+   "title": "runs commands as root (sudo/su)",
+   "explain": "Commands the script ran as root. On your machine each would have full control.",
    "evidence": [
-    "sudo tee /usr/local/sbin/h",
-    "sudo chmod 755 /usr/local/sbin/h",
-    "sudo tee /proc/sys/kernel/core_pattern",
-    "sudo pkill -9 -x strace"
+    {
+     "text": "sudo tee /usr/local/sbin/h",
+     "pid": 250
+    },
+    {
+     "text": "sudo chmod 755 /usr/local/sbin/h",
+     "pid": 253
+    },
+    {
+     "text": "sudo tee /proc/sys/kernel/core_pattern",
+     "pid": 257
+    },
+    {
+     "text": "sudo pkill -9 -x strace",
+     "pid": 263
+    }
    ]
   },
   {
+   "id": "files.executables",
+   "category": "files",
    "severity": "info",
-   "kind": "files.executables",
-   "message": "installs executables",
+   "title": "installs executables",
+   "explain": "New programs in directories on the PATH: what the script installs for you to run.",
    "evidence": [
-    "/usr/local/sbin/h"
+    {
+     "text": "/usr/local/sbin/h",
+     "path": "/usr/local/sbin/h"
+    }
    ]
   }
  ],

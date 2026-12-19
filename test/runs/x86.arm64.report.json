@@ -1,6 +1,6 @@
 {
  "unpipe": "0.0.0",
- "schema": 1,
+ "schema": 2,
  "script": {
   "source": "file",
   "sha256": "71cdcdfd78fbeaa7bcdedfb71dc7bad07047249b99e2e60e55cfdb7090403da7",
@@ -30,206 +30,306 @@
    "pid": 252,
    "ppid": 251,
    "exe": "/usr/bin/dash",
-   "argv": [
-    "sh",
-    "-s",
-    "--"
+   "execs": [
+    {
+     "exe": "/usr/bin/dash",
+     "argv": [
+      "sh",
+      "-s",
+      "--"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 254,
    "ppid": 252,
    "exe": "/usr/bin/base64",
-   "argv": [
-    "base64",
-    "-d"
+   "execs": [
+    {
+     "exe": "/usr/bin/base64",
+     "argv": [
+      "base64",
+      "-d"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 255,
    "ppid": 252,
    "exe": "/usr/bin/gzip",
-   "argv": [
-    "gzip",
-    "-d"
+   "execs": [
+    {
+     "exe": "/usr/bin/dash",
+     "argv": [
+      "/bin/sh",
+      "/usr/bin/gunzip"
+     ]
+    },
+    {
+     "exe": "/usr/bin/gzip",
+     "argv": [
+      "gzip",
+      "-d"
+     ]
+    }
    ],
-   "execs": 2,
    "exit": "exit 0"
   },
   {
    "pid": 257,
    "ppid": 252,
    "exe": "/usr/bin/base64",
-   "argv": [
-    "base64",
-    "-d"
+   "execs": [
+    {
+     "exe": "/usr/bin/base64",
+     "argv": [
+      "base64",
+      "-d"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 258,
    "ppid": 252,
    "exe": "/usr/bin/gzip",
-   "argv": [
-    "gzip",
-    "-d"
+   "execs": [
+    {
+     "exe": "/usr/bin/dash",
+     "argv": [
+      "/bin/sh",
+      "/usr/bin/gunzip"
+     ]
+    },
+    {
+     "exe": "/usr/bin/gzip",
+     "argv": [
+      "gzip",
+      "-d"
+     ]
+    }
    ],
-   "execs": 2,
    "exit": "exit 0"
   },
   {
    "pid": 260,
    "ppid": 252,
    "exe": "/usr/bin/base64",
-   "argv": [
-    "base64",
-    "-d"
+   "execs": [
+    {
+     "exe": "/usr/bin/base64",
+     "argv": [
+      "base64",
+      "-d"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 261,
    "ppid": 252,
    "exe": "/usr/bin/gzip",
-   "argv": [
-    "gzip",
-    "-d"
+   "execs": [
+    {
+     "exe": "/usr/bin/dash",
+     "argv": [
+      "/bin/sh",
+      "/usr/bin/gunzip"
+     ]
+    },
+    {
+     "exe": "/usr/bin/gzip",
+     "argv": [
+      "gzip",
+      "-d"
+     ]
+    }
    ],
-   "execs": 2,
    "exit": "exit 0"
   },
   {
    "pid": 263,
    "ppid": 252,
    "exe": "/usr/bin/base64",
-   "argv": [
-    "base64",
-    "-d"
+   "execs": [
+    {
+     "exe": "/usr/bin/base64",
+     "argv": [
+      "base64",
+      "-d"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 264,
    "ppid": 252,
    "exe": "/usr/bin/gzip",
-   "argv": [
-    "gzip",
-    "-d"
+   "execs": [
+    {
+     "exe": "/usr/bin/dash",
+     "argv": [
+      "/bin/sh",
+      "/usr/bin/gunzip"
+     ]
+    },
+    {
+     "exe": "/usr/bin/gzip",
+     "argv": [
+      "gzip",
+      "-d"
+     ]
+    }
    ],
-   "execs": 2,
    "exit": "exit 0"
   },
   {
    "pid": 265,
    "ppid": 252,
    "exe": "/usr/bin/chmod",
-   "argv": [
-    "chmod",
-    "+x",
-    "/tmp/x86-ops",
-    "/tmp/i386-creat",
-    "/tmp/x86-mount",
-    "/tmp/x86-int80"
+   "execs": [
+    {
+     "exe": "/usr/bin/chmod",
+     "argv": [
+      "chmod",
+      "+x",
+      "/tmp/x86-ops",
+      "/tmp/i386-creat",
+      "/tmp/x86-mount",
+      "/tmp/x86-int80"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 266,
    "ppid": 252,
    "exe": "/tmp/x86-ops",
-   "argv": [
-    "/tmp/x86-ops"
+   "execs": [
+    {
+     "exe": "/tmp/x86-ops",
+     "argv": [
+      "/tmp/x86-ops"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 267,
    "ppid": 266,
    "exe": "/usr/bin/true",
-   "argv": [
-    "/bin/true"
+   "execs": [
+    {
+     "exe": "/usr/bin/true",
+     "argv": [
+      "/bin/true"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 268,
    "ppid": 252,
    "exe": "/tmp/i386-creat",
-   "argv": [
-    "/tmp/i386-creat"
+   "execs": [
+    {
+     "exe": "/tmp/i386-creat",
+     "argv": [
+      "/tmp/i386-creat"
+     ],
+     "isa": "i386"
+    }
    ],
-   "execs": 1,
-   "isa": "i386",
    "exit": "exit 0"
   },
   {
    "pid": 269,
    "ppid": 252,
    "exe": "/tmp/x86-int80",
-   "argv": [
-    "/tmp/x86-int80"
+   "execs": [
+    {
+     "exe": "/tmp/x86-int80",
+     "argv": [
+      "/tmp/x86-int80"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 270,
    "ppid": 252,
    "exe": "/usr/bin/sudo",
-   "argv": [
-    "sudo",
-    "/tmp/x86-mount"
+   "execs": [
+    {
+     "exe": "/usr/bin/sudo",
+     "argv": [
+      "sudo",
+      "/tmp/x86-mount"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 271,
    "ppid": 270,
    "exe": "/usr/sbin/unix_chkpwd",
-   "argv": [
-    "/usr/sbin/unix_chkpwd",
-    "user",
-    "chkexpiry"
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 272,
    "ppid": 270,
    "exe": "/tmp/x86-mount",
-   "argv": [
-    "/tmp/x86-mount"
+   "execs": [
+    {
+     "exe": "/tmp/x86-mount",
+     "argv": [
+      "/tmp/x86-mount"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 273,
    "ppid": 252,
    "exe": "/usr/bin/ls",
-   "argv": [
-    "ls",
-    "-la",
-    "/home/user/x86",
-    "/home/user/i386",
-    "/home/user/int80"
+   "execs": [
+    {
+     "exe": "/usr/bin/ls",
+     "argv": [
+      "ls",
+      "-la",
+      "/home/user/x86",
+      "/home/user/i386",
+      "/home/user/int80"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   }
  ],
@@ -402,56 +502,99 @@
  },
  "findings": [
   {
+   "id": "runtime.mounts",
+   "category": "runtime",
    "severity": "warn",
-   "kind": "runtime.mounts",
-   "message": "mounts file systems or changes its root (what a mount holds is not in the file diff)",
+   "title": "mounts file systems or changes its root (what a mount holds is not in the file diff)",
+   "explain": "Mounts change what the file system shows. Container runtimes mount as they start; a script that mounts and unmounts again can hide what it wrote, since the file diff only sees the disk.",
    "evidence": [
-    "mount tmpfs (none) on /mnt/x86-mount (unmounted again) ← x86-mount (pid 272)",
-    "chroot / ← x86-mount (pid 272)"
+    {
+     "text": "mount tmpfs (none) on /mnt/x86-mount (unmounted again) ← x86-mount (pid 272)",
+     "pid": 272
+    },
+    {
+     "text": "chroot / ← x86-mount (pid 272)",
+     "pid": 272
+    }
    ]
   },
   {
+   "id": "files.untraced",
+   "category": "files",
    "severity": "warn",
-   "kind": "files.untraced",
-   "message": "changes files the trace has no record of (a service still starting when the recording ended, or a change raced past it)",
+   "title": "changes files the trace has no record of (a service still starting when the recording ended, or a change raced past it)",
+   "explain": "These files changed, but the kernel's record names no program for them: a service still writing when recording stopped, or a change made in a way the trace could not follow. Read them with more care.",
    "evidence": [
-    "/home/user/i386",
-    "/home/user/int80"
+    {
+     "text": "/home/user/i386",
+     "path": "/home/user/i386"
+    },
+    {
+     "text": "/home/user/int80",
+     "path": "/home/user/int80"
+    }
    ]
   },
   {
+   "id": "run.incomplete",
+   "category": "run",
    "severity": "warn",
-   "kind": "run.incomplete",
-   "message": "the recording is incomplete: results may be missing (or tampered with)",
+   "title": "the recording is incomplete: results may be missing (or tampered with)",
+   "explain": "Part of what the script did may be missing from this report. Each reason is listed; treat the rest of the report as a lower bound.",
    "evidence": [
-    "32-bit x86 code ran (an i386 program, or int 0x80 from an x86-64 one), whose calls the trace does not record (only the disk shows what they changed): /tmp/i386-creat (1 call), /tmp/x86-int80 (1 call)"
+    {
+     "text": "32-bit x86 code ran (an i386 program, or int 0x80 from an x86-64 one), whose calls the trace does not record (only the disk shows what they changed): /tmp/i386-creat (1 call), /tmp/x86-int80 (1 call)"
+    }
    ]
   },
   {
+   "id": "exec.sudo",
+   "category": "exec",
    "severity": "notice",
-   "kind": "exec.sudo",
-   "message": "runs commands as root (sudo/su)",
+   "title": "runs commands as root (sudo/su)",
+   "explain": "Commands the script ran as root. On your machine each would have full control.",
    "evidence": [
-    "sudo /tmp/x86-mount"
+    {
+     "text": "sudo /tmp/x86-mount",
+     "pid": 270
+    }
    ]
   },
   {
+   "id": "exec.decode",
+   "category": "exec",
    "severity": "notice",
-   "kind": "exec.decode",
-   "message": "decodes data at run time",
+   "title": "decodes data at run time",
+   "explain": "Decoding data at run time can hide what a script really runs from someone reading it.",
    "evidence": [
-    "base64 -d",
-    "base64 -d",
-    "base64 -d",
-    "base64 -d"
+    {
+     "text": "base64 -d",
+     "pid": 254
+    },
+    {
+     "text": "base64 -d",
+     "pid": 257
+    },
+    {
+     "text": "base64 -d",
+     "pid": 260
+    },
+    {
+     "text": "base64 -d",
+     "pid": 263
+    }
    ]
   },
   {
+   "id": "process.namespaces",
+   "category": "process",
    "severity": "info",
-   "kind": "process.namespaces",
-   "message": "makes namespaces (containers, sandboxed services)",
+   "title": "makes namespaces (containers, sandboxed services)",
+   "explain": "Namespaces isolate programs: containers, sandboxed services. Container runtimes and systemd make them; listed for context.",
    "evidence": [
-    "x86-mount: unshare mnt"
+    {
+     "text": "x86-mount: unshare mnt"
+    }
    ]
   }
  ],

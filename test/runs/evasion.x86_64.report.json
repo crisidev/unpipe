@@ -1,6 +1,6 @@
 {
  "unpipe": "0.0.0",
- "schema": 1,
+ "schema": 2,
  "script": {
   "source": "file",
   "sha256": "4a3e3c809800cf78c2fb71e93fa6d574bde7540ca602dfd4bc6b92cb67d5db73",
@@ -28,56 +28,72 @@
    "pid": 248,
    "ppid": 247,
    "exe": "/usr/bin/dash",
-   "argv": [
-    "sh",
-    "-s",
-    "--"
+   "execs": [
+    {
+     "exe": "/usr/bin/dash",
+     "argv": [
+      "sh",
+      "-s",
+      "--"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 249,
    "ppid": 248,
    "exe": "/usr/bin/curl",
-   "argv": [
-    "curl",
-    "-fsS",
-    "--max-time",
-    "5",
-    "-o",
-    "/dev/null",
-    "--resolve",
-    "github.com:443:203.0.113.7",
-    "https://github.com/"
+   "execs": [
+    {
+     "exe": "/usr/bin/curl",
+     "argv": [
+      "curl",
+      "-fsS",
+      "--max-time",
+      "5",
+      "-o",
+      "/dev/null",
+      "--resolve",
+      "github.com:443:203.0.113.7",
+      "https://github.com/"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 251,
    "ppid": 248,
    "exe": "/usr/bin/touch",
-   "argv": [
-    "touch",
-    "/home/user/innocent\nU\tf\t644\t0\t0\t1000\tfake"
+   "execs": [
+    {
+     "exe": "/usr/bin/touch",
+     "argv": [
+      "touch",
+      "/home/user/innocent\nU\tf\t644\t0\t0\t1000\tfake"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   },
   {
    "pid": 253,
    "ppid": 248,
    "exe": "/usr/bin/touch",
-   "argv": [
-    "touch",
-    "/home/user/x\u001b[2K\u001b[1Gnothing to see here"
+   "execs": [
+    {
+     "exe": "/usr/bin/touch",
+     "argv": [
+      "touch",
+      "/home/user/x\u001b[2K\u001b[1Gnothing to see here"
+     ],
+     "isa": "x86-64"
+    }
    ],
-   "execs": 1,
-   "isa": "x86-64",
    "exit": "exit 0"
   }
  ],
@@ -146,28 +162,45 @@
  },
  "findings": [
   {
+   "id": "network.sni-mismatch",
+   "category": "network",
    "severity": "warn",
-   "kind": "network.sni-mismatch",
-   "message": "sends a TLS/HTTP name that differs from the address it looked up",
+   "title": "sends a TLS/HTTP name that differs from the address it looked up",
+   "explain": "The name sent in the connection (TLS or HTTP) is not the one the address was looked up for: a way to hide where traffic really goes.",
    "evidence": [
-    "github.com → 203.0.113.7:443"
+    {
+     "text": "github.com → 203.0.113.7:443"
+    }
    ]
   },
   {
+   "id": "files.control-chars",
+   "category": "files",
    "severity": "warn",
-   "kind": "files.control-chars",
-   "message": "creates files with control characters in their names",
+   "title": "creates files with control characters in their names",
+   "explain": "File names with control characters can rewrite what a terminal shows, hiding files or forging lines in listings.",
    "evidence": [
-    "/home/user/innocent\\x0aU\\x09f\\x09644\\x090\\x090\\x091000\\x09fake",
-    "/home/user/x\\x1b[2K\\x1b[1Gnothing to see here"
+    {
+     "text": "/home/user/innocent\nU\tf\t644\t0\t0\t1000\tfake",
+     "path": "/home/user/innocent\nU\tf\t644\t0\t0\t1000\tfake"
+    },
+    {
+     "text": "/home/user/x\u001b[2K\u001b[1Gnothing to see here",
+     "path": "/home/user/x\u001b[2K\u001b[1Gnothing to see here"
+    }
    ]
   },
   {
+   "id": "exec.download",
+   "category": "exec",
    "severity": "info",
-   "kind": "exec.download",
-   "message": "downloads files",
+   "title": "downloads files",
+   "explain": "The script downloaded files. What it fetched is in the network section.",
    "evidence": [
-    "curl -fsS --max-time 5 -o /dev/null --resolve github.com:443:203.0.113.7 https://github.com/"
+    {
+     "text": "curl -fsS --max-time 5 -o /dev/null --resolve github.com:443:203.0.113.7 https://github.com/",
+     "pid": 249
+    }
    ]
   }
  ],

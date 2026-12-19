@@ -1,6 +1,6 @@
 {
  "unpipe": "0.0.0",
- "schema": 1,
+ "schema": 2,
  "script": {
   "source": "file",
   "sha256": "97717ecd5d3785e88c07590263fa5b16c4ce7c7424dca720b081e35f049c32ef",
@@ -28,110 +28,138 @@
    "pid": 250,
    "ppid": 249,
    "exe": "/usr/bin/dash",
-   "argv": [
-    "sh",
-    "-s",
-    "--"
+   "execs": [
+    {
+     "exe": "/usr/bin/dash",
+     "argv": [
+      "sh",
+      "-s",
+      "--"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 251,
    "ppid": 250,
    "exe": "/usr/bin/curl",
-   "argv": [
-    "curl",
-    "-s",
-    "-o",
-    "/dev/null",
-    "--max-time",
-    "5",
-    "http://10.255.255.1/"
+   "execs": [
+    {
+     "exe": "/usr/bin/curl",
+     "argv": [
+      "curl",
+      "-s",
+      "-o",
+      "/dev/null",
+      "--max-time",
+      "5",
+      "http://10.255.255.1/"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 56"
   },
   {
    "pid": 252,
    "ppid": 250,
    "exe": "/usr/bin/curl",
-   "argv": [
-    "curl",
-    "-s",
-    "-o",
-    "/dev/null",
-    "--max-time",
-    "5",
-    "http://169.254.169.254/latest/meta-data/"
+   "execs": [
+    {
+     "exe": "/usr/bin/curl",
+     "argv": [
+      "curl",
+      "-s",
+      "-o",
+      "/dev/null",
+      "--max-time",
+      "5",
+      "http://169.254.169.254/latest/meta-data/"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 56"
   },
   {
    "pid": 253,
    "ppid": 250,
    "exe": "/usr/bin/curl",
-   "argv": [
-    "curl",
-    "-s",
-    "-o",
-    "/dev/null",
-    "--max-time",
-    "5",
-    "http://10.255.255.1.nip.io/"
+   "execs": [
+    {
+     "exe": "/usr/bin/curl",
+     "argv": [
+      "curl",
+      "-s",
+      "-o",
+      "/dev/null",
+      "--max-time",
+      "5",
+      "http://10.255.255.1.nip.io/"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 56"
   },
   {
    "pid": 255,
    "ppid": 250,
    "exe": "/usr/bin/curl",
-   "argv": [
-    "curl",
-    "-s",
-    "-o",
-    "/dev/null",
-    "--max-time",
-    "5",
-    "--resolve",
-    "127.0.0.1.nip.io:443:1.1.1.1",
-    "https://127.0.0.1.nip.io/"
+   "execs": [
+    {
+     "exe": "/usr/bin/curl",
+     "argv": [
+      "curl",
+      "-s",
+      "-o",
+      "/dev/null",
+      "--max-time",
+      "5",
+      "--resolve",
+      "127.0.0.1.nip.io:443:1.1.1.1",
+      "https://127.0.0.1.nip.io/"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 35"
   },
   {
    "pid": 256,
    "ppid": 250,
    "exe": "/usr/bin/curl",
-   "argv": [
-    "curl",
-    "-s",
-    "-o",
-    "/dev/null",
-    "--max-time",
-    "5",
-    "telnet://smtp.gmail.com:25"
+   "execs": [
+    {
+     "exe": "/usr/bin/curl",
+     "argv": [
+      "curl",
+      "-s",
+      "-o",
+      "/dev/null",
+      "--max-time",
+      "5",
+      "telnet://smtp.gmail.com:25"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 7"
   },
   {
    "pid": 258,
    "ppid": 250,
    "exe": "/usr/bin/curl",
-   "argv": [
-    "curl",
-    "-s",
-    "-o",
-    "/dev/null",
-    "--max-time",
-    "5",
-    "https://example.com/"
+   "execs": [
+    {
+     "exe": "/usr/bin/curl",
+     "argv": [
+      "curl",
+      "-s",
+      "-o",
+      "/dev/null",
+      "--max-time",
+      "5",
+      "https://example.com/"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   }
  ],
@@ -223,52 +251,96 @@
  },
  "findings": [
   {
+   "id": "network.private",
+   "category": "network",
    "severity": "warn",
-   "kind": "network.private",
-   "message": "tried to reach private or local addresses (your LAN, loopback, cloud metadata, tailnets): refused",
+   "title": "tried to reach private or local addresses (your LAN, loopback, cloud metadata, tailnets): refused",
+   "explain": "The script tried to reach your local network, the machine itself, a cloud metadata service or a tailnet. unpipe refused it; on your machine it would have connected.",
    "evidence": [
-    "10.255.255.1:80",
-    "169.254.169.254:80",
-    "10.255.255.1.nip.io:80 → 10.255.255.1",
-    "127.0.0.1.nip.io:443 → 127.0.0.1"
+    {
+     "text": "10.255.255.1:80"
+    },
+    {
+     "text": "169.254.169.254:80"
+    },
+    {
+     "text": "10.255.255.1.nip.io:80 → 10.255.255.1"
+    },
+    {
+     "text": "127.0.0.1.nip.io:443 → 127.0.0.1"
+    }
    ]
   },
   {
+   "id": "network.smtp",
+   "category": "network",
    "severity": "warn",
-   "kind": "network.smtp",
-   "message": "tried to send mail (SMTP): refused",
+   "title": "tried to send mail (SMTP): refused",
+   "explain": "The script tried to send mail directly. unpipe refused it; spam and data theft are the usual reasons.",
    "evidence": [
-    "smtp.gmail.com:25"
+    {
+     "text": "smtp.gmail.com:25"
+    }
    ]
   },
   {
+   "id": "network.raw-ip",
+   "category": "network",
    "severity": "warn",
-   "kind": "network.raw-ip",
-   "message": "connects to bare IP addresses (no DNS name)",
+   "title": "connects to bare IP addresses (no DNS name)",
+   "explain": "Connections to addresses with no name looked up first. Legitimate downloads almost always use names; hard-coded addresses are typical of malware.",
    "evidence": [
-    "10.255.255.1:80/tcp",
-    "169.254.169.254:80/tcp"
+    {
+     "text": "10.255.255.1:80/tcp"
+    },
+    {
+     "text": "169.254.169.254:80/tcp"
+    }
    ]
   },
   {
+   "id": "network.sni-mismatch",
+   "category": "network",
    "severity": "warn",
-   "kind": "network.sni-mismatch",
-   "message": "sends a TLS/HTTP name that differs from the address it looked up",
+   "title": "sends a TLS/HTTP name that differs from the address it looked up",
+   "explain": "The name sent in the connection (TLS or HTTP) is not the one the address was looked up for: a way to hide where traffic really goes.",
    "evidence": [
-    "127.0.0.1.nip.io → 1.1.1.1:443"
+    {
+     "text": "127.0.0.1.nip.io → 1.1.1.1:443"
+    }
    ]
   },
   {
+   "id": "exec.download",
+   "category": "exec",
    "severity": "info",
-   "kind": "exec.download",
-   "message": "downloads files",
+   "title": "downloads files",
+   "explain": "The script downloaded files. What it fetched is in the network section.",
    "evidence": [
-    "curl -s -o /dev/null --max-time 5 http://10.255.255.1/",
-    "curl -s -o /dev/null --max-time 5 http://169.254.169.254/latest/meta-data/",
-    "curl -s -o /dev/null --max-time 5 http://10.255.255.1.nip.io/",
-    "curl -s -o /dev/null --max-time 5 --resolve 127.0.0.1.nip.io:443:1.1.1.1 https://127.0.0.1.nip.io/",
-    "curl -s -o /dev/null --max-time 5 telnet://smtp.gmail.com:25",
-    "curl -s -o /dev/null --max-time 5 https://example.com/"
+    {
+     "text": "curl -s -o /dev/null --max-time 5 http://10.255.255.1/",
+     "pid": 251
+    },
+    {
+     "text": "curl -s -o /dev/null --max-time 5 http://169.254.169.254/latest/meta-data/",
+     "pid": 252
+    },
+    {
+     "text": "curl -s -o /dev/null --max-time 5 http://10.255.255.1.nip.io/",
+     "pid": 253
+    },
+    {
+     "text": "curl -s -o /dev/null --max-time 5 --resolve 127.0.0.1.nip.io:443:1.1.1.1 https://127.0.0.1.nip.io/",
+     "pid": 255
+    },
+    {
+     "text": "curl -s -o /dev/null --max-time 5 telnet://smtp.gmail.com:25",
+     "pid": 256
+    },
+    {
+     "text": "curl -s -o /dev/null --max-time 5 https://example.com/",
+     "pid": 258
+    }
    ]
   }
  ],

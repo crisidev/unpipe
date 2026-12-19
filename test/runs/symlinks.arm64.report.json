@@ -1,6 +1,6 @@
 {
  "unpipe": "0.0.0",
- "schema": 1,
+ "schema": 2,
  "script": {
   "source": "file",
   "sha256": "2dbb7decb50f1716fa6c06ad4d49f58145b8241e1b5ad2f87c86c981cf84993d",
@@ -28,284 +28,376 @@
    "pid": 252,
    "ppid": 251,
    "exe": "/usr/bin/dash",
-   "argv": [
-    "sh",
-    "-s",
-    "--"
+   "execs": [
+    {
+     "exe": "/usr/bin/dash",
+     "argv": [
+      "sh",
+      "-s",
+      "--"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 253,
    "ppid": 252,
    "exe": "/usr/bin/sudo",
-   "argv": [
-    "sudo",
-    "mkdir",
-    "/var/run/unpipe-dir"
+   "execs": [
+    {
+     "exe": "/usr/bin/sudo",
+     "argv": [
+      "sudo",
+      "mkdir",
+      "/var/run/unpipe-dir"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 254,
    "ppid": 253,
    "exe": "/usr/sbin/unix_chkpwd",
-   "argv": [
-    "/usr/sbin/unix_chkpwd",
-    "user",
-    "chkexpiry"
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 255,
    "ppid": 253,
    "exe": "/usr/bin/mkdir",
-   "argv": [
-    "mkdir",
-    "/var/run/unpipe-dir"
+   "execs": [
+    {
+     "exe": "/usr/bin/mkdir",
+     "argv": [
+      "mkdir",
+      "/var/run/unpipe-dir"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 256,
    "ppid": 252,
    "exe": "/usr/bin/sudo",
-   "argv": [
-    "sudo",
-    "ln",
-    "-s",
-    "/usr/bin/true",
-    "/bin/unpipe-link"
+   "execs": [
+    {
+     "exe": "/usr/bin/sudo",
+     "argv": [
+      "sudo",
+      "ln",
+      "-s",
+      "/usr/bin/true",
+      "/bin/unpipe-link"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 257,
    "ppid": 256,
    "exe": "/usr/sbin/unix_chkpwd",
-   "argv": [
-    "/usr/sbin/unix_chkpwd",
-    "user",
-    "chkexpiry"
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 258,
    "ppid": 256,
    "exe": "/usr/bin/ln",
-   "argv": [
-    "ln",
-    "-s",
-    "/usr/bin/true",
-    "/bin/unpipe-link"
+   "execs": [
+    {
+     "exe": "/usr/bin/ln",
+     "argv": [
+      "ln",
+      "-s",
+      "/usr/bin/true",
+      "/bin/unpipe-link"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 259,
    "ppid": 252,
    "exe": "/usr/bin/sudo",
-   "argv": [
-    "sudo",
-    "mv",
-    "/tmp/unpipe-moved",
-    "/sbin/unpipe-moved"
+   "execs": [
+    {
+     "exe": "/usr/bin/sudo",
+     "argv": [
+      "sudo",
+      "mv",
+      "/tmp/unpipe-moved",
+      "/sbin/unpipe-moved"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 260,
    "ppid": 259,
    "exe": "/usr/sbin/unix_chkpwd",
-   "argv": [
-    "/usr/sbin/unix_chkpwd",
-    "user",
-    "chkexpiry"
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 261,
    "ppid": 259,
    "exe": "/usr/bin/mv",
-   "argv": [
-    "mv",
-    "/tmp/unpipe-moved",
-    "/sbin/unpipe-moved"
+   "execs": [
+    {
+     "exe": "/usr/bin/mv",
+     "argv": [
+      "mv",
+      "/tmp/unpipe-moved",
+      "/sbin/unpipe-moved"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 262,
    "ppid": 252,
    "exe": "/usr/bin/sudo",
-   "argv": [
-    "sudo",
-    "mkdir",
-    "/lib/unpipe-lib"
+   "execs": [
+    {
+     "exe": "/usr/bin/sudo",
+     "argv": [
+      "sudo",
+      "mkdir",
+      "/lib/unpipe-lib"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 263,
    "ppid": 262,
    "exe": "/usr/sbin/unix_chkpwd",
-   "argv": [
-    "/usr/sbin/unix_chkpwd",
-    "user",
-    "chkexpiry"
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 264,
    "ppid": 262,
    "exe": "/usr/bin/mkdir",
-   "argv": [
-    "mkdir",
-    "/lib/unpipe-lib"
+   "execs": [
+    {
+     "exe": "/usr/bin/mkdir",
+     "argv": [
+      "mkdir",
+      "/lib/unpipe-lib"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 265,
    "ppid": 252,
    "exe": "/usr/bin/sudo",
-   "argv": [
-    "sudo",
-    "install",
-    "-m",
-    "644",
-    "/dev/null",
-    "/usr/local/bin/unpipe-target"
+   "execs": [
+    {
+     "exe": "/usr/bin/sudo",
+     "argv": [
+      "sudo",
+      "install",
+      "-m",
+      "644",
+      "/dev/null",
+      "/usr/local/bin/unpipe-target"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 266,
    "ppid": 265,
    "exe": "/usr/sbin/unix_chkpwd",
-   "argv": [
-    "/usr/sbin/unix_chkpwd",
-    "user",
-    "chkexpiry"
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 267,
    "ppid": 265,
    "exe": "/usr/bin/install",
-   "argv": [
-    "install",
-    "-m",
-    "644",
-    "/dev/null",
-    "/usr/local/bin/unpipe-target"
+   "execs": [
+    {
+     "exe": "/usr/bin/install",
+     "argv": [
+      "install",
+      "-m",
+      "644",
+      "/dev/null",
+      "/usr/local/bin/unpipe-target"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 268,
    "ppid": 252,
    "exe": "/usr/bin/ln",
-   "argv": [
-    "ln",
-    "-s",
-    "/usr/local/bin/unpipe-target",
-    "/home/user/unpipe-alias"
+   "execs": [
+    {
+     "exe": "/usr/bin/ln",
+     "argv": [
+      "ln",
+      "-s",
+      "/usr/local/bin/unpipe-target",
+      "/home/user/unpipe-alias"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 269,
    "ppid": 252,
    "exe": "/usr/bin/sudo",
-   "argv": [
-    "sudo",
-    "chmod",
-    "755",
-    "/home/user/unpipe-alias"
+   "execs": [
+    {
+     "exe": "/usr/bin/sudo",
+     "argv": [
+      "sudo",
+      "chmod",
+      "755",
+      "/home/user/unpipe-alias"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 270,
    "ppid": 269,
    "exe": "/usr/sbin/unix_chkpwd",
-   "argv": [
-    "/usr/sbin/unix_chkpwd",
-    "user",
-    "chkexpiry"
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 271,
    "ppid": 269,
    "exe": "/usr/bin/chmod",
-   "argv": [
-    "chmod",
-    "755",
-    "/home/user/unpipe-alias"
+   "execs": [
+    {
+     "exe": "/usr/bin/chmod",
+     "argv": [
+      "chmod",
+      "755",
+      "/home/user/unpipe-alias"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 272,
    "ppid": 252,
    "exe": "/usr/bin/sudo",
-   "argv": [
-    "sudo",
-    "mkdir",
-    "../run/unpipe-rel"
+   "execs": [
+    {
+     "exe": "/usr/bin/sudo",
+     "argv": [
+      "sudo",
+      "mkdir",
+      "../run/unpipe-rel"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 273,
    "ppid": 272,
    "exe": "/usr/sbin/unix_chkpwd",
-   "argv": [
-    "/usr/sbin/unix_chkpwd",
-    "user",
-    "chkexpiry"
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 274,
    "ppid": 272,
    "exe": "/usr/bin/mkdir",
-   "argv": [
-    "mkdir",
-    "../run/unpipe-rel"
+   "execs": [
+    {
+     "exe": "/usr/bin/mkdir",
+     "argv": [
+      "mkdir",
+      "../run/unpipe-rel"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   }
  ],
@@ -428,27 +520,61 @@
  },
  "findings": [
   {
+   "id": "exec.sudo",
+   "category": "exec",
    "severity": "notice",
-   "kind": "exec.sudo",
-   "message": "runs commands as root (sudo/su)",
+   "title": "runs commands as root (sudo/su)",
+   "explain": "Commands the script ran as root. On your machine each would have full control.",
    "evidence": [
-    "sudo mkdir /var/run/unpipe-dir",
-    "sudo ln -s /usr/bin/true /bin/unpipe-link",
-    "sudo mv /tmp/unpipe-moved /sbin/unpipe-moved",
-    "sudo mkdir /lib/unpipe-lib",
-    "sudo install -m 644 /dev/null /usr/local/bin/unpipe-target",
-    "sudo chmod 755 /home/user/unpipe-alias",
-    "sudo mkdir ../run/unpipe-rel"
+    {
+     "text": "sudo mkdir /var/run/unpipe-dir",
+     "pid": 253
+    },
+    {
+     "text": "sudo ln -s /usr/bin/true /bin/unpipe-link",
+     "pid": 256
+    },
+    {
+     "text": "sudo mv /tmp/unpipe-moved /sbin/unpipe-moved",
+     "pid": 259
+    },
+    {
+     "text": "sudo mkdir /lib/unpipe-lib",
+     "pid": 262
+    },
+    {
+     "text": "sudo install -m 644 /dev/null /usr/local/bin/unpipe-target",
+     "pid": 265
+    },
+    {
+     "text": "sudo chmod 755 /home/user/unpipe-alias",
+     "pid": 269
+    },
+    {
+     "text": "sudo mkdir ../run/unpipe-rel",
+     "pid": 272
+    }
    ]
   },
   {
+   "id": "files.executables",
+   "category": "files",
    "severity": "info",
-   "kind": "files.executables",
-   "message": "installs executables",
+   "title": "installs executables",
+   "explain": "New programs in directories on the PATH: what the script installs for you to run.",
    "evidence": [
-    "/usr/bin/unpipe-link",
-    "/usr/local/bin/unpipe-target",
-    "/usr/sbin/unpipe-moved"
+    {
+     "text": "/usr/bin/unpipe-link",
+     "path": "/usr/bin/unpipe-link"
+    },
+    {
+     "text": "/usr/local/bin/unpipe-target",
+     "path": "/usr/local/bin/unpipe-target"
+    },
+    {
+     "text": "/usr/sbin/unpipe-moved",
+     "path": "/usr/sbin/unpipe-moved"
+    }
    ]
   }
  ],

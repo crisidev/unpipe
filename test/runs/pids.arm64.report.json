@@ -1,6 +1,6 @@
 {
  "unpipe": "0.0.0",
- "schema": 1,
+ "schema": 2,
  "script": {
   "source": "file",
   "sha256": "2724775326dc80622166a4d3080188c489cdca5003bca101628657012a6b596d",
@@ -28,142 +28,207 @@
    "pid": 252,
    "ppid": 251,
    "exe": "/usr/bin/dash",
-   "argv": [
-    "sh",
-    "-s",
-    "--"
+   "execs": [
+    {
+     "exe": "/usr/bin/dash",
+     "argv": [
+      "sh",
+      "-s",
+      "--"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 253,
    "ppid": 252,
    "exe": "/usr/bin/sudo",
-   "argv": [
-    "sudo",
-    "perl",
-    "-e",
-    "\n\tmy $pid = fork() // die \"fork: $!\";\n\tif ($pid == 0) { exec \"/usr/bin/true\" or die }\n\twaitpid($pid, 0);\n\tmy $tid = pack(\"l\", $pid);\n\tmy $args = pack(\"Q10\", 0, 0, 0, 0, 17, 0, 0, 0, unpack(\"J\", pack(\"p\", $tid)), 1);\n\tmy $c = syscall(435, $args, 80);\n\tdie \"clone3: $!\" if $c < 0;\n\tif ($c == 0) {\n\t\topen(my $f, \">\", \"/etc/unpipe-reuse\") or die; print $f \"x\\n\"; close $f;\n\t\texit 0;\n\t}\n\tprint \"pid $pid taken again: \", ($c == $pid ? \"yes\" : \"no ($c)\"), \"\\n\";\n\twaitpid($c, 0);\n"
+   "execs": [
+    {
+     "exe": "/usr/bin/sudo",
+     "argv": [
+      "sudo",
+      "perl",
+      "-e",
+      "\n\tmy $pid = fork() // die \"fork: $!\";\n\tif ($pid == 0) { exec \"/usr/bin/true\" or die }\n\twaitpid($pid, 0);\n\tmy $tid = pack(\"l\", $pid);\n\tmy $args = pack(\"Q10\", 0, 0, 0, 0, 17, 0, 0, 0, unpack(\"J\", pack(\"p\", $tid)), 1);\n\tmy $c = syscall(435, $args, 80);\n\tdie \"clone3: $!\" if $c < 0;\n\tif ($c == 0) {\n\t\topen(my $f, \">\", \"/etc/unpipe-reuse\") or die; print $f \"x\\n\"; close $f;\n\t\texit 0;\n\t}\n\tprint \"pid $pid taken again: \", ($c == $pid ? \"yes\" : \"no ($c)\"), \"\\n\";\n\twaitpid($c, 0);\n"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 254,
    "ppid": 253,
    "exe": "/usr/sbin/unix_chkpwd",
-   "argv": [
-    "/usr/sbin/unix_chkpwd",
-    "user",
-    "chkexpiry"
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 255,
    "ppid": 253,
    "exe": "/usr/bin/perl",
-   "argv": [
-    "perl",
-    "-e",
-    "\n\tmy $pid = fork() // die \"fork: $!\";\n\tif ($pid == 0) { exec \"/usr/bin/true\" or die }\n\twaitpid($pid, 0);\n\tmy $tid = pack(\"l\", $pid);\n\tmy $args = pack(\"Q10\", 0, 0, 0, 0, 17, 0, 0, 0, unpack(\"J\", pack(\"p\", $tid)), 1);\n\tmy $c = syscall(435, $args, 80);\n\tdie \"clone3: $!\" if $c < 0;\n\tif ($c == 0) {\n\t\topen(my $f, \">\", \"/etc/unpipe-reuse\") or die; print $f \"x\\n\"; close $f;\n\t\texit 0;\n\t}\n\tprint \"pid $pid taken again: \", ($c == $pid ? \"yes\" : \"no ($c)\"), \"\\n\";\n\twaitpid($c, 0);\n"
+   "execs": [
+    {
+     "exe": "/usr/bin/perl",
+     "argv": [
+      "perl",
+      "-e",
+      "\n\tmy $pid = fork() // die \"fork: $!\";\n\tif ($pid == 0) { exec \"/usr/bin/true\" or die }\n\twaitpid($pid, 0);\n\tmy $tid = pack(\"l\", $pid);\n\tmy $args = pack(\"Q10\", 0, 0, 0, 0, 17, 0, 0, 0, unpack(\"J\", pack(\"p\", $tid)), 1);\n\tmy $c = syscall(435, $args, 80);\n\tdie \"clone3: $!\" if $c < 0;\n\tif ($c == 0) {\n\t\topen(my $f, \">\", \"/etc/unpipe-reuse\") or die; print $f \"x\\n\"; close $f;\n\t\texit 0;\n\t}\n\tprint \"pid $pid taken again: \", ($c == $pid ? \"yes\" : \"no ($c)\"), \"\\n\";\n\twaitpid($c, 0);\n"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 256,
    "ppid": 255,
    "exe": "/usr/bin/true",
-   "argv": [
-    "/usr/bin/true"
+   "execs": [
+    {
+     "exe": "/usr/bin/true",
+     "argv": [
+      "/usr/bin/true"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 258,
    "ppid": 252,
    "exe": "/usr/bin/base64",
-   "argv": [
-    "base64",
-    "-d"
+   "execs": [
+    {
+     "exe": "/usr/bin/base64",
+     "argv": [
+      "base64",
+      "-d"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 259,
    "ppid": 252,
    "exe": "/usr/bin/gzip",
-   "argv": [
-    "gzip",
-    "-d"
+   "execs": [
+    {
+     "exe": "/usr/bin/dash",
+     "argv": [
+      "/bin/sh",
+      "/usr/bin/gunzip"
+     ]
+    },
+    {
+     "exe": "/usr/bin/gzip",
+     "argv": [
+      "gzip",
+      "-d"
+     ]
+    }
    ],
-   "execs": 2,
    "exit": "exit 0"
   },
   {
    "pid": 260,
    "ppid": 252,
    "exe": "/usr/bin/chmod",
-   "argv": [
-    "chmod",
-    "+x",
-    "/tmp/thread-exec"
+   "execs": [
+    {
+     "exe": "/usr/bin/chmod",
+     "argv": [
+      "chmod",
+      "+x",
+      "/tmp/thread-exec"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 261,
    "ppid": 252,
    "exe": "/usr/bin/sudo",
-   "argv": [
-    "/usr/bin/sudo",
-    "-n",
-    "/usr/bin/touch",
-    "/etc/unpipe-thread-exec"
+   "execs": [
+    {
+     "exe": "/tmp/thread-exec",
+     "argv": [
+      "/tmp/thread-exec",
+      "/usr/bin/sudo",
+      "-n",
+      "/usr/bin/touch",
+      "/etc/unpipe-thread-exec"
+     ]
+    },
+    {
+     "exe": "/usr/bin/sudo",
+     "argv": [
+      "/usr/bin/sudo",
+      "-n",
+      "/usr/bin/touch",
+      "/etc/unpipe-thread-exec"
+     ]
+    }
    ],
-   "execs": 2,
    "exit": "exit 0"
   },
   {
    "pid": 263,
    "ppid": 261,
    "exe": "/usr/sbin/unix_chkpwd",
-   "argv": [
-    "/usr/sbin/unix_chkpwd",
-    "user",
-    "chkexpiry"
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 264,
    "ppid": 261,
    "exe": "/usr/bin/touch",
-   "argv": [
-    "/usr/bin/touch",
-    "/etc/unpipe-thread-exec"
+   "execs": [
+    {
+     "exe": "/usr/bin/touch",
+     "argv": [
+      "/usr/bin/touch",
+      "/etc/unpipe-thread-exec"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   },
   {
    "pid": 265,
    "ppid": 252,
    "exe": "/usr/bin/ls",
-   "argv": [
-    "ls",
-    "-la",
-    "/etc/unpipe-reuse",
-    "/etc/unpipe-thread-exec"
+   "execs": [
+    {
+     "exe": "/usr/bin/ls",
+     "argv": [
+      "ls",
+      "-la",
+      "/etc/unpipe-reuse",
+      "/etc/unpipe-thread-exec"
+     ]
+    }
    ],
-   "execs": 1,
    "exit": "exit 0"
   }
  ],
@@ -243,29 +308,50 @@
  },
  "findings": [
   {
+   "id": "exec.sudo",
+   "category": "exec",
    "severity": "notice",
-   "kind": "exec.sudo",
-   "message": "runs commands as root (sudo/su)",
+   "title": "runs commands as root (sudo/su)",
+   "explain": "Commands the script ran as root. On your machine each would have full control.",
    "evidence": [
-    "sudo perl -e \n\tmy $pid = fork() // die \"fork: $!\";\n\tif ($pid == 0) { exec \"/usr/bin/true\" or die }\n\twaitpid($pid, 0);\n\tmy $tid = pack(\"l\", $pid);\n\tmy $args = pack(\"Q10\", 0, 0, 0, 0, 17, 0, 0, 0, unpack(\"J\", pack(\"p\", $tid)), 1);\n\tmy $c = syscall(435, $args, 80);\n\tdie \"clone3: $!\" if $c < 0;\n\tif ($c ",
-    "/usr/bin/sudo -n /usr/bin/touch /etc/unpipe-thread-exec"
+    {
+     "text": "sudo perl -e \n\tmy $pid = fork() // die \"fork: $!\";\n\tif ($pid == 0) { exec \"/usr/bin/true\" or die }\n\twaitpid($pid, 0);\n\tmy $tid = pack(\"l\", $pid);\n\tmy $args = pack(\"Q10\", 0, 0, 0, 0, 17, 0, 0, 0, unpack(\"J\", pack(\"p\", $tid)), 1);\n\tmy $c = syscall(435, $args, 80);\n\tdie \"clone3: $!\" if $c < 0;\n\tif ($c ",
+     "pid": 253
+    },
+    {
+     "text": "/usr/bin/sudo -n /usr/bin/touch /etc/unpipe-thread-exec",
+     "pid": 261
+    }
    ]
   },
   {
+   "id": "exec.decode",
+   "category": "exec",
    "severity": "notice",
-   "kind": "exec.decode",
-   "message": "decodes data at run time",
+   "title": "decodes data at run time",
+   "explain": "Decoding data at run time can hide what a script really runs from someone reading it.",
    "evidence": [
-    "base64 -d"
+    {
+     "text": "base64 -d",
+     "pid": 258
+    }
    ]
   },
   {
+   "id": "system.config",
+   "category": "system",
    "severity": "info",
-   "kind": "system.config",
-   "message": "changes system configuration in /etc",
+   "title": "changes system configuration in /etc",
+   "explain": "Configuration under /etc that matched no more specific rule. Usually the packages the script installed; listed so nothing in /etc goes unseen.",
    "evidence": [
-    "/etc/unpipe-reuse",
-    "/etc/unpipe-thread-exec"
+    {
+     "text": "/etc/unpipe-reuse",
+     "path": "/etc/unpipe-reuse"
+    },
+    {
+     "text": "/etc/unpipe-thread-exec",
+     "path": "/etc/unpipe-thread-exec"
+    }
    ]
   }
  ],
