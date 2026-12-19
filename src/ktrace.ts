@@ -3,7 +3,7 @@
 // syscall outside its hot list into a ring in kernel memory; the host finds
 // the ring by the exported symbol kw_trace and drains it. Guest user space
 // cannot see it, stop it or write to it.
-import { type Proc, SIGNALS, type Trace } from "./trace.ts";
+import { type Isa, type Proc, SIGNALS, type Trace } from "./trace.ts";
 
 // struct kw_trace (asm/kwtrace.h)
 const VERSION = 3;
@@ -14,6 +14,8 @@ const S_NR = 32, S_NFIELDS = 36, S_RET = 48, S_ARGS = 56, S_FIELDS = 104;
 const E_CODE = 32, E_GROUP_DEAD = 36;
 const TYPE_PAD = 0, TYPE_SYSCALL = 1, TYPE_EXIT = 2, TYPE_EXEC = 3;
 const FLAG_TRUNC = 1;
+/** On an exec record: the new program is x86-64 (or i386) code. On a call: an x86-64 task's, translated to arm64's. */
+const FLAG_X86 = 2, FLAG_IA32 = 4;
 const F = { PATH: 1, PATH2: 2, TARGET: 3, ARGV: 4, ADDR: 5, FDPATH: 6, EXE: 7, CGROUP: 8, CHILD: 9, STR: 10, FLAGS: 11, PID: 12 } as const;
 
 /** arm64's (asm-generic) syscall numbers (include/uapi/asm-generic/unistd.h, Linux 7.3). */
@@ -150,7 +152,7 @@ export class KernelTrace {
   readonly #marker: string;
   #rootExited = false;
   /** Execs the kernel saw (KW_TRACE_EXEC) whose exec syscall record has not come (yet). */
-  readonly #pending = new Map<number, { path: string; cgroup?: string; t: string }>(); // by key
+  readonly #pending = new Map<number, { path: string; cgroup?: string; t: string; isa?: Isa }>(); // by key
 
   /** `marker`: an argv entry only the run's wrapper has; the process that execs with it is the root. */
   constructor(k: TracedKernel, marker: string) {
@@ -221,7 +223,7 @@ export class KernelTrace {
     if (!e) return;
     this.#pending.delete(key);
     const p = this.trace.procs.get(key)!;
-    p.execs.push({ path: e.path, argv: [e.path], t: e.t, byKernel: true });
+    p.execs.push({ path: e.path, argv: [e.path], t: e.t, byKernel: true, isa: e.isa });
     p.cgroup = e.cgroup ?? p.cgroup;
   }
 
@@ -290,7 +292,8 @@ export class KernelTrace {
     const ns = dv.getBigUint64(at + H_NS, true);
     const t = (Number(ns) / 1e9).toFixed(6);
     if (this.#firstNs === undefined || ns < this.#firstNs) this.#firstNs = ns;
-    if (dv.getUint8(at + H_FLAGS) & FLAG_TRUNC) this.truncated++;
+    const hflags = dv.getUint8(at + H_FLAGS);
+    if (hflags & FLAG_TRUNC) this.truncated++;
     const p = this.#proc(tid, dv.getBigUint64(at + H_START, true));
     p.uid ??= dv.getUint32(at + H_UID, true);
     if (tid !== tgid) p.thread = true;
@@ -327,7 +330,8 @@ export class KernelTrace {
     const f1 = (tag: number) => fields[tag]?.[0];
     if (type === TYPE_EXEC) {
       const exe = str(f1(F.EXE));
-      if (exe) this.#pending.set(p.key, { path: exe, cgroup: str(f1(F.CGROUP)), t });
+      const isa = hflags & FLAG_IA32 ? "i386" : hflags & FLAG_X86 ? "x86-64" : undefined;
+      if (exe) this.#pending.set(p.key, { path: exe, cgroup: str(f1(F.CGROUP)), t, isa });
       return;
     }
     const path = str(f1(F.PATH));
@@ -381,9 +385,11 @@ export class KernelTrace {
       case "execve":
       case "execveat": {
         if (!ok) return;
+        // The kernel's exec record, just before, says what the program is built for.
+        const isa = this.#pending.get(p.key)?.isa;
         this.#pending.delete(p.key);
         const argv = (str(f1(F.ARGV)) ?? "").split("\0");
-        p.execs.push({ path: str(f1(F.EXE)) ?? path ?? "?", argv, t });
+        p.execs.push({ path: str(f1(F.EXE)) ?? path ?? "?", argv, t, isa });
         p.cgroup = str(f1(F.CGROUP)) ?? p.cgroup;
         // A thread that is not the leader takes over the leader's pid and
         // start time when it execs (the kernel records the exec under them),

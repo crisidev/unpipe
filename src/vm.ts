@@ -36,7 +36,7 @@ import type { Connection, Lookup } from "./net.ts";
 import type { Trace } from "./trace.ts";
 
 /** Bump when the base disk's setup changes, to rebuild the cached image. */
-const BASE_RECIPE = "7";
+const BASE_RECIPE = "8";
 const MEMORY_MIB = 2048;
 const HASH_LIMIT = 64 * 1024 * 1024;
 const GUEST_USER = "user";
@@ -392,6 +392,10 @@ export async function run(opts: RunOptions): Promise<RunResult> {
   const leftovers = kt.alive();
   if (!rootProc) problems.push("the trace recorded nothing");
   if (kt.lost) problems.push(`the kernel dropped ${kt.lost} trace records (its ring was full)`);
+  // The kernel runs i386 programs too, but records none of their calls.
+  const i386 = [...trace.procs.values()].flatMap((p) => p.execs.filter((e) => e.isa === "i386").map((e) => e.path));
+  if (i386.length)
+    problems.push(`32-bit x86 programs ran, whose calls the trace does not record (only the disk shows what they changed): ${[...new Set(i386)].slice(0, 5).join(", ")}`);
   if (kt.truncated) problems.push(`${kt.truncated} trace records were cut short (a path or argv too long to record whole)`);
   if (kt.unresolved) problems.push(`${kt.unresolved} file changes were recorded without a path`);
   if (kt.callsDropped) problems.push(`${kt.callsDropped} recorded calls were not kept (a flood of one call past ${CALLS_PER_NAME} of its kind)`);

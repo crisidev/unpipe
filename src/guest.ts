@@ -18,15 +18,8 @@ const KW_INIT = String.raw`#!/bin/bash
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
 [ $$ = 1 ] || { echo "kw-init: not PID 1" >&2; exit 1; }
 /usr/lib/kw/rc
-# x86 binaries to box64, as unkernel's kw-init registers them.
-d=/proc/sys/fs/binfmt_misc
-if [ -e $d/register ]; then
-	reg() { [ -e $d/$1 ] || printf '%s\n' ":$1:M::$2:$3:/usr/local/libexec/kw-binfmt:" > $d/register; }
-	reg x86_64 '\x7fELF\x02\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x02\x00\x3e\x00' \
-		'\xff\xff\xff\xff\xff\xfe\xfe\x00\xff\xff\xff\xff\xff\xff\xff\xff\xfe\xff\xff\xff'
-	reg i386 '\x7fELF\x01\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x02\x00\x03\x00' \
-		'\xff\xff\xff\xff\xff\xfe\xfe\x00\xff\xff\xff\xff\xff\xff\xff\xff\xfe\xff\xff\xff'
-fi
+# No binfmt_misc entry for x86: the kernel runs x86-64 programs itself
+# (unkernel's x86-exp), on either distro.
 exec /usr/lib/systemd/systemd
 `;
 

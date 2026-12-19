@@ -1,6 +1,9 @@
 // What the kernel's trace (src/ktrace.ts) records, as the report reads it:
 // processes, file changes and connection attempts.
 
+/** What a program is built for, when it is not arm64 (the kernel's x86 front end, unkernel's x86-exp). */
+export type Isa = "x86-64" | "i386";
+
 /**
  * A process (or thread). The kernel gives a pid again once it is free, and
  * a root script can choose one (clone3's set_tid): a pid alone does not name
@@ -19,7 +22,7 @@ export interface Proc {
   /** What it ran when the trace began (processes that never exec while it runs: systemd, journald). */
   exe?: string;
   /** Successful execs, in order. */
-  execs: { path: string; argv: string[]; t: string; byKernel?: boolean }[];
+  execs: { path: string; argv: string[]; t: string; byKernel?: boolean; isa?: Isa }[];
   /** When the recording saw it made (its clone): unset for one older than the recording. */
   start?: string;
   exit?: { code?: number; signal?: string; t: string };

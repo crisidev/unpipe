@@ -32,15 +32,20 @@
   patches ? [ ],
 }:
 let
-  # The commit npm's unkernel@0.3.0-261211-8c60aa6 was built from, so the
-  # released distro images and initramfs match this kernel.
-  version = "0.3.0-261211-8c60aa6";
-  rev = "8c60aa603a3e57e385b2abc7217702faf9a6cf81";
+  # The kernel and kwemu: unkernel's x86-exp branch (x86-64 and i386
+  # programs as tasks of their own, beside arm64's), followed until it is
+  # merged into main; nix/update-unkernel.sh moves this pin. That branch has
+  # no release: the initramfs, the data disk template and the arm64 distro
+  # image are npm's unkernel@${releaseVersion}, the release x86-exp branched
+  # from (the fixtures check that they still boot together).
+  releaseVersion = "0.3.0-261211-8c60aa6";
+  rev = "0a4399e8169363cce59d614ca07ea321f95cc79e";
+  version = "${releaseVersion}-x86exp-${builtins.substring 0 7 rev}";
   src = fetchFromGitHub {
     owner = "pithings";
     repo = "unkernel";
     inherit rev;
-    hash = "sha256-TZ01Sp2znYfrOsE9b/sR6yLoJXFLhR2hHT2R0MAtrgw=";
+    hash = "sha256-F5M5G87kRwntGbuOPmcTlP8J3imTIx/saognm2LvR6I=";
   };
   # kernel/build.sh: LINUX_BASE 5c986616994475d0e5f56f22dfddd2fadcd2c07b = v7.3.8.
   linuxSrc = fetchurl {
@@ -48,7 +53,7 @@ let
     hash = "sha256-kuEY837JlxuyD5EUTMWQf6xK94mfYBCWgc4kYuDiLuw=";
   };
   released = fetchurl {
-    url = "https://registry.npmjs.org/unkernel/-/unkernel-${version}.tgz";
+    url = "https://registry.npmjs.org/unkernel/-/unkernel-${releaseVersion}.tgz";
     hash = "sha256-gXGIllenSpUdgk8byauLA0ez8SSqMTo89Pas1k7HWnQ=";
   };
 

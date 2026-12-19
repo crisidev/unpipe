@@ -14,25 +14,37 @@ one for every task that exits. The host reads the ring from the kernel's
 memory by the exported symbol kw_trace. Guest user space cannot see,
 stop or forge it; kw_defconfig turns /dev/mem off so that root cannot
 reach it either.
+
+x86-64 tasks (CONFIG_WASM_X86) make their calls through
+x86_sys_call_table, after x86_syscall_args() has put the arguments in
+arm64's slots; they are recorded as arm64's. Most entries are arm64's own
+wrappers, matched by pointer at boot; open, creat, mkdir, mknod, unlink,
+rmdir, rename, link, symlink, chmod, chown, lchown, utime, utimes,
+futimesat, fork, vfork and x86's own openat, clone and open_by_handle_at
+are translated to their arm64 calls, open flags in arm64's numbering;
+x86's forms of the calls left out on arm64 are left out; any other is
+recorded as it is, as KW_TRACE_X86_RAW + its x86-64 number. Such records
+carry KW_TRACE_X86; an exec record says what the new program is built for
+(KW_TRACE_X86, or KW_TRACE_IA32: i386 calls are not recorded).
 ---
  arch/wasm/Kconfig               |   13 +
  arch/wasm/Makefile              |    1 +
  arch/wasm/configs/kw_defconfig  |    2 +
- arch/wasm/include/asm/kwtrace.h |  115 ++++
+ arch/wasm/include/asm/kwtrace.h |  131 ++++
  arch/wasm/kernel/Makefile       |    1 +
- arch/wasm/kernel/kwtrace.c      | 1096 +++++++++++++++++++++++++++++++
+ arch/wasm/kernel/kwtrace.c      | 1279 +++++++++++++++++++++++++++++++
  arch/wasm/kernel/process.c      |    3 +
  arch/wasm/kernel/setup.c        |    2 +
- arch/wasm/kernel/traps.c        |    5 +
- 9 files changed, 1238 insertions(+)
+ arch/wasm/kernel/traps.c        |   14 +-
+ 9 files changed, 1445 insertions(+), 1 deletion(-)
  create mode 100644 arch/wasm/include/asm/kwtrace.h
  create mode 100644 arch/wasm/kernel/kwtrace.c
 
 diff --git a/arch/wasm/Kconfig b/arch/wasm/Kconfig
-index ec1eda88f..b80bd3d6a 100644
+index 5835f18b6..2f3465c58 100644
 --- a/arch/wasm/Kconfig
 +++ b/arch/wasm/Kconfig
-@@ -73,6 +73,19 @@ config SMP
+@@ -97,6 +97,19 @@ config WASM_X86
  
  # Parking every task on demand (arch/wasm/kernel/park.c, linux/kw_park.h),
  # and the snapshots built on it (kernel.md, Parking).
@@ -53,7 +65,7 @@ index ec1eda88f..b80bd3d6a 100644
  	def_bool y
  
 diff --git a/arch/wasm/Makefile b/arch/wasm/Makefile
-index 69d4ff934..efcbc5992 100644
+index 912f56e07..a27d67174 100644
 --- a/arch/wasm/Makefile
 +++ b/arch/wasm/Makefile
 @@ -46,6 +46,7 @@ LDFLAGS_vmlinux += --export-if-defined=kw_secondary_entry
@@ -65,10 +77,10 @@ index 69d4ff934..efcbc5992 100644
  LDFLAGS_vmlinux += --export-if-defined=kw_debug_cpu_of_jit_buf
  
 diff --git a/arch/wasm/configs/kw_defconfig b/arch/wasm/configs/kw_defconfig
-index 8d592ed59..759eab02d 100644
+index 5829553f3..dc8b45378 100644
 --- a/arch/wasm/configs/kw_defconfig
 +++ b/arch/wasm/configs/kw_defconfig
-@@ -287,3 +287,5 @@ CONFIG_MAGIC_SYSRQ=y
+@@ -289,3 +289,5 @@ CONFIG_MAGIC_SYSRQ=y
  # CONFIG_SECTION_MISMATCH_WARN_ONLY is not set
  # CONFIG_RUNTIME_TESTING_MENU is not set
  # CONFIG_DEBUG_MISC is not set
@@ -76,10 +88,10 @@ index 8d592ed59..759eab02d 100644
 +# CONFIG_DEVMEM is not set
 diff --git a/arch/wasm/include/asm/kwtrace.h b/arch/wasm/include/asm/kwtrace.h
 new file mode 100644
-index 000000000..879b6be31
+index 000000000..8211ca443
 --- /dev/null
 +++ b/arch/wasm/include/asm/kwtrace.h
-@@ -0,0 +1,115 @@
+@@ -0,0 +1,131 @@
 +/* SPDX-License-Identifier: GPL-2.0-only */
 +/*
 + * Syscall trace for the host (kwtrace.c). With kwtrace=<MiB> on the command
@@ -118,6 +130,20 @@ index 000000000..879b6be31
 +
 +/* kw_trace_hdr.flags */
 +#define KW_TRACE_TRUNC		1	/* a field was cut short or left out (no room) */
++/*
++ * The call came from an x86-64 task (CONFIG_WASM_X86): nr and args are
++ * still arm64's, translated (open(path) is recorded as openat(AT_FDCWD,
++ * path), its flags in arm64's numbering). On an exec record: the new
++ * program is x86-64 code.
++ */
++#define KW_TRACE_X86		2
++/*
++ * nr of an x86-64 call with no arm64 counterpart and not known to be
++ * harmless: KW_TRACE_X86_RAW + its x86-64 number, the arguments as passed.
++ */
++#define KW_TRACE_X86_RAW	0x10000
++/* On an exec record: the new program is i386 code, whose calls are not recorded. */
++#define KW_TRACE_IA32		4
 +
 +/*
 + * Fields after struct kw_trace_sys: u8 tag, u8 0, u16 len, then len bytes,
@@ -186,17 +212,19 @@ index 000000000..879b6be31
 +void kw_trace_setup(void);
 +void kw_trace_exec(void);
 +void *kw_trace_enter(struct pt_regs *regs, long nr);
++void *kw_trace_enter_x86(struct pt_regs *regs, long nr);
 +void kw_trace_exit(void *rec, struct pt_regs *regs, long ret);
 +#else
 +static inline void kw_trace_setup(void) {}
 +static inline void kw_trace_exec(void) {}
 +static inline void *kw_trace_enter(struct pt_regs *regs, long nr) { return NULL; }
++static inline void *kw_trace_enter_x86(struct pt_regs *regs, long nr) { return NULL; }
 +static inline void kw_trace_exit(void *rec, struct pt_regs *regs, long ret) {}
 +#endif
 +
 +#endif
 diff --git a/arch/wasm/kernel/Makefile b/arch/wasm/kernel/Makefile
-index b772b6c7a..bd2ad0e15 100644
+index ced8df53c..55bda7d89 100644
 --- a/arch/wasm/kernel/Makefile
 +++ b/arch/wasm/kernel/Makefile
 @@ -10,6 +10,7 @@ obj-y += irqflags.o
@@ -209,10 +237,10 @@ index b772b6c7a..bd2ad0e15 100644
  obj-y += reboot.o
 diff --git a/arch/wasm/kernel/kwtrace.c b/arch/wasm/kernel/kwtrace.c
 new file mode 100644
-index 000000000..29cb48cf6
+index 000000000..fc69cdb2d
 --- /dev/null
 +++ b/arch/wasm/kernel/kwtrace.c
-@@ -0,0 +1,1096 @@
+@@ -0,0 +1,1279 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Syscall trace for the host (asm/kwtrace.h): one record per syscall of
@@ -279,6 +307,11 @@ index 000000000..29cb48cf6
 +#include <uapi/linux/sched.h>
 +#include <asm/irq.h>
 +#include <asm/kwtrace.h>
++#ifdef CONFIG_WASM_X86
++#include <asm/syscall.h>
++#include <asm/unistd_x86_64.h>
++#include <asm/x86.h>
++#endif
 +#include <asm/ptrace.h>
 +#include <asm/unistd.h>
 +#include "../../../fs/internal.h"	/* filename_lookup(): a kernel string from a dirfd */
@@ -307,6 +340,10 @@ index 000000000..29cb48cf6
 +early_param("kwtrace", kwt_param);
 +
 +/* setup_arch(), once memblock knows the memory: the ring, if asked for. */
++#ifdef CONFIG_WASM_X86
++static void __init kwt_x86_setup(void);
++#endif
++
 +void __init kw_trace_setup(void)
 +{
 +	unsigned long size;
@@ -323,6 +360,9 @@ index 000000000..29cb48cf6
 +	kw_trace.data = (u64)(unsigned long)buf;
 +	kw_trace.size = size;
 +	pr_info("kwtrace: %lu MiB ring\n", size >> 20);
++#ifdef CONFIG_WASM_X86
++	kwt_x86_setup();
++#endif
 +}
 +
 +/* What a syscall's arguments are, for the ones recorded. */
@@ -1053,16 +1093,25 @@ index 000000000..29cb48cf6
 +	}
 +}
 +
-+void *kw_trace_enter(struct pt_regs *regs, long nr)
++/* Open flags in arm64's numbering (an x86 task numbers four of them as x86 does). */
++static u64 kwt_oflags(u64 flags, u8 hflags)
++{
++#ifdef CONFIG_WASM_X86
++	if (hflags & KW_TRACE_X86)
++		return wasm_x86_oflags_from_user(flags);
++#endif
++	return flags;
++}
++
++static void *kwt_enter(long nr, u64 *a, u8 hflags)
 +{
 +	enum kwt_kind kind;
 +	struct kwt_scratch *s;
-+	u64 *a = regs->user.x;
 +	int i;
 +
 +	if (!kwt_on() || (current->flags & PF_KTHREAD))
 +		return NULL;
-+	kind = kwt_kind(nr);
++	kind = nr >= KW_TRACE_X86_RAW ? KWT_ARGS : kwt_kind(nr);
 +	if (kind == KWT_NONE)
 +		return NULL;
 +	/*
@@ -1075,6 +1124,7 @@ index 000000000..29cb48cf6
 +	if (!s)
 +		return NULL;
 +	s->sys->nr = nr;
++	s->sys->h.flags |= hflags;
 +	for (i = 0; i < 6; i++)
 +		s->sys->args[i] = a[i];
 +	s->follow = kwt_follow(nr, a);
@@ -1086,8 +1136,10 @@ index 000000000..29cb48cf6
 +		if (nr == __NR_openat2) {	/* its flags are in struct open_how */
 +			u64 flags;
 +
-+			if (a[2] && !get_user(flags, (const u64 __user *)a[2]))
++			if (a[2] && !get_user(flags, (const u64 __user *)a[2])) {
++				flags = kwt_oflags(flags, hflags);
 +				kwt_bytes(s, KW_TRACE_F_FLAGS, &flags, sizeof(flags));
++			}
 +		}
 +		break;
 +	case KWT_AT2:
@@ -1198,6 +1250,158 @@ index 000000000..29cb48cf6
 +	return s;
 +}
 +
++
++void *kw_trace_enter(struct pt_regs *regs, long nr)
++{
++	return kwt_enter(nr, regs->user.x, 0);
++}
++
++#ifdef CONFIG_WASM_X86
++asmlinkage long __wasm_sys_ni_syscall(const struct pt_regs *);
++
++/*
++ * An x86-64 syscall's arm64 number: the arm64 syscall with the same entry
++ * (most of x86_sys_call_table is arm64's own wrappers), filled in at boot,
++ * before any task runs; -1 for none. Calls arm64 lacks, or whose x86 entry
++ * is its own, are translated in kw_trace_enter_x86().
++ */
++static s16 kwt_x86_nr[__NR_x86_syscalls] __ro_after_init;
++
++static void __init kwt_x86_setup(void)
++{
++	int i, j, nr;
++
++	for (i = 0; i < __NR_x86_syscalls; i++) {
++		nr = -1;
++		if (x86_sys_call_table[i] != __wasm_sys_ni_syscall)
++			for (j = 0; j < __NR_syscalls; j++)
++				if (sys_call_table[j] == x86_sys_call_table[i]) {
++					nr = j;
++					break;
++				}
++		kwt_x86_nr[i] = nr;
++	}
++}
++
++/* After x86_syscall_args(): the arguments are in arm64's slots. */
++void *kw_trace_enter_x86(struct pt_regs *regs, long xnr)
++{
++	const u64 *r = regs->user.x;
++	u64 a[6];
++	long nr;
++	int i;
++
++	if (!kwt_on() || (current->flags & PF_KTHREAD) || xnr < 0 || xnr >= __NR_x86_syscalls)
++		return NULL;
++	for (i = 0; i < 6; i++)
++		a[i] = r[i];
++	nr = kwt_x86_nr[xnr];
++	switch (xnr) {
++	case __NR_x86_open:		/* (path, flags, mode) */
++		a[3] = a[2]; a[2] = kwt_oflags(a[1], KW_TRACE_X86); a[1] = a[0]; a[0] = AT_FDCWD;
++		nr = __NR_openat;
++		break;
++	case __NR_x86_openat:		/* (dfd, path, flags, mode) */
++		a[2] = kwt_oflags(a[2], KW_TRACE_X86);
++		nr = __NR_openat;
++		break;
++	case __NR_x86_creat:		/* (path, mode) */
++		a[3] = a[1]; a[2] = O_CREAT | O_WRONLY | O_TRUNC; a[1] = a[0]; a[0] = AT_FDCWD;
++		nr = __NR_openat;
++		break;
++	case __NR_x86_open_by_handle_at:
++		a[2] = kwt_oflags(a[2], KW_TRACE_X86);
++		nr = __NR_open_by_handle_at;
++		break;
++	case __NR_x86_mkdir:		/* (path, mode) */
++		a[2] = a[1]; a[1] = a[0]; a[0] = AT_FDCWD;
++		nr = __NR_mkdirat;
++		break;
++	case __NR_x86_mknod:		/* (path, mode, dev) */
++		a[3] = a[2]; a[2] = a[1]; a[1] = a[0]; a[0] = AT_FDCWD;
++		nr = __NR_mknodat;
++		break;
++	case __NR_x86_unlink:
++	case __NR_x86_rmdir:		/* (path) */
++		a[2] = xnr == __NR_x86_rmdir ? AT_REMOVEDIR : 0; a[1] = a[0]; a[0] = AT_FDCWD;
++		nr = __NR_unlinkat;
++		break;
++	case __NR_x86_rename:		/* (old, new) */
++	case __NR_x86_link:
++		a[4] = 0; a[3] = a[1]; a[2] = AT_FDCWD; a[1] = a[0]; a[0] = AT_FDCWD;
++		nr = xnr == __NR_x86_rename ? __NR_renameat2 : __NR_linkat;
++		break;
++	case __NR_x86_symlink:		/* (target, path) */
++		a[2] = a[1]; a[1] = AT_FDCWD;
++		nr = __NR_symlinkat;
++		break;
++	case __NR_x86_chmod:		/* (path, mode) */
++		a[2] = a[1]; a[1] = a[0]; a[0] = AT_FDCWD;
++		nr = __NR_fchmodat;
++		break;
++	case __NR_x86_chown:
++	case __NR_x86_lchown:		/* (path, uid, gid) */
++		a[4] = xnr == __NR_x86_lchown ? AT_SYMLINK_NOFOLLOW : 0;
++		a[3] = a[2]; a[2] = a[1]; a[1] = a[0]; a[0] = AT_FDCWD;
++		nr = __NR_fchownat;
++		break;
++	case __NR_x86_utime:
++	case __NR_x86_utimes:		/* (path, times): the times are not read */
++		a[3] = 0; a[2] = 0; a[1] = a[0]; a[0] = AT_FDCWD;
++		nr = __NR_utimensat;
++		break;
++	case __NR_x86_futimesat:	/* (dfd, path, times) */
++		a[3] = 0; a[2] = 0;
++		nr = __NR_utimensat;
++		break;
++	case __NR_x86_fork:
++	case __NR_x86_vfork:
++		a[0] = SIGCHLD | (xnr == __NR_x86_vfork ? CLONE_VM | CLONE_VFORK : 0);
++		a[1] = a[2] = a[3] = a[4] = 0;
++		nr = __NR_clone;
++		break;
++	case __NR_x86_clone:		/* flags first, as arm64's; the rest are not read */
++		nr = __NR_clone;
++		break;
++	/*
++	 * x86's forms of calls kwt_kind() leaves out on arm64 (reads, polls,
++	 * the process's own state): left out too.
++	 */
++	case __NR_x86_stat:
++	case __NR_x86_fstat:
++	case __NR_x86_lstat:
++	case __NR_x86_newfstatat:
++	case __NR_x86_poll:
++	case __NR_x86_select:
++	case __NR_x86_access:
++	case __NR_x86_pipe:
++	case __NR_x86_dup2:
++	case __NR_x86_pause:
++	case __NR_x86_alarm:
++	case __NR_x86_getdents:
++	case __NR_x86_readlink:
++	case __NR_x86_getpgrp:
++	case __NR_x86_time:
++	case __NR_x86_uname:
++	case __NR_x86_fcntl:
++	case __NR_x86_rt_sigreturn:
++	case __NR_x86_arch_prctl:
++	case __NR_x86_epoll_create:
++	case __NR_x86_epoll_wait:
++	case __NR_x86_epoll_ctl:
++	case __NR_x86_fadvise64:
++	case __NR_x86_inotify_init:
++	case __NR_x86_signalfd:
++	case __NR_x86_eventfd:
++		return NULL;
++	}
++	/* Any other x86 call without an arm64 counterpart: recorded as it is. */
++	if (nr < 0)
++		nr = KW_TRACE_X86_RAW + xnr;
++	return kwt_enter(nr, a, KW_TRACE_X86);
++}
++#endif
++
 +void kw_trace_exit(void *rec, struct pt_regs *regs, long ret)
 +{
 +	struct kwt_scratch *s = rec;
@@ -1262,6 +1466,13 @@ index 000000000..29cb48cf6
 +	s = kwt_alloc(KW_TRACE_EXEC, false);
 +	if (!s)
 +		return;
++#ifdef CONFIG_WASM_X86
++	/* After SET_PERSONALITY: the ISA of the program being started. */
++	if (test_thread_flag(TIF_IA32))
++		s->sys->h.flags |= KW_TRACE_IA32;
++	else if (test_thread_flag(TIF_X86))
++		s->sys->h.flags |= KW_TRACE_X86;
++#endif
 +	kwt_exe_cgroup(s);
 +	kwt_finish(s);
 +}
@@ -1310,7 +1521,7 @@ index 000000000..29cb48cf6
 +late_initcall(kwt_flusher_init);
 +
 diff --git a/arch/wasm/kernel/process.c b/arch/wasm/kernel/process.c
-index 1a63b4ef8..2d1a9417f 100644
+index 4c50f846b..ba6167e57 100644
 --- a/arch/wasm/kernel/process.c
 +++ b/arch/wasm/kernel/process.c
 @@ -23,6 +23,7 @@
@@ -1321,7 +1532,7 @@ index 1a63b4ef8..2d1a9417f 100644
  #include <asm/entry.h>
  #include <asm/kw_emu.h>
  #include <asm/kwcpu.h>
-@@ -480,6 +481,8 @@ void arch_setup_new_exec(void)
+@@ -544,6 +545,8 @@ void arch_setup_new_exec(void)
  	struct mm_struct *mm = current->mm;
  	unsigned long gap;
  
@@ -1351,10 +1562,10 @@ index 6b58421e0..9e97dd225 100644
  	max_pfn = PFN_DOWN(memory_end);
  	min_low_pfn = PFN_DOWN(memory_start);
 diff --git a/arch/wasm/kernel/traps.c b/arch/wasm/kernel/traps.c
-index a888239ae..77b2bf4bc 100644
+index 404434a21..15d5c541e 100644
 --- a/arch/wasm/kernel/traps.c
 +++ b/arch/wasm/kernel/traps.c
-@@ -19,6 +19,7 @@
+@@ -20,6 +20,7 @@
  #include <asm/kw_emu.h>
  #include <asm/kwcpu.h>
  #include <asm/kwprof.h>
@@ -1362,7 +1573,7 @@ index a888239ae..77b2bf4bc 100644
  #include <asm/park.h>
  #include <asm/syscall.h>
  #include <asm/tlbflush.h>
-@@ -67,8 +68,12 @@ static void do_syscall(struct pt_regs *regs)
+@@ -74,8 +75,12 @@ static void do_syscall(struct pt_regs *regs)
  	if (syscall_enter_from_user_mode_randomize_stack(regs, &nr) &&
  	    nr != NO_SYSCALL) {
  		if (nr >= 0 && nr < NR_syscalls) {
@@ -1374,4 +1585,22 @@ index a888239ae..77b2bf4bc 100644
 +			kw_trace_exit(rec, regs, regs->user.x[0]);
  		} else {
  			regs->user.x[0] = -ENOSYS;
+ 		}
+@@ -350,9 +355,16 @@ static void x86_do_syscall(struct pt_regs *regs, u64 kind)
+ 	if (syscall_enter_from_user_mode_randomize_stack(regs, &nr) &&
+ 	    nr != NO_SYSCALL) {
+ 		if (nr >= 0 && nr < __NR_x86_syscalls) {
++			void *rec;
++			long ret;
++
+ 			nr = array_index_nospec(nr, __NR_x86_syscalls);
+ 			x86_syscall_args(regs);
+-			r->gpr[X64_RAX] = ((syscall_t)x86_sys_call_table[nr])(regs);
++			/* After ptrace and seccomp, as arm64's (do_syscall()). */
++			rec = kw_trace_enter_x86(regs, nr);
++			ret = ((syscall_t)x86_sys_call_table[nr])(regs);
++			r->gpr[X64_RAX] = ret;
++			kw_trace_exit(rec, regs, ret);
+ 		} else {
+ 			r->gpr[X64_RAX] = (u64)-ENOSYS;
  		}

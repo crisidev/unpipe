@@ -1,7 +1,7 @@
 // The report: what ran, what changed, where it connected, and what stands out.
 import { type Change, runNoise } from "./fsdiff.ts";
 import type { Connection, Lookup } from "./net.ts";
-import { type Call, procAt, procExe, SIGNALS as SIGNAL_NAMES } from "./trace.ts";
+import { type Call, type Isa, procAt, procExe, SIGNALS as SIGNAL_NAMES } from "./trace.ts";
 import type { RunResult } from "./vm.ts";
 
 export const SCHEMA = 1;
@@ -21,6 +21,8 @@ export interface ProcessReport {
   exe?: string;
   argv?: string[];
   execs: number;
+  /** Not arm64: what its last program is built for. */
+  isa?: Isa;
   exit?: string;
 }
 
@@ -121,6 +123,7 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
       exe: last?.path ?? procExe(trace, key),
       argv: last?.argv,
       execs: p.execs.length,
+      isa: last?.isa,
       exit: p.exit ? (p.exit.signal ? `killed by ${p.exit.signal}` : `exit ${p.exit.code}`) : undefined,
     };
   };
@@ -670,7 +673,7 @@ export function renderReport(rep: Report): string {
   out.push(bold("programs"));
   const seenExe = new Map<string, number>();
   for (const p of rep.processes) {
-    const cmd = (p.argv ?? [p.exe ?? "?"]).join(" ");
+    const cmd = (p.argv ?? [p.exe ?? "?"]).join(" ") + (p.isa ? ` [${p.isa}]` : "");
     seenExe.set(cmd, (seenExe.get(cmd) ?? 0) + 1);
   }
   out.push(...list([...seenExe].map(([cmd, k]) => `${esc(cmd.slice(0, 140))}${k > 1 ? dim(` ×${k}`) : ""}`), 25));
