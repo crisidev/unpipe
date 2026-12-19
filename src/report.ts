@@ -1,7 +1,7 @@
 // The report: what ran, what changed, where it connected, and what stands out.
 import { type Change, runNoise } from "./fsdiff.ts";
 import type { Connection, Lookup } from "./net.ts";
-import { type Call, procExe, SIGNALS as SIGNAL_NAMES } from "./trace.ts";
+import { type Call, procAt, procExe, SIGNALS as SIGNAL_NAMES } from "./trace.ts";
 import type { RunResult } from "./vm.ts";
 
 export const SCHEMA = 1;
@@ -110,19 +110,21 @@ const BIN_DIRS = /^\/(usr\/local\/s?bin|usr\/s?bin|s?bin|opt\/[^/]+\/bin|home\/[
 
 export function buildReport(r: RunResult, meta: { source: string; url?: string; sha256: string; size: number; shell: string; args: string[]; version: string }): Report {
   const { trace } = r;
-  const proc = (pid: number): ProcessReport => {
-    const p = trace.procs.get(pid)!;
+  // Processes are keys into trace.procs (src/trace.ts); a report shows their pids.
+  const pidOf = (key: number) => trace.procs.get(key)?.pid ?? 0;
+  const proc = (key: number): ProcessReport => {
+    const p = trace.procs.get(key)!;
     const last = p.execs.at(-1);
     return {
-      pid,
-      ppid: p.ppid,
-      exe: last?.path ?? procExe(trace, pid),
+      pid: p.pid,
+      ppid: p.parent !== undefined ? pidOf(p.parent) : undefined,
+      exe: last?.path ?? procExe(trace, key),
       argv: last?.argv,
       execs: p.execs.length,
       exit: p.exit ? (p.exit.signal ? `killed by ${p.exit.signal}` : `exit ${p.exit.code}`) : undefined,
     };
   };
-  const processes = [...trace.procs.values()].filter((p) => !p.thread && p.execs.length).map((p) => proc(p.pid));
+  const processes = [...trace.procs.values()].filter((p) => !p.thread && p.execs.length).map((p) => proc(p.key));
 
   // Who changed each path, from the trace. Content changes (writes, creates,
   // renames, links, deletions, and times set: a new mtime is what the diff
@@ -141,9 +143,9 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
         made.add(f.path + p.slice(f.from.length));
       }
     }
-    const exe = procExe(trace, f.pid);
+    const exe = procExe(trace, f.proc);
     if (!exe) continue;
-    const who = `${exe.split("/").pop()} (pid ${f.pid})`;
+    const who = `${exe.split("/").pop()} (pid ${pidOf(f.proc)})`;
     if (f.op === "chmod" || f.op === "chown") metaBy.set(f.path, who);
     else {
       contentBy.set(f.path, who);
@@ -202,7 +204,7 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
   // services it runs, which the units diff reports), but only while it runs
   // the program it booted with: a script can replace systemd and have it
   // re-execute (daemon-reexec), and from then on PID 1 is the script's.
-  const pid1 = trace.procs.get(1);
+  const pid1 = procAt(trace, 1, Infinity);
   const reexec = pid1?.execs[0] ? Number(pid1.execs[0].t) : Infinity;
   add(
     "warn",
@@ -212,18 +214,18 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
   );
   // systemd itself, at time t: PID 1, or a process it forked for a service
   // that has not exec'd its program yet (its sandbox setup), before any re-exec.
-  const bySystemd = (pid: number, t: string) => {
-    if (Number(t) >= reexec) return false;
-    if (pid === 1) return true;
-    const p = trace.procs.get(pid);
-    return !!p && p.ppid === 1 && p.exe === undefined && !p.execs.some((e) => Number(e.t) <= Number(t));
+  const bySystemd = (key: number, t: string) => {
+    if (Number(t) >= reexec || !pid1) return false;
+    if (key === pid1.key) return true;
+    const p = trace.procs.get(key);
+    return !!p && p.parent === pid1.key && p.exe === undefined && !p.execs.some((e) => Number(e.t) <= Number(t));
   };
   const SYSCTL = /(^|\/)sys\/(kernel|vm|fs|net|dev|abi|user|debug)\/|^\/sys\//;
   // Writing cgroup.procs or cgroup.threads moves a process (container
   // runtimes place their own): not a setting.
   // Writing a pressure file registers a PSI monitor (systemd, sd-event): not a setting either.
-  const serviceManager = (f: { pid: number; t: string; path: string }) =>
-    (bySystemd(f.pid, f.t) && f.path.startsWith("/sys/fs/cgroup/")) ||
+  const serviceManager = (f: { proc: number; t: string; path: string }) =>
+    (bySystemd(f.proc, f.t) && f.path.startsWith("/sys/fs/cgroup/")) ||
     /^\/sys\/fs\/cgroup\/(.+\/)?(cgroup\.(procs|threads)|(cpu|memory|io|irq)\.pressure)$|^\/proc\/pressure\//.test(f.path);
   add("warn", "kernel.tunables", "changes kernel settings", [
     ...new Set(
@@ -233,40 +235,55 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
   ]);
   // What the kernel recorded (calls the script cannot hide), systemd's own
   // left out (bySystemd).
-  const calls = trace.calls.filter((c) => !bySystemd(c.pid, c.t));
+  const calls = trace.calls.filter((c) => !bySystemd(c.proc, c.t));
   // The program a process ran at time t: its last exec by then, else what it
   // ran when the recording began, else its parent's (a fork, before exec).
-  const exeAt = (pid: number, t: string) => {
-    for (let p = trace.procs.get(pid), n = 0; p && n < 64; p = p.ppid !== undefined ? trace.procs.get(p.ppid) : undefined, n++) {
+  const exeAt = (key: number, t: string) => {
+    for (let p = trace.procs.get(key), n = 0; p && n < 64; p = p.parent !== undefined ? trace.procs.get(p.parent) : undefined, n++) {
       const e = p.execs.filter((x) => Number(x.t) <= Number(t)).at(-1);
       if (e) return e.path;
       if (p.exe) return p.exe;
     }
     return undefined;
   };
-  const who = (pid: number, t?: string) => `${((t ? exeAt(pid, t) : procExe(trace, pid)) ?? "?").split("/").pop()} (pid ${pid})`;
+  const who = (key: number, t?: string) => `${((t ? exeAt(key, t) : procExe(trace, key)) ?? "?").split("/").pop()} (pid ${pidOf(key)})`;
   const failed = (c: Call) => (c.ret < 0 ? ` (failed: ${ERRNO[-c.ret] ?? `error ${-c.ret}`})` : "");
-  const line = (c: Call, what: string) => esc(`${what}${failed(c)} ← ${who(c.pid, c.t)}`);
+  const line = (c: Call, what: string) => esc(`${what}${failed(c)} ← ${who(c.proc, c.t)}`);
   const callsTo = (names: string[], what: (c: Call) => string | undefined, from = calls) =>
     from.flatMap((c) => {
       if (!names.includes(c.name)) return [];
       const w = what(c);
       return w === undefined ? [] : [line(c, w)];
     });
-  // Whether pid is under (or is) ancestor: a debugger on its own child, a
-  // shell killing its own job, is no finding.
-  const under = (pid: number, ancestor: number) => {
-    for (let p = trace.procs.get(pid), n = 0; p && n < 64; p = p.ppid !== undefined ? trace.procs.get(p.ppid) : undefined, n++)
-      if (p.pid === ancestor) return true;
+  // Whether a process is under (or is) ancestor: a debugger on its own
+  // child, a shell killing its own job, is no finding.
+  const under = (key: number, ancestor: number) => {
+    for (let p = trace.procs.get(key), n = 0; p && n < 64; p = p.parent !== undefined ? trace.procs.get(p.parent) : undefined, n++)
+      if (p.key === ancestor) return true;
     return false;
   };
-  const tgidOf = (pid: number) => {
-    let p = trace.procs.get(pid);
-    for (let n = 0; p?.thread && p.ppid !== undefined && n < 64; n++) p = trace.procs.get(p.ppid);
-    return p?.pid ?? pid;
+  // A thread's process (its leader).
+  const leader = (key: number) => {
+    let p = trace.procs.get(key);
+    for (let n = 0; p?.thread && p.parent !== undefined && n < 64; n++) p = trace.procs.get(p.parent);
+    return p?.key ?? key;
   };
-  const procName = (pid: number) => (trace.procs.has(pid) ? who(pid) : `pid ${pid}`);
-  const foreign = (c: Call, pid: number) => pid > 0 && !under(pid, tgidOf(c.pid));
+  // Pids a call names (a signal's, ptrace's target) are the process that had
+  // the pid at the time of the call.
+  const procName = (pid: number, t: string) => {
+    const q = procAt(trace, pid, t);
+    return q ? who(q.key, t) : `pid ${pid}`;
+  };
+  const foreign = (c: Call, pid: number) => {
+    if (pid <= 0) return false;
+    const q = procAt(trace, pid, c.t);
+    return !q || !under(q.key, leader(c.proc));
+  };
+  // tkill names a thread: its process's pid.
+  const leaderPid = (tid: number, t: string) => {
+    const q = procAt(trace, tid, t);
+    return q ? pidOf(leader(q.key)) : tid;
+  };
 
   // The new mount API: fsopen (a new file system, by type) or open_tree
   // (a copy of a tree: a bind mount) makes a detached mount, and move_mount
@@ -279,10 +296,10 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
     const ev = (what: string, extra: Partial<MountEvent> = {}) => events.push({ c, what, ...extra });
     switch (c.name) {
       case "fsopen":
-        detached.set(c.pid, c.strs[0] ?? "?");
+        detached.set(c.proc, c.strs[0] ?? "?");
         break;
       case "open_tree":
-        if (c.args[2] & 1n) detached.set(c.pid, `bind ${c.path ?? "?"}`); // OPEN_TREE_CLONE
+        if (c.args[2] & 1n) detached.set(c.proc, `bind ${c.path ?? "?"}`); // OPEN_TREE_CLONE
         break;
       case "fspick":
         ev(`reconfigure the mount at ${c.path ?? "?"}`);
@@ -306,7 +323,7 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
         if (c.ret !== -22) ev(`umount ${c.path ?? "?"}`, { target: c.path, umount: true });
         break;
       case "move_mount":
-        if (c.args[4] & 4n) ev(`mount ${detached.get(c.pid) ?? "?"} on ${c.path2 ?? "?"}`, { target: c.path2 });
+        if (c.args[4] & 4n) ev(`mount ${detached.get(c.proc) ?? "?"} on ${c.path2 ?? "?"}`, { target: c.path2 });
         else ev(`move_mount ${c.path ?? "?"} → ${c.path2 ?? "?"}`, { target: c.path2 });
         break;
       case "pivot_root":
@@ -363,10 +380,10 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
     "controls or writes into processes it did not start (ptrace, process_vm_writev, pidfd_getfd)",
     callsTo(["ptrace", "process_vm_writev", "pidfd_getfd"], (c) => {
       if (c.name === "pidfd_getfd") return "pidfd_getfd (takes a file from another process)";
-      if (c.name === "process_vm_writev") return foreign(c, Number(c.args[0])) ? `process_vm_writev into ${procName(Number(c.args[0]))}` : undefined;
+      if (c.name === "process_vm_writev") return foreign(c, Number(c.args[0])) ? `process_vm_writev into ${procName(Number(c.args[0]), c.t)}` : undefined;
       const req = PTRACE[Number(c.args[0])];
       const pid = Number(c.args[1]);
-      return req && foreign(c, pid) ? `ptrace ${req} ${procName(pid)}` : undefined;
+      return req && foreign(c, pid) ? `ptrace ${req} ${procName(pid, c.t)}` : undefined;
     }),
   );
   add(
@@ -379,22 +396,22 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
         const i32 = (x: bigint) => Number(BigInt.asIntN(32, x));
         const [pid, sig] =
           c.name === "tgkill" || c.name === "rt_tgsigqueueinfo" ? [i32(c.args[0]), Number(c.args[2])]
-          : c.name === "tkill" ? [tgidOf(i32(c.args[0])), Number(c.args[1])]
+          : c.name === "tkill" ? [leaderPid(i32(c.args[0]), c.t), Number(c.args[1])]
           : c.name === "pidfd_send_signal" ? [c.target ?? NaN, Number(c.args[1])]
           : [i32(c.args[0]), Number(c.args[1])];
         if (!sig || pid === 0) return undefined; // signal 0: a liveness check; pid 0: its own process group
         const name = SIGNAL_NAMES[sig] ?? `signal ${sig}`;
         // A pidfd the kernel could not name a process for: still a signal sent.
-        if (Number.isNaN(pid)) return bySystemd(c.pid, c.t) ? undefined : `${c.name} ${name} to an unknown process`;
+        if (Number.isNaN(pid)) return bySystemd(c.proc, c.t) ? undefined : `${c.name} ${name} to an unknown process`;
         if (pid === -1) return `${c.name} ${name} to every process`;
         // systemd signals for units: only processes that were running before
         // the script (a script can ask systemd to kill or restart them).
-        if (bySystemd(c.pid, c.t)) {
-          const p = trace.procs.get(Math.abs(pid));
-          return pid > 1 && !p?.start ? `${c.name} ${name} ${procName(pid)} (for a unit)` : undefined;
+        if (bySystemd(c.proc, c.t)) {
+          const p = procAt(trace, Math.abs(pid), c.t);
+          return pid > 1 && !p?.start ? `${c.name} ${name} ${procName(pid, c.t)} (for a unit)` : undefined;
         }
-        if (pid < -1) return foreign(c, -pid) ? `${c.name} ${name} to the process group of ${procName(-pid)}` : undefined;
-        return foreign(c, pid) ? `${c.name} ${name} ${procName(pid)}` : undefined;
+        if (pid < -1) return foreign(c, -pid) ? `${c.name} ${name} to the process group of ${procName(-pid, c.t)}` : undefined;
+        return foreign(c, pid) ? `${c.name} ${name} ${procName(pid, c.t)}` : undefined;
       },
       trace.calls,
     ),
@@ -412,7 +429,7 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
   // covers the base disk's files; the trace has no record of such writes).
   const RAW_DISK = /^\/dev\/(vd|wd|sd|hd|xvd|nvme|mmcblk|loop|dm-|md|ram|sr|mapper\/|disk\/)/;
   add("warn", "disk.raw", "writes to disk devices or makes device nodes (changes under the file system)", [
-    ...new Set(trace.files.filter((f) => f.op === "write" && RAW_DISK.test(f.path) && !bySystemd(f.pid, f.t)).map((f) => esc(`${f.path} ← ${who(f.pid, f.t)}`))),
+    ...new Set(trace.files.filter((f) => f.op === "write" && RAW_DISK.test(f.path) && !bySystemd(f.proc, f.t)).map((f) => esc(`${f.path} ← ${who(f.proc, f.t)}`))),
     // EEXIST made nothing (systemd re-making its own after a re-exec).
     ...callsTo(["mknodat"], (c) => (c.ret === -17 ? undefined : `mknod ${(Number(c.args[2]) & 0o170000) === 0o060000 ? "block" : "char"} device ${c.path ?? "?"}`)),
   ]);
@@ -453,7 +470,7 @@ export function buildReport(r: RunResult, meta: { source: string; url?: string; 
     if ((c.name === "unshare" || c.name === "clone" || c.name === "clone3") && c.ret >= 0) {
       const kinds = Object.entries(CLONE_NS).filter(([, bit]) => c.args[0] & bit).map(([n]) => n);
       if (!kinds.length) continue;
-      const k = esc(`${(exeAt(c.pid, c.t) ?? "?").split("/").pop()}: ${c.name} ${kinds.join(",")}`);
+      const k = esc(`${(exeAt(c.proc, c.t) ?? "?").split("/").pop()}: ${c.name} ${kinds.join(",")}`);
       nsMade.set(k, (nsMade.get(k) ?? 0) + 1);
     }
   add("info", "process.namespaces", "makes namespaces (containers, sandboxed services)", [...nsMade].map(([k, n]) => (n > 1 ? `${k} ×${n}` : k)));

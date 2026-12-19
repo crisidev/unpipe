@@ -6,10 +6,10 @@
 import { type Proc, SIGNALS, type Trace } from "./trace.ts";
 
 // struct kw_trace (asm/kwtrace.h)
-const VERSION = 2;
+const VERSION = 3;
 const T_VERSION = 0, T_ENABLED = 4, T_SIZE = 8, T_DATA = 16, T_HEAD = 24, T_TAIL = 32, T_LOST = 40, T_RECORDS = 48, T_FLUSH = 56, T_FLUSHED = 60;
 // struct kw_trace_hdr, kw_trace_sys, kw_trace_exit
-const H_LEN = 0, H_TYPE = 2, H_FLAGS = 3, H_TID = 4, H_TGID = 8, H_UID = 12, H_NS = 16;
+const H_LEN = 0, H_TYPE = 2, H_FLAGS = 3, H_TID = 4, H_TGID = 8, H_UID = 12, H_NS = 16, H_START = 24;
 const S_NR = 32, S_NFIELDS = 36, S_RET = 48, S_ARGS = 56, S_FIELDS = 104;
 const E_CODE = 32, E_GROUP_DEAD = 36;
 const TYPE_PAD = 0, TYPE_SYSCALL = 1, TYPE_EXIT = 2, TYPE_EXEC = 3;
@@ -121,6 +121,7 @@ const CLONE_NEW = 0x80n | 0x20000n | 0x02000000n | 0x04000000n | 0x08000000n | 0
 export class KernelTrace {
   readonly trace: Trace = {
     procs: new Map(),
+    pids: new Map(),
     files: [],
     connects: [],
     calls: [],
@@ -128,6 +129,13 @@ export class KernelTrace {
   /** Calls past CALLS_PER_NAME, not kept. */
   callsDropped = 0;
   readonly #callKeys = new Map<string, Set<string>>();
+  /** "pid:start time" → key. */
+  readonly #ids = new Map<string, number>();
+  #nextKey = 1;
+  /** pid → key of a process seen before the recording (seed) that no record has named yet. */
+  readonly #seeds = new Map<number, number>();
+  /** The earliest record: the recording started before it. */
+  #firstNs: bigint | undefined;
   /** Records the kernel dropped (ring full after a yield, or no memory). */
   lost = 0;
   /** Records with a field cut short. */
@@ -142,7 +150,7 @@ export class KernelTrace {
   readonly #marker: string;
   #rootExited = false;
   /** Execs the kernel saw (KW_TRACE_EXEC) whose exec syscall record has not come (yet). */
-  readonly #pending = new Map<number, { path: string; cgroup?: string; t: string }>();
+  readonly #pending = new Map<number, { path: string; cgroup?: string; t: string }>(); // by key
 
   /** `marker`: an argv entry only the run's wrapper has; the process that execs with it is the root. */
   constructor(k: TracedKernel, marker: string) {
@@ -208,30 +216,30 @@ export class KernelTrace {
     this.records = Number(dv.getBigUint64(a + T_RECORDS, true));
   }
 
-  #flushPending(tid: number): void {
-    const e = this.#pending.get(tid);
+  #flushPending(key: number): void {
+    const e = this.#pending.get(key);
     if (!e) return;
-    this.#pending.delete(tid);
-    const p = this.#proc(tid);
+    this.#pending.delete(key);
+    const p = this.trace.procs.get(key)!;
     p.execs.push({ path: e.path, argv: [e.path], t: e.t, byKernel: true });
     p.cgroup = e.cgroup ?? p.cgroup;
   }
 
   /** After the last drain: settle execs still waiting for their syscall record. */
   finish(): void {
-    for (const tid of [...this.#pending.keys()]) this.#flushPending(tid);
+    for (const key of [...this.#pending.keys()]) this.#flushPending(key);
   }
 
-  /** Processes under the root that had not exited by the last drain. */
+  /** Processes under the root that had not exited by the last drain (keys). */
   alive(): number[] {
     const root = this.trace.root;
     if (root === undefined) return [];
     const under = (p: Proc): boolean => {
-      for (let q: Proc | undefined = p, n = 0; q && n < 1000; q = q.ppid !== undefined ? this.trace.procs.get(q.ppid) : undefined, n++)
-        if (q.pid === root) return true;
+      for (let q: Proc | undefined = p, n = 0; q && n < 1000; q = q.parent !== undefined ? this.trace.procs.get(q.parent) : undefined, n++)
+        if (q.key === root) return true;
       return false;
     };
-    return [...this.trace.procs.values()].filter((p) => !p.thread && !p.exit && under(p)).map((p) => p.pid);
+    return [...this.trace.procs.values()].filter((p) => !p.thread && !p.exit && under(p)).map((p) => p.key);
   }
 
   /**
@@ -241,34 +249,62 @@ export class KernelTrace {
    * /run/docker.sock for a socket unit) has no name to credit.
    */
   seed(programs: Map<number, string>): void {
-    for (const [pid, exe] of programs) this.#proc(pid).exe = exe;
+    for (const [pid, exe] of programs) {
+      const p = this.#add(pid);
+      p.exe = exe;
+      this.#seeds.set(pid, p.key);
+    }
   }
 
-  #proc(pid: number): Proc {
-    let p = this.trace.procs.get(pid);
-    if (!p) this.trace.procs.set(pid, (p = { pid, thread: false, execs: [] }));
+  #add(pid: number): Proc {
+    const p: Proc = { key: this.#nextKey++, pid, thread: false, execs: [] };
+    this.trace.procs.set(p.key, p);
+    const keys = this.trace.pids.get(pid);
+    if (keys) keys.push(p.key);
+    else this.trace.pids.set(pid, [p.key]);
+    return p;
+  }
+
+  /** The process pid and start time name, made the first time they do. */
+  #proc(pid: number, start: bigint): Proc {
+    const id = `${pid}:${start}`;
+    const key = this.#ids.get(id);
+    if (key !== undefined) return this.trace.procs.get(key)!;
+    // A process seen before the recording, named by a record for the first
+    // time: the same one only if it started before the recording did (a
+    // process that took its pid since started after).
+    const seed = this.#seeds.get(pid);
+    let p: Proc;
+    if (seed !== undefined && this.#firstNs !== undefined && start < this.#firstNs) {
+      this.#seeds.delete(pid);
+      p = this.trace.procs.get(seed)!;
+    } else p = this.#add(pid);
+    p.born = Number(start) / 1e9;
+    this.#ids.set(id, p.key);
     return p;
   }
 
   #record(dv: DataView, buf: ArrayBufferLike, at: number, type: number): void {
     const tid = dv.getUint32(at + H_TID, true);
     const tgid = dv.getUint32(at + H_TGID, true);
-    const t = (Number(dv.getBigUint64(at + H_NS, true)) / 1e9).toFixed(6);
+    const ns = dv.getBigUint64(at + H_NS, true);
+    const t = (Number(ns) / 1e9).toFixed(6);
+    if (this.#firstNs === undefined || ns < this.#firstNs) this.#firstNs = ns;
     if (dv.getUint8(at + H_FLAGS) & FLAG_TRUNC) this.truncated++;
-    const p = this.#proc(tid);
+    const p = this.#proc(tid, dv.getBigUint64(at + H_START, true));
     p.uid ??= dv.getUint32(at + H_UID, true);
     if (tid !== tgid) p.thread = true;
     const nr = type === TYPE_SYSCALL ? dv.getUint32(at + S_NR, true) : -1;
     // An exec the kernel saw with no exec syscall after it: the kernel
     // started this program itself (a usermode helper). Keep it as an exec.
     const execSyscall = NAMES[nr] === "execve" || NAMES[nr] === "execveat";
-    if (!execSyscall) this.#flushPending(tid);
+    if (!execSyscall) this.#flushPending(p.key);
 
     if (type === TYPE_EXIT) {
       const status = dv.getInt32(at + E_CODE, true);
       const sig = status & 0x7f;
       p.exit = sig ? { signal: SIGNALS[sig] ?? `signal ${sig}`, t } : { code: (status >> 8) & 0xff, t };
-      if (tid === this.trace.root && dv.getUint32(at + E_GROUP_DEAD, true) && !this.#rootExited) {
+      if (p.key === this.trace.root && dv.getUint32(at + E_GROUP_DEAD, true) && !this.#rootExited) {
         this.#rootExited = true;
         this.onRootExit?.();
       }
@@ -291,7 +327,7 @@ export class KernelTrace {
     const f1 = (tag: number) => fields[tag]?.[0];
     if (type === TYPE_EXEC) {
       const exe = str(f1(F.EXE));
-      if (exe) this.#pending.set(tid, { path: exe, cgroup: str(f1(F.CGROUP)), t });
+      if (exe) this.#pending.set(p.key, { path: exe, cgroup: str(f1(F.CGROUP)), t });
       return;
     }
     const path = str(f1(F.PATH));
@@ -302,24 +338,26 @@ export class KernelTrace {
     const call = (callArgs = args) => {
       const pidf = f1(F.PID);
       const target = pidf && pidf.length >= 4 ? new DataView(pidf.buffer, pidf.byteOffset, 4).getInt32(0, true) : undefined;
-      // An exact repeat (same caller, arguments, paths, target, result) adds
-      // nothing: dropped, so a flood of one call cannot push out another.
-      // Distinct calls past the cap are dropped and make the run incomplete.
+      const strs = (fields[F.STR] ?? []).map((b) => dec.decode(b));
+      // An exact repeat (same process running the same program, arguments,
+      // paths, target, result) adds nothing: dropped, so a flood of one call
+      // cannot push out another. Distinct calls past the cap are dropped and
+      // make the run incomplete.
       const keys = this.#callKeys.get(name) ?? new Set<string>();
       this.#callKeys.set(name, keys);
-      const key = [tid, ret, ...callArgs, path, path2, fdpath, target, ...(fields[F.STR] ?? []).map((b) => dec.decode(b))].join("\0");
+      const key = JSON.stringify([p.key, p.execs.length, ret, callArgs.map(String), path, path2, fdpath, target, strs]);
       if (keys.has(key)) return;
       if (keys.size >= CALLS_PER_NAME) {
         this.callsDropped++;
         return;
       }
       keys.add(key);
-      this.trace.calls.push({ pid: tid, t, name, ret, args: callArgs, path, path2, fdpath, target, strs: (fields[F.STR] ?? []).map((b) => dec.decode(b)) });
+      this.trace.calls.push({ proc: p.key, t, name, ret, args: callArgs, path, path2, fdpath, target, strs });
     };
     const mode = (m: bigint) => `0${(Number(m) & 0o7777).toString(8)}`;
     const push = (op: Trace["files"][number]["op"], file: string | undefined, extra: { from?: string; mode?: string } = {}) => {
       if (!ok) return;
-      if (file) this.trace.files.push({ pid: tid, t, op, path: file, ...extra });
+      if (file) this.trace.files.push({ proc: p.key, t, op, path: file, ...extra });
       else this.unresolved++;
     };
 
@@ -332,11 +370,10 @@ export class KernelTrace {
         const cflags = fl && fl.length >= 8 ? new DataView(fl.buffer, fl.byteOffset, 8).getBigUint64(0, true) : name === "clone" ? args[0] : 0n;
         if (cflags & CLONE_NEW) call([cflags, ...args.slice(1)]);
         const child = f1(F.CHILD);
-        if (!ok || !child || child.length < 8) return;
-        const cv = new DataView(child.buffer, child.byteOffset, 8);
-        const c = this.#proc(cv.getUint32(0, true));
-        c.exe = undefined; // a new process: a reused pid's old program is not its own
-        c.ppid = tid;
+        if (!ok || !child || child.length < 16) return;
+        const cv = new DataView(child.buffer, child.byteOffset, 16);
+        const c = this.#proc(cv.getUint32(0, true), cv.getBigUint64(8, true));
+        c.parent = p.key;
         c.thread = cv.getUint32(4, true) === tgid;
         c.start = t;
         return;
@@ -344,11 +381,16 @@ export class KernelTrace {
       case "execve":
       case "execveat": {
         if (!ok) return;
-        this.#pending.delete(tid);
+        this.#pending.delete(p.key);
         const argv = (str(f1(F.ARGV)) ?? "").split("\0");
         p.execs.push({ path: str(f1(F.EXE)) ?? path ?? "?", argv, t });
         p.cgroup = str(f1(F.CGROUP)) ?? p.cgroup;
-        if (this.trace.root === undefined && argv.includes(this.#marker)) this.trace.root = tid;
+        // A thread that is not the leader takes over the leader's pid and
+        // start time when it execs (the kernel records the exec under them),
+        // and the leader's exit is recorded just before: the process lives on.
+        p.exit = undefined;
+        p.thread = false;
+        if (this.trace.root === undefined && argv.includes(this.#marker)) this.trace.root = p.key;
         return;
       }
       case "openat":
@@ -407,7 +449,7 @@ export class KernelTrace {
         const sa = f1(F.ADDR);
         const d = sa ? decodeSockaddr(sa) : undefined;
         if (!d) return;
-        this.trace.connects.push({ pid: tid, t, ...d, result: String(ret) });
+        this.trace.connects.push({ proc: p.key, t, ...d, result: String(ret) });
         return;
       }
       case "bind": {

@@ -145,7 +145,8 @@ const STOPPED = Symbol("stopped");
 function stopReason(x: ExitResult): string {
   if (x.kind === "halt") return x.code === 2 ? "rebooted" : x.code === 1 ? "halted" : "powered off";
   if (x.kind === "panic") return "crashed (kernel panic)";
-  return `crashed (${x.kind}${x.reason ? `: ${x.reason}` : ""})`;
+  // Only the kind: the reason is free text, some of it the guest's.
+  return x.kind === "trap" ? "crashed (a trap in the emulator)" : x.kind === "fatal" ? "crashed (a fatal emulator error)" : "stopped";
 }
 
 export interface RunOptions {

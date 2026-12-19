@@ -20,11 +20,11 @@ reach it either.
  arch/wasm/configs/kw_defconfig  |    2 +
  arch/wasm/include/asm/kwtrace.h |  115 ++++
  arch/wasm/kernel/Makefile       |    1 +
- arch/wasm/kernel/kwtrace.c      | 1090 +++++++++++++++++++++++++++++++
+ arch/wasm/kernel/kwtrace.c      | 1096 +++++++++++++++++++++++++++++++
  arch/wasm/kernel/process.c      |    3 +
  arch/wasm/kernel/setup.c        |    2 +
  arch/wasm/kernel/traps.c        |    5 +
- 9 files changed, 1232 insertions(+)
+ 9 files changed, 1238 insertions(+)
  create mode 100644 arch/wasm/include/asm/kwtrace.h
  create mode 100644 arch/wasm/kernel/kwtrace.c
 
@@ -76,7 +76,7 @@ index 8d592ed59..759eab02d 100644
 +# CONFIG_DEVMEM is not set
 diff --git a/arch/wasm/include/asm/kwtrace.h b/arch/wasm/include/asm/kwtrace.h
 new file mode 100644
-index 000000000..89ed43407
+index 000000000..879b6be31
 --- /dev/null
 +++ b/arch/wasm/include/asm/kwtrace.h
 @@ -0,0 +1,115 @@
@@ -102,7 +102,7 @@ index 000000000..89ed43407
 +#include <linux/types.h>
 +
 +/* The layout below; the host refuses another. */
-+#define KW_TRACE_VERSION	2
++#define KW_TRACE_VERSION	3
 +
 +/* kw_trace_hdr.type */
 +#define KW_TRACE_PAD		0	/* skip to the start of the ring */
@@ -133,7 +133,7 @@ index 000000000..89ed43407
 +#define KW_TRACE_F_FDPATH	6	/* the file of the fd argument, or of the fd returned */
 +#define KW_TRACE_F_EXE		7	/* after a successful exec: the new executable */
 +#define KW_TRACE_F_CGROUP	8	/* after a successful exec: the task's cgroup (v2) path */
-+#define KW_TRACE_F_CHILD	9	/* clone: u32 pid, u32 tgid of the new task */
++#define KW_TRACE_F_CHILD	9	/* clone: u32 pid, u32 tgid, u64 start time of the new task */
 +#define KW_TRACE_F_STR		10	/* another string argument (mount's source and type, memfd's name) */
 +#define KW_TRACE_F_FLAGS	11	/* u64: clone3's clone_args.flags, openat2's open_how.flags */
 +#define KW_TRACE_F_PID		12	/* s32: the process a pidfd argument refers to (pidfd_send_signal, pidfd_getfd, setns) */
@@ -146,7 +146,7 @@ index 000000000..89ed43407
 +	u32 tgid;
 +	u32 uid;	/* effective, at entry */
 +	u64 ns;		/* CLOCK_MONOTONIC at entry */
-+	u64 cgroup;	/* cgroup v2 id at entry */
++	u64 start;	/* the task's start time (CLOCK_MONOTONIC ns): with tid, an identity no reused pid shares */
 +};
 +
 +struct kw_trace_sys {
@@ -209,10 +209,10 @@ index b772b6c7a..bd2ad0e15 100644
  obj-y += reboot.o
 diff --git a/arch/wasm/kernel/kwtrace.c b/arch/wasm/kernel/kwtrace.c
 new file mode 100644
-index 000000000..0dffa5d86
+index 000000000..29cb48cf6
 --- /dev/null
 +++ b/arch/wasm/kernel/kwtrace.c
-@@ -0,0 +1,1090 @@
+@@ -0,0 +1,1096 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Syscall trace for the host (asm/kwtrace.h): one record per syscall of
@@ -885,9 +885,7 @@ index 000000000..0dffa5d86
 +	h->tgid = task_tgid_nr(t);
 +	h->uid = from_kuid_munged(&init_user_ns, current_euid());	/* t is current */
 +	h->ns = ktime_get_ns();
-+	rcu_read_lock();
-+	h->cgroup = cgroup_id(task_dfl_cgroup(t));
-+	rcu_read_unlock();
++	h->start = t->start_time;
 +}
 +
 +/* Copy a record into the ring. */
@@ -1220,6 +1218,13 @@ index 000000000..0dffa5d86
 +	case KWT_EXEC:
 +	case KWT_EXECAT:
 +		if (ret == 0) {
++			/*
++			 * A thread that is not the leader takes the leader's pid
++			 * and start time (de_thread): the record is the process's.
++			 */
++			sys->h.tid = task_pid_nr(current);
++			sys->h.tgid = task_tgid_nr(current);
++			sys->h.start = current->start_time;
 +			kwt_exec_argv(s);
 +			kwt_exe_cgroup(s);
 +		}
@@ -1227,17 +1232,18 @@ index 000000000..0dffa5d86
 +	case KWT_CLONE:
 +	case KWT_CLONE3:
 +		if (ret > 0) {
++			struct { u32 pid, tgid; u64 start; } child = { 0, 0, 0 };
 +			struct task_struct *c;
-+			u32 ids[2] = { 0, 0 };
 +
 +			rcu_read_lock();
 +			c = find_task_by_vpid(ret);
 +			if (c) {
-+				ids[0] = task_pid_nr(c);
-+				ids[1] = task_tgid_nr(c);
++				child.pid = task_pid_nr(c);
++				child.tgid = task_tgid_nr(c);
++				child.start = c->start_time;
 +			}
 +			rcu_read_unlock();
-+			kwt_bytes(s, KW_TRACE_F_CHILD, ids, sizeof(ids));
++			kwt_bytes(s, KW_TRACE_F_CHILD, &child, sizeof(child));
 +		}
 +		break;
 +	default:
