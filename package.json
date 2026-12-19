@@ -16,9 +16,10 @@
   },
   "scripts": {
     "unpipe": "node src/cli.ts",
-    "check": "tsc -p .",
+    "check": "tsc -p . && tsc -p page",
     "test": "node --test test/*.test.ts",
     "kernel": "nix build .#unkernel -o result-kernel && { cmp -s result-kernel/unkernel.wasm dist/unkernel.wasm || install -Dm644 result-kernel/unkernel.wasm dist/unkernel.wasm; } && nix build .#debianamd64 -o result-debianamd64 && { cmp -s result-debianamd64/debianamd64.erofs dist/debianamd64.erofs || install -Dm644 result-debianamd64/debianamd64.erofs dist/debianamd64.erofs; }",
+    "web": "node scripts/build-web.ts",
     "prepack": "test -f dist/unkernel.wasm || { echo 'run npm run kernel first' >&2; exit 1; }"
   },
   "repository": {
@@ -31,6 +32,7 @@
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
+    "esbuild": "^0.28.2",
     "typescript": "^7.1.2"
   }
 }
