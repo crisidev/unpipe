@@ -5,7 +5,7 @@ import type { Finding } from "./findings/types.ts";
 import { type Change, runNoise } from "./fsdiff.ts";
 import type { Connection, Lookup } from "./net.ts";
 import { type Isa, procExe } from "./trace.ts";
-import type { RunResult } from "./vm.ts";
+import type { RunResult } from "./engine.ts";
 
 export { esc };
 export type { Finding, Severity } from "./findings/types.ts";

@@ -4,7 +4,7 @@ import type { Change } from "../fsdiff.ts";
 import type { Connection } from "../net.ts";
 import type { ProcessReport } from "../report.ts";
 import { type Call, type Proc, procAt, procExe, type Trace } from "../trace.ts";
-import type { RunResult } from "../vm.ts";
+import type { RunResult } from "../engine.ts";
 import type { Evidence } from "./types.ts";
 
 export type FileReport = Omit<Change, "src"> & { by?: string };

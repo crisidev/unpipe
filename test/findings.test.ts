@@ -10,7 +10,7 @@ import type { Change } from "../src/fsdiff.ts";
 import { loadRun } from "../src/record.ts";
 import { buildReport, type Report, renderReport } from "../src/report.ts";
 import type { Call, Proc } from "../src/trace.ts";
-import type { RunResult } from "../src/vm.ts";
+import type { RunResult } from "../src/engine.ts";
 
 const dir = new URL("./runs/", import.meta.url);
 const reports = new Map<string, Report>();

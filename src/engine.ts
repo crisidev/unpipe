@@ -1,0 +1,480 @@
+// A run, on a saved machine: the script traced in a VM resumed from the
+// machine (Machine), then the run's disk read by a clean VM. This part runs
+// wherever the unkernel SDK does: the CLI (vm.ts) gives it a machine from its
+// cache and the host's network, the page one from the server and Wisp.
+import type { BlockDevice, CreateKernelOptions, DiskSnapshotState, ExitResult, KernelInstance, NetBackend } from "unkernel";
+import { createKernel, decodeSnapshot } from "unkernel";
+import {
+  KERNEL_STATE_SCRIPT,
+  LOWER_SCRIPT,
+  RUN_LIST_SCRIPT,
+  diffListings,
+  listScript,
+  lowerInput,
+  parseKernelState,
+  parseListing,
+  parseLower,
+  parseSha256sum,
+} from "./fsdiff.ts";
+import type { FsDiff, KernelState, Listing, Mount } from "./fsdiff.ts";
+import { UNITS_SCRIPT, diffUnits, failing, parseUnits, pickLogLines, unitLogScript } from "./guest.ts";
+import type { Units } from "./guest.ts";
+import { CALLS_PER_NAME, KernelTrace } from "./ktrace.ts";
+import type { Connection, Lookup } from "./net.ts";
+import { procExe, type Trace } from "./trace.ts";
+
+export const MEMORY_MIB = 2048;
+const HASH_LIMIT = 64 * 1024 * 1024;
+const GUEST_USER = "user";
+const GUEST_HOME = "/home/user";
+
+/**
+ * What the script runs on: arm64, or x86-64 (the kernel runs x86-64
+ * programs itself, unkernel's x86-exp). Each has its own distro image: for
+ * arm64 unkernel's Debian, for x86-64 our debianamd64 (nix/debianamd64.nix),
+ * and so its own base disk.
+ */
+export type Arch = "arm64" | "x86_64";
+export const ARCHES: readonly Arch[] = ["x86_64", "arm64"];
+
+/** The bundle's own command line (the SDK's default, which cmdline replaces), with the trace ring. */
+export const BOOT_CMDLINE = "console=hvc0 rdinit=/init";
+export const TRACE_CMDLINE = `${BOOT_CMDLINE} kwtrace=16`;
+const DRAIN_MS = 20;
+/** pid TAB executable, for every process with one (kernel threads have none). */
+const PROGRAMS_SCRIPT = `for d in /proc/[0-9]*; do e=$(readlink "$d/exe") && printf '%s\\t%s\\n' "\${d#/proc/}" "$e"; done 2>/dev/null`;
+const READ_TIMEOUT_MS = 30_000;
+/** The kernel's flush: up to 20 s to freeze user space (and as long for the OOM killer), then the sync. */
+const FLUSH_TIMEOUT_MS = 90_000;
+
+export const quiet = () => {};
+
+/** n random bytes, in hex. */
+const hex = (n: number) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, "0")).join("");
+
+export const shq = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
+
+export async function root(vm: KernelInstance, cmd: string, input?: string, signal?: AbortSignal) {
+  return vm.exec("sh", ["-c", cmd], { user: "root", input, signal, timeout: 600_000 });
+}
+
+/**
+ * What a run starts from: a booted machine, saved (the snapshot and the
+ * state of its disk in it), with the baseline read before any script.
+ */
+export interface Machine {
+  arch: Arch;
+  /** What createKernel boots: our kernel bundle and the distro image (paths on Node, URLs in a page). */
+  boot: Pick<CreateKernelOptions, "kernel" | "distro">;
+  /** The distro image's name, for the report when the SDK does not say. */
+  image: string;
+  /** Where the distro's upper layer is, on the data disk (fsdiff.ts upperDir). */
+  upper: string;
+  /** encodeSnapshot() of the machine. */
+  snap: Uint8Array;
+  /** Its disk's state in the snapshot (machineDisk). */
+  diskState: DiskSnapshotState;
+  /** A fresh in-memory overlay over the machine's disk. */
+  openDisk(): Promise<BlockDevice>;
+  /** The baseline: the listing, the hashes of the base disk's files, kernel settings, units. */
+  before: Listing;
+  hashes: Map<string, string>;
+  kBefore: KernelState;
+  uBefore: Units;
+  /** What went wrong when the machine was made, for every run's integrity. */
+  problems: string[];
+}
+
+/** The host's side of the guest's network, and what it saw. */
+export interface NetLog {
+  backend: NetBackend;
+  /** Forget what was seen so far (the baseline's own traffic). */
+  reset(): void;
+  lookups: Iterable<Lookup>;
+  connections: Iterable<Connection>;
+}
+
+/**
+ * The run's disk: an overlay over the machine's disk. The SDK restores a
+ * machine only onto the disk object it was saved with, so the overlay shows
+ * the saved disk's state: it reads the very same bytes (the machine's disk
+ * is never written after the save; the CLI checks it by its stamp).
+ */
+async function machineDisk(machine: Machine): Promise<BlockDevice> {
+  const cow = await machine.openDisk();
+  return new Proxy(cow, {
+    get: (t, k) => {
+      if (k === "snapshotState") return () => machine.diskState;
+      const v = Reflect.get(t, k, t);
+      return typeof v === "function" ? v.bind(t) : v;
+    },
+  });
+}
+
+const STOPPED = Symbol("stopped");
+
+/** RunOptions.settleMs's default. */
+export const SETTLE_MS = 2000;
+
+/**
+ * Grace: until it ends, or until for settleMs nothing made during the run is
+ * alive and nothing new was made (a process that came and went between two
+ * looks counts too). It is a window to watch daemons, not a bound on what
+ * runs later: a timer or job set for after it is reported as what the script
+ * left behind (units, /run, the disk), whatever the window's length.
+ */
+async function settle(kt: KernelTrace, graceMs: number, settleMs: number): Promise<void> {
+  const end = Date.now() + graceMs;
+  if (settleMs <= 0) return void (await new Promise((ok) => setTimeout(ok, graceMs)));
+  let quietSince: number | undefined;
+  let made = kt.born().made;
+  while (Date.now() < end) {
+    await new Promise((ok) => setTimeout(ok, Math.min(100, end - Date.now())));
+    const now = kt.born();
+    if (now.alive > 0 || now.made !== made) quietSince = undefined;
+    else if ((quietSince ??= Date.now()) + settleMs <= Date.now()) return;
+    made = now.made;
+  }
+}
+
+/** How the kernel exited, in words (unkernel: halt codes 0 power off, 1 halt, 2 restart). */
+function stopReason(x: ExitResult): string {
+  if (x.kind === "halt") return x.code === 2 ? "rebooted" : x.code === 1 ? "halted" : "powered off";
+  if (x.kind === "panic") return "crashed (kernel panic)";
+  // Only the kind: the reason is free text, some of it the guest's.
+  return x.kind === "trap" ? "crashed (a trap in the emulator)" : x.kind === "fatal" ? "crashed (a fatal emulator error)" : "stopped";
+}
+
+export interface RunOptions {
+  script: Uint8Array;
+  shell: "sh" | "bash";
+  args: string[];
+  /** Kill the run after this long (the script and anything it left). */
+  timeoutMs: number;
+  /** What it runs on (uname -m says x86_64 or aarch64, and the packages are that architecture's). */
+  arch: Arch;
+  /** How long to keep watching after the script's shell exits (daemons it started). */
+  graceMs: number;
+  /**
+   * End grace sooner, once nothing made during the run has been alive (and
+   * nothing new made) for this long; 0 always watches the whole grace.
+   * Default SETTLE_MS.
+   */
+  settleMs?: number;
+  progress: (m: string) => void;
+}
+
+export interface RunResult {
+  trace: Trace;
+  fs: FsDiff;
+  lookups: Lookup[];
+  connections: Connection[];
+  stdout: string;
+  stderr: string;
+  exitCode?: number;
+  signal?: string;
+  timedOut: boolean;
+  /** The machine went away during the run: how (powered off, rebooted, crashed). */
+  stopped?: string;
+  durationMs: number;
+  /** Processes still alive when unpipe stopped watching. */
+  leftovers: number[];
+  image: string;
+  arch: Arch;
+  /** Wall time of each phase of the run, in order (ms). */
+  timings?: [string, number][];
+  /**
+   * Runtime state the disk does not hold, read in the run VM before it
+   * stopped (after the script ran: untrusted). Undefined if it could not be read.
+   */
+  runtime?: {
+    mountsAdded: Mount[];
+    tunables: { name: string; before: string; after: string }[];
+    /** systemd units that appeared or changed state. */
+    units: { unit: string; before: string; after: string }[];
+    /** The journal's last error lines of each unit left failing or restarting (guest.ts failing). */
+    logs?: { unit: string; lines: string[] }[];
+  };
+  /** Whether the recording ran to the end untampered, as far as the host can tell. */
+  integrity: { complete: boolean; problems: string[] };
+}
+
+/** A run of opts.script on the machine, with net as its network; mark(phase) as each phase ends. */
+export async function runOn(machine: Machine, net: NetLog, opts: RunOptions, mark: (phase: string) => void): Promise<RunResult> {
+  const { progress } = opts;
+  const tpl = machine;
+  {
+    // The run's writes land in this overlay; it outlives the VM for collection.
+    const disk = await machineDisk(machine);
+    progress("starting the machine");
+    const vm = await createKernel({
+      ...machine.boot,
+      disks: [disk],
+      net: net.backend,
+      memoryMiB: MEMORY_MIB,
+      log: quiet,
+      restore: decodeSnapshot(tpl.snap),
+    });
+    mark("restore");
+    const problems: string[] = [...tpl.problems];
+    const w = await watch(vm, net, machine.upper, tpl.uBefore, opts, mark, problems);
+    if (!w.r) throw new Error("the script did not run");
+
+    // Every run resumes the same saved machine; the kernel steps its clock
+    // and reseeds its RNG on the restore, so no two runs share either.
+    const before = new Map(tpl.before);
+    if (w.runAfter === undefined) {
+      // No /run listing after the script (the machine went, or would not
+      // answer): /run is unknown, not deleted.
+      for (const [path, e] of before) if (!e.trusted) before.delete(path);
+    }
+    progress("collecting changes from a clean machine");
+    // The hashes the run's base-disk files are checked against (diffListings).
+    const fs = await collect(machine, disk, before, w.runAfter, new Map(tpl.hashes), mark);
+
+    const { kt } = w;
+    const trace = kt.trace;
+    const rootProc = trace.root !== undefined ? trace.procs.get(trace.root) : undefined;
+    problems.push(...traceProblems(kt));
+    // The script's own mount is ours, not the script's.
+    const kBefore = { ...tpl.kBefore, mounts: [...tpl.kBefore.mounts, { point: "/run/unpipe", fstype: "9p" }] };
+    return {
+      trace,
+      fs,
+      lookups: [...net.lookups],
+      connections: [...net.connections],
+      stdout: w.r.stdout,
+      stderr: w.r.stderr,
+      exitCode: rootProc?.exit?.code,
+      signal: rootProc?.exit?.signal,
+      timedOut: w.timedOut,
+      stopped: w.stopped,
+      durationMs: w.durationMs,
+      leftovers: kt.alive(),
+      image: vm.distro?.image ?? machine.image,
+      arch: machine.arch,
+      runtime: w.kAfter ? { ...diffKernelState(kBefore, w.kAfter), units: w.uAfter ? diffUnits(tpl.uBefore, w.uAfter) : [], logs: w.logs } : undefined,
+      integrity: { complete: problems.length === 0, problems },
+    };
+  }
+}
+
+/** The command that runs the script, as the user, under a marker $0 (the trace's root). */
+function scriptCommand(opts: RunOptions, marker: string): string {
+  const env = [
+    `HOME=${GUEST_HOME}`,
+    `USER=${GUEST_USER}`,
+    `LOGNAME=${GUEST_USER}`,
+    `SHELL=/bin/bash`,
+    `PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`,
+    `TERM=dumb`,
+    `LANG=C.UTF-8`,
+  ];
+  // The marker is $0 of a shell that execs on, so the script never sees it.
+  return (
+    `cd ${GUEST_HOME} && exec /bin/sh -c ${shq(
+      `exec setpriv --reuid=${GUEST_USER} --regid=${GUEST_USER} --init-groups -- env -i ${env.map(shq).join(" ")} ` +
+        `${opts.shell} -s -- "$@" < /run/unpipe/script.sh`,
+    )} ${marker} ${opts.args.map(shq).join(" ")}`
+  );
+}
+
+type Exec = Awaited<ReturnType<typeof root>>;
+
+/**
+ * The run VM: the script, traced, then the grace period, what only this VM
+ * can read (/run, mounts, kernel settings, units) and the kernel's flush.
+ * The VM is stopped on the way out, whatever happened.
+ */
+async function watch(vm: KernelInstance, net: NetLog, upper: string, uBefore: Units, opts: RunOptions, mark: (phase: string) => void, problems: string[]) {
+  const logs: { unit: string; lines: string[] }[] = [];
+  const { progress } = opts;
+  let kt: KernelTrace | undefined;
+  let drainer: ReturnType<typeof setInterval> | undefined;
+  let r: Exec | undefined;
+  let timedOut = false;
+  let durationMs = 0;
+  let runAfter: Listing | undefined;
+  let kAfter: KernelState | undefined;
+  let uAfter: Units | undefined;
+  // The machine going away on its own (the script powered it off, rebooted
+  // it, or crashed the kernel): what was recorded until then still counts.
+  let stopped: string | undefined;
+  let stopping = false;
+  void vm.exited.then(
+    (x) => {
+      if (!stopping) stopped = stopReason(x);
+    },
+    () => {},
+  );
+  try {
+    // The script's shell execs with this marker as its $0: that process is
+    // the trace's root.
+    const marker = `unpipe-${hex(8)}`;
+    kt = new KernelTrace(vm.kernel, marker);
+    const trace = kt;
+    await vm.mount("/run/unpipe", { "script.sh": opts.script }, { readOnly: true });
+    net.reset();
+    mark("baseline");
+
+    progress("running the script");
+    const t0 = Date.now();
+    // What runs already (systemd, journald), while the guest is still ours.
+    const ps = await root(vm, PROGRAMS_SCRIPT);
+    kt.seed(new Map(ps.stdout.split("\n").flatMap((l) => {
+      const [pid, exe] = l.split("\t");
+      return pid && exe ? [[Number(pid), exe] as [number, string]] : [];
+    })));
+    kt.enable(true);
+    drainer = setInterval(() => trace.drain(), DRAIN_MS);
+    const ac = new AbortController();
+    const timer = setTimeout(() => {
+      timedOut = true;
+      ac.abort();
+    }, opts.timeoutMs);
+    r = await root(vm, scriptCommand(opts, marker), undefined, ac.signal).catch(async (e: unknown) => {
+      if (!timedOut) {
+        // Did the machine go? Its exit may settle a moment after the command fails.
+        await Promise.race([vm.exited.catch(() => {}), new Promise((ok) => setTimeout(ok, 2000))]);
+        if (!stopped) throw e;
+      }
+      return { stdout: "", stderr: "", exitCode: null, signal: null } as unknown as Exec;
+    });
+    clearTimeout(timer);
+    durationMs = Date.now() - t0;
+    mark("script");
+    // Daemons it started go on: keep recording for the grace period, or
+    // until nothing made during the run has been alive for a while.
+    if (!timedOut && !stopped) await settle(kt, opts.graceMs, opts.settleMs ?? SETTLE_MS);
+    mark("grace");
+    clearInterval(drainer);
+    kt.drain();
+    kt.enable(false);
+    kt.drain();
+    kt.finish();
+    if (stopped) {
+      // Nothing left to read or flush: the disk holds what reached it.
+      problems.push(`the machine ${stopped} during the run: what had not reached its disk is missing, and /run, the mounts and kernel settings could not be read`);
+      throw STOPPED;
+    }
+
+    // What the disk will not hold: /run (a tmpfs), the mount table and kernel
+    // settings. Only the run VM can read them, after the script: untrusted.
+    const quick = AbortSignal.timeout(READ_TIMEOUT_MS);
+    const runList = await root(vm, RUN_LIST_SCRIPT, undefined, quick).catch(() => null);
+    const kState = await root(vm, KERNEL_STATE_SCRIPT, undefined, quick).catch(() => null);
+    const units = await root(vm, UNITS_SCRIPT, undefined, quick).catch(() => null);
+    if (units?.exitCode === 0) uAfter = parseUnits(units.stdout);
+    // Why a service it started did not stay up: its journal says (a few at most).
+    if (uAfter) {
+      for (const { unit } of diffUnits(uBefore, uAfter).filter((u) => failing(u.after)).slice(0, 5)) {
+        const script = unitLogScript(unit);
+        const out = script ? await root(vm, script, undefined, quick).catch(() => null) : null;
+        logs.push({ unit, lines: out ? pickLogLines(out.stdout) : [] });
+      }
+    }
+    if (runList) runAfter = parseListing(runList.stdout, upper, ["R"]);
+    if (kState?.exitCode === 0) kAfter = parseKernelState(kState.stdout);
+    else problems.push("could not read /run and kernel settings after the script");
+    mark("runtime state");
+
+    // Flush the guest's page cache to the disk, by the kernel: it freezes
+    // every user task first, so the disk then holds all the guest wrote and
+    // nothing is written after (a sync the guest runs, the script can fake).
+    const flushed = await kt.flush(FLUSH_TIMEOUT_MS);
+    if (flushed === "partial") problems.push("a process would not stop before the disk was flushed: changes it made after may be missing");
+    else if (flushed === "timeout") problems.push("the disk could not be flushed before collection: recent changes may be missing");
+    mark("flush");
+  } catch (e) {
+    if (e !== STOPPED) throw e;
+  } finally {
+    if (drainer) clearInterval(drainer);
+    // Stop the machine: nothing the script started survives into collection.
+    stopping = true;
+    vm.stop();
+    await vm.exited.catch(() => {});
+    mark("stop");
+  }
+  return { kt: kt!, r, timedOut, stopped, durationMs, runAfter, kAfter, uAfter, logs };
+}
+
+/**
+ * The file diff, read by a clean VM from the run's disk: the listing, what
+ * the image held, the base files' hashes, and the hashes of what changed.
+ */
+async function collect(machine: Machine, disk: BlockDevice, before: Listing, runAfter: Listing | undefined, hashes: Map<string, string>, mark: (phase: string) => void): Promise<FsDiff> {
+  // No trace ring here: this machine only reads the disk.
+  const cmdline = `${BOOT_CMDLINE} kw.root=initramfs`;
+  const fx = await createKernel({ ...machine.boot, disks: [disk], memoryMiB: MEMORY_MIB, log: quiet, cmdline });
+  try {
+    // kw.root=initramfs: this VM's root is the plain image; the run's disk is
+    // only mounted at /data, and listed with this VM's own (pristine) tools.
+    mark("clean boot");
+    const after = parseListing((await root(fx, listScript(machine.upper))).stdout, machine.upper);
+    mark("listing");
+    // The run VM's /run listing adds what the disk cannot hold; it never
+    // replaces what this machine read.
+    if (runAfter) for (const [path, e] of runAfter) if (!after.get(path)?.trusted) after.set(path, e);
+    const sha256 = async (srcs: string[]) => parseSha256sum((await root(fx, "xargs -0 -r sha256sum --zero --", srcs.join("\0"))).stdout);
+    const fs = await diffListings(before, after, async (paths) => {
+      const out = await fx.exec("sh", ["-c", LOWER_SCRIPT], { user: "root", input: lowerInput(paths), timeout: 600_000 });
+      return parseLower(paths, out.stdout);
+    }, {
+      hashes,
+      // This machine's own sha256sum, on the run's disk.
+      hash: sha256,
+    });
+    mark("diff");
+    // Only what the clean VM can read; /run died with the run VM.
+    const hashable = [...fs.created, ...fs.modified].filter((c) => c.trusted && c.type === "f" && c.size <= HASH_LIMIT);
+    if (hashable.length) {
+      // --zero: NUL-terminated output lines, so names with newlines stay whole.
+      const bySrc = await sha256(hashable.map((c) => c.src));
+      for (const c of hashable) c.sha256 ??= bySrc.get(c.src);
+    }
+    mark("hashes");
+    return fs;
+  } finally {
+    fx.stop();
+  }
+}
+
+/**
+ * What the trace itself says it missed. The kernel records everything, out
+ * of the guest's reach: what can go wrong is a full ring, a script that
+ * never started, or code whose calls it only counts.
+ */
+function traceProblems(kt: KernelTrace): string[] {
+  const problems: string[] = [];
+  const trace = kt.trace;
+  if (trace.root === undefined || !trace.procs.has(trace.root)) problems.push("the trace recorded nothing");
+  if (kt.lost) problems.push(`the kernel dropped ${kt.lost} trace records (its ring was full)`);
+  // The kernel runs 32-bit x86 code too (i386 programs, and int 0x80 from
+  // x86-64 ones), but does not decode its calls: it only counts them.
+  const ia32 = new Map<string, number>(); // program → calls
+  for (const [key, n] of kt.ia32) {
+    const exe = procExe(trace, key) ?? "?";
+    ia32.set(exe, (ia32.get(exe) ?? 0) + n);
+  }
+  for (const p of trace.procs.values()) for (const e of p.execs) if (e.isa === "i386" && !ia32.has(e.path)) ia32.set(e.path, 0);
+  if (ia32.size)
+    problems.push(
+      `32-bit x86 code ran (an i386 program, or int 0x80 from an x86-64 one), whose calls the trace does not record (only the disk shows what they changed): ${[...ia32].slice(0, 5).map(([exe, n]) => (n ? `${exe} (${n} call${n === 1 ? "" : "s"})` : exe)).join(", ")}`,
+    );
+  if (kt.truncated) problems.push(`${kt.truncated} trace records were cut short (a path or argv too long to record whole)`);
+  if (kt.unresolved) problems.push(`${kt.unresolved} file changes were recorded without a path`);
+  if (kt.callsDropped) problems.push(`${kt.callsDropped} recorded calls were not kept (a flood of one call past ${CALLS_PER_NAME} of its kind)`);
+  return problems;
+}
+
+function diffKernelState(before: KernelState, after: KernelState): Omit<NonNullable<RunResult["runtime"]>, "units"> {
+  const key = (m: Mount) => `${m.fstype} ${m.point}`;
+  const had = new Set(before.mounts.map(key));
+  const tunables: { name: string; before: string; after: string }[] = [];
+  for (const name of new Set([...before.tunables.keys(), ...after.tunables.keys()])) {
+    const b = before.tunables.get(name) ?? "";
+    const a = after.tunables.get(name) ?? "";
+    if (a !== b) tunables.push({ name, before: b, after: a });
+  }
+  return { mountsAdded: after.mounts.filter((m) => !had.has(key(m))), tunables };
+}

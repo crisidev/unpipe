@@ -5,11 +5,11 @@
 // metadata at 169.254.169.254), CGNAT (tailnets), multicast and reserved
 // ranges, the host's own addresses, and SMTP. Every connection is dialled
 // to an address checked here, so a name that resolves somewhere private
-// (DNS rebinding) is refused too. In the browser, the Wisp proxy has to
-// enforce the same: the page cannot be trusted with it.
-import { isIP } from "node:net";
-import { networkInterfaces } from "node:os";
-import { directBackend, policyBackend } from "unkernel";
+// (DNS rebinding) is refused too. In the browser, the Wisp proxy enforces
+// the same (server/src/policy.rs): the page cannot be trusted with it, and
+// applies them only for its report. No Node here: the page runs this too
+// (hostnet.ts adds the host's side for the CLI).
+import { policyBackend } from "unkernel";
 import type { NetBackend, NetPolicyInfo } from "unkernel";
 
 export type Verdict = "allowed" | "refused";
@@ -68,20 +68,8 @@ export function blockedAddress(ip: string): "private address" | "reserved addres
 
 const SMTP_PORT = 25;
 
-/**
- * blockedAddress(), and the host's own addresses: on a machine with a
- * public address its services listen there too. Read at each decision, so
- * an address that changes (DHCP, a VPN coming up) is still caught. A NAT
- * router's public address (hairpin to its port forwards) is not visible
- * from here: run unpipe where that does not matter, never behind a home
- * router with forwards to the LAN.
- */
-export function refusedAddress(ip: string): "private address" | "reserved address" | undefined {
-  const r = blockedAddress(ip);
-  if (r) return r;
-  for (const list of Object.values(networkInterfaces())) for (const a of list ?? []) if (a.address === ip) return "private address";
-  return undefined;
-}
+/** An IP literal (node:net isIP, without Node): a valid dotted quad, or anything with a colon. */
+const isIP = (s: string) => s.includes(":") || (/^\d{1,3}(\.\d{1,3}){3}$/.test(s) && s.split(".").every((x) => Number(x) <= 255));
 
 export interface Net {
   backend: NetBackend;
@@ -92,10 +80,13 @@ export interface Net {
   close(): void;
 }
 
-export function createNet(): Net {
+/**
+ * The guest's network over `inner` (the host's own, or Wisp in the page),
+ * logged, with what `refused` names refused.
+ */
+export function createNet(inner: NetBackend, refusedAddress: (ip: string) => Refusal | undefined = blockedAddress): Net {
   const lookups: Lookup[] = [];
   const connections: Connection[] = [];
-  const inner = directBackend();
 
   const logged: NetBackend = {
     connect: (addr, ev) => inner.connect(addr, ev),
