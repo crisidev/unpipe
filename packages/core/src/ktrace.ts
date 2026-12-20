@@ -212,7 +212,7 @@ export class KernelTrace {
   /** `marker`: an argv entry only the run's wrapper has; the process that execs with it is the root. */
   constructor(k: TracedKernel, marker: string) {
     const addr = KernelTrace.find(k);
-    if (addr === undefined) throw new Error("this kernel has no kwtrace ring (build it with nix build .#unkernel, boot with kwtrace=<MiB>)");
+    if (addr === undefined) throw new Error("this kernel has no kwtrace ring (build it with nix build .#kernel, boot with kwtrace=<MiB>)");
     this.#k = k;
     this.#addr = addr;
     this.#marker = marker;

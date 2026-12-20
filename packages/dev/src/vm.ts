@@ -14,7 +14,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { zstdDecompressSync } from "node:zlib";
-import { bundledBoot, createImageFromKwsparse, createKernel, encodeSnapshot, fetchDistro, openDisk } from "unkernel";
+import { bundledBoot, createImageFromKwsparse, createKernel, encodeSnapshot, openDisk } from "unkernel";
 import type { BlockDevice, DiskSnapshotState } from "unkernel";
 import { MEMORY_MIB, TRACE_CMDLINE, quiet, root, runOn } from "../../core/src/engine.ts";
 import type { Arch, Machine, RunOptions, RunResult } from "../../core/src/engine.ts";
@@ -57,13 +57,13 @@ function fromShell(env: string, what: string, nix: string): string {
 }
 
 /** Our kernel bundle. The SDK's stock kernel has no trace ring, so there is no running without it. */
-const kernel = (): { kernel: string } => ({ kernel: fromShell("UNPIPE_KERNEL", "unpipe kernel", "unkernel") });
+const kernel = (): { kernel: string } => ({ kernel: fromShell("UNPIPE_KERNEL", "unpipe kernel", "kernel") });
 
 /** The stock image an architecture's own image is made from (ensureImage). */
 async function stockDistro(arch: Arch): Promise<{ name: string; image: string; upper: string }> {
-  if (arch === "arm64") return { name: "debian", image: await fetchDistro("debian"), upper: upperDir("debian") };
-  const image = fromShell("UNPIPE_DEBIANAMD64", "x86-64 distro image", "debianamd64");
-  return { name: "debianamd64", image, upper: upperDir("debianamd64") };
+  // The names are the ones the images give themselves (/usr/lib/kw-distro).
+  if (arch === "arm64") return { name: "debian", image: fromShell("UNPIPE_IMAGE_ARM64", "arm64 distro image", "image-arm64"), upper: upperDir("debian") };
+  return { name: "debianamd64", image: fromShell("UNPIPE_IMAGE_X86_64", "x86-64 distro image", "image-x86_64"), upper: upperDir("debianamd64") };
 }
 
 /** How long systemd may take to finish booting. */

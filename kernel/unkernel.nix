@@ -171,7 +171,16 @@ let
   kernel = mkKernel false;
   kernelSmp = mkKernel true;
 
-  mkBundle = smp: runCommand "unkernel-bundle${lib.optionalString smp "-smp"}-${version}" { nativeBuildInputs = [ nodejs_24 ]; } ''
+  # What we boot. Its build steps stay reachable for debugging:
+  # nix build .#kernel.vmlinux, .#kernel.kwemu, .#kernel.lld.
+  mkBundle = smp: runCommand "unkernel-bundle${lib.optionalString smp "-smp"}-${version}" {
+    nativeBuildInputs = [ nodejs_24 ];
+    passthru = {
+      vmlinux = if smp then kernelSmp else kernel;
+      kwemu = if smp then kwemuSmp else kwemu;
+      inherit lld;
+    };
+  } ''
     mkdir parts $out
     tar xzf ${released} package/dist/unkernel.wasm
     node ${./bundle-parts.mjs} package/dist/unkernel.wasm parts
@@ -184,6 +193,7 @@ in
 {
   inherit
     src
+    releaseVersion
     lld
     kwemu
     kernel

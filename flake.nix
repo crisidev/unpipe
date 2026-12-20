@@ -33,18 +33,19 @@
           else
             [ ];
         unkernel = pkgs.callPackage ./kernel/unkernel.nix { patches = kernelPatches; };
-        # The x86-64 distro image (createKernel({ distro })).
-        debianamd64 = pkgs.callPackage ./images/debianamd64.nix { unkernelSrc = unkernel.src; };
+        # The distro images createKernel({ distro }) boots, one per architecture.
+        image-x86_64 = pkgs.callPackage ./images/debian-x86_64.nix { unkernelSrc = unkernel.src; };
+        image-arm64 = pkgs.callPackage ./images/debian-arm64.nix { inherit (unkernel) releaseVersion; };
       in
       {
         packages = {
-          # The kernel bundle for createKernel({ kernel }).
-          unkernel = unkernel.bundle;
-          unkernel-kernel = unkernel.kernel;
-          unkernel-smp = unkernel.bundleSmp;
-          unkernel-kwemu = unkernel.kwemu;
-          unkernel-lld = unkernel.lld;
-          inherit debianamd64;
+          # What we boot: our patched kernel bundled with unkernel's
+          # initramfs and data disk template (createKernel({ kernel })). Its
+          # build steps: .#kernel.vmlinux, .#kernel.kwemu, .#kernel.lld.
+          kernel = unkernel.bundle;
+          # The same with the SMP kernel (more than one CPU).
+          kernel-smp = unkernel.bundleSmp;
+          inherit image-x86_64 image-arm64;
         };
 
         # `nix develop` / direnv. packages.default (buildNpmPackage, for
@@ -53,7 +54,8 @@
           # The kernel and the x86-64 image the dev CLI and the page's build
           # use, straight from the store (packages/dev/src/vm.ts).
           UNPIPE_KERNEL = "${unkernel.bundle}/unkernel.wasm";
-          UNPIPE_DEBIANAMD64 = "${debianamd64}/debianamd64.erofs";
+          UNPIPE_IMAGE_X86_64 = "${image-x86_64}/debianamd64.erofs";
+          UNPIPE_IMAGE_ARM64 = "${image-arm64}";
           packages = [
             nodejs
             pkgs.typescript-language-server

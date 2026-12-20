@@ -1,7 +1,9 @@
-# The x86-64 distro image, debianamd64.erofs: what createKernel({ distro })
+# The x86-64 distro image, debianamd64.erofs (it names itself "debianamd64"
+# inside, /usr/lib/kw-distro: where its upper layer lives on the data disk):
+# what createKernel({ distro })
 # takes in place of unkernel's arm64 Debian image (which has no amd64
 # build). debian:trixie-slim's amd64 layer, pinned by digest, made bootable
-# by images/debianamd64-tree.py; the base setup (packages/core/src/guest.ts) installs
+# by images/debian-x86_64-tree.py; the base setup (packages/core/src/guest.ts) installs
 # systemd, sudo and the rest in the machine itself. The kernel runs its
 # programs as x86-64 tasks (unkernel's x86-exp).
 {
@@ -25,9 +27,9 @@ let
   };
   imageId = "debianamd64-trixie-${builtins.substring 7 12 digest}";
 in
-runCommand "debianamd64-${builtins.substring 7 12 digest}" { nativeBuildInputs = [ python3 erofs-utils ]; } ''
+runCommand "debian-x86_64-${builtins.substring 7 12 digest}" { nativeBuildInputs = [ python3 erofs-utils ]; } ''
   mkdir $out
-  python3 -I ${./debianamd64-tree.py} ${layer} \
+  python3 -I ${./debian-x86_64-tree.py} ${layer} \
     ${unkernelSrc}/guest/distro/debian/rootfs/usr/local/sbin/kw-init \
     ${unkernelSrc}/guest/distro/debian/rootfs/etc/sudoers.d/kw-user \
     ${imageId} tree.tar

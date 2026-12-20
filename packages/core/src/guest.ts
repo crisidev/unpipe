@@ -102,7 +102,7 @@ export DEBIAN_FRONTEND=noninteractive
 rm -f /usr/local/bin/docker /usr/local/libexec/kw-docker-runtime /etc/apt/apt.conf.d/90kw /etc/profile.d/kw-apt.sh
 apt-get -qq update
 # What unkernel's Debian image has and a slim one (debianamd64,
-# images/debianamd64.nix) lacks, so both bases are alike (dbus is new on both).
+# images/debian-x86_64.nix) lacks, so both bases are alike (dbus is new on both).
 apt-get -qq install -y --no-install-recommends sudo curl wget ca-certificates procps iproute2 xz-utils zstd unzip less libatomic1 dbus-daemon >/dev/null
 grep -l '^Package: systemd-sysv' /etc/apt/preferences.d/* | xargs -r rm -f
 apt-get -qq install -y --no-install-recommends systemd systemd-sysv kmod >/dev/null

@@ -1,12 +1,12 @@
 # The debianamd64 distro image's tree, as a tar for mkfs.erofs --tar=f
-# (images/debianamd64.nix): debian:trixie-slim's amd64 layer, every member as
+# (images/debian-x86_64.nix): debian:trixie-slim's amd64 layer, every member as
 # it is (owners, modes) but Docker Hub's policy-rc.d, plus what unkernel's
 # Debian image has that a boot needs: kw-init as /sbin/init,
 # /usr/lib/kw-distro and kw-image, the user "user" (uid 1000; sudo without a
 # password once the base installs sudo), and a host name. The base setup
 # (packages/core/src/guest.ts) installs the rest.
 #
-#   python3 -I debianamd64-tree.py ARCHIVE KW-INIT SUDOERS IMAGE-ID OUT
+#   python3 -I debian-x86_64-tree.py ARCHIVE KW-INIT SUDOERS IMAGE-ID OUT
 #
 # ARCHIVE is a docker archive of one layer (dockerTools.pullImage).
 import io, json, sys, tarfile

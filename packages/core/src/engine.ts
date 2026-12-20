@@ -31,7 +31,7 @@ const GUEST_HOME = "/home/user";
 /**
  * What the script runs on: arm64, or x86-64 (the kernel runs x86-64
  * programs itself, unkernel's x86-exp). Each has its own distro image: for
- * arm64 unkernel's Debian, for x86-64 our debianamd64 (images/debianamd64.nix),
+ * arm64 unkernel's Debian, for x86-64 our debianamd64 (images/debian-x86_64.nix),
  * and so its own base disk.
  */
 export type Arch = "arm64" | "x86_64";
