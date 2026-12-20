@@ -6,9 +6,9 @@
 //! reaches a server), come from the site's exact Origin, and name this
 //! listener as its Host (no DNS rebinding). /wisp carries the guest's TCP
 //! under the same policy as the server's proxy; /hello tells the page this
-//! is its proxy; /dns answers the page's
-//! lookups through a public resolver, never this machine's own (its hosts
-//! file, LAN resolver and MagicDNS stay out of the guest).
+//! is its proxy; /dns answers the page's lookups through this machine's
+//! resolver, public names only, and only with addresses the policy allows
+//! (its LAN names and private answers stay out of the guest).
 
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicUsize, Ordering};

@@ -10,12 +10,14 @@ publish = false
 # An axum WebSocket as a session takes it (axum::messages): the server's and
 # the CLI's.
 axum = ["dep:axum"]
+# Resolver::Public: Cloudflare and Quad9 over HTTPS (the server may choose it).
+public-dns = ["dep:hickory-resolver"]
 
 [dependencies]
 axum = { version = "0.8", default-features = false, features = ["ws"], optional = true }
 bytes = "1"
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
-hickory-resolver = { version = "0.26", default-features = false, features = ["tokio", "https-ring", "webpki-roots"] }
+hickory-resolver = { version = "0.26", default-features = false, features = ["tokio", "https-ring", "webpki-roots"], optional = true }
 tokio = { version = "1", features = ["rt", "macros", "net", "io-util", "time", "sync"] }
 tracing = "0.1"
 

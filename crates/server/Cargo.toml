@@ -18,7 +18,7 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-uti
 tower-http = { version = "0.7", features = ["fs", "set-header"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-unpipe-wisp = { path = "../wisp", features = ["axum"] }
+unpipe-wisp = { path = "../wisp", features = ["axum", "public-dns"] }
 
 [dev-dependencies]
 tokio-tungstenite = "0.30"

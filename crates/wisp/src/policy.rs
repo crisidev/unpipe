@@ -6,9 +6,13 @@
 use std::net::{IpAddr, Ipv4Addr};
 use std::time::Duration;
 
+#[cfg(feature = "public-dns")]
 use hickory_resolver::TokioResolver;
+#[cfg(feature = "public-dns")]
 use hickory_resolver::config::{CLOUDFLARE, QUAD9, ResolveHosts, ResolverConfig, ResolverOpts};
+#[cfg(feature = "public-dns")]
 use hickory_resolver::net::runtime::TokioRuntimeProvider;
+#[cfg(feature = "public-dns")]
 use hickory_resolver::proto::rr::RData;
 
 /// Why a connection is never made.
@@ -118,18 +122,22 @@ pub fn valid_name(name: &str) -> bool {
 
 const RESOLVE_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// Where the proxy looks names up.
+/// Where the proxy looks names up. Either way only public names are asked
+/// (valid_name) and only answers the policy allows reach the guest
+/// (Wisp::lookup), so a host's private names stay out of it.
 pub enum Resolver {
     /// The host's resolver, asked as an absolute name so no search domain
-    /// applies: the server's, whose resolver is its VPN sidecar's.
+    /// applies: the CLI's (it works wherever the machine browses), and the
+    /// server's behind its VPN sidecar.
     System,
-    /// Cloudflare and Quad9 over HTTPS, and nothing of the host's: no hosts
-    /// file, LAN resolver, MagicDNS or search domain. The CLI's, on someone's
-    /// own machine, whose names must not reach the guest.
+    /// Cloudflare and Quad9 over HTTPS, nothing of the host's (feature
+    /// public-dns): for a server whose own resolver should not see lookups.
+    #[cfg(feature = "public-dns")]
     Public(Box<TokioResolver>),
 }
 
 impl Resolver {
+    #[cfg(feature = "public-dns")]
     pub fn public() -> Result<Resolver, String> {
         // IPv4 servers only: the guest's network is IPv4, and so may be the host's.
         let servers = [CLOUDFLARE, QUAD9].iter().flat_map(|g| g.https().collect::<Vec<_>>()).filter(|ns| ns.ip.is_ipv4()).collect();
@@ -162,6 +170,7 @@ impl Resolver {
                     IpAddr::V6(_) => None,
                 }).collect()
             }
+            #[cfg(feature = "public-dns")]
             Resolver::Public(r) => {
                 let Ok(Ok(lookup)) = tokio::time::timeout(2 * RESOLVE_TIMEOUT, r.ipv4_lookup(fq.as_str())).await else {
                     return vec![];

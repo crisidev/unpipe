@@ -174,7 +174,7 @@ async fn run() -> Result<(), String> {
     let wisp = Wisp {
         policy: Policy { refuse: own_addresses() },
         limits: Limits { streams: 64, connects: 5000, bytes: 4 << 30, session: Duration::from_secs(30 * 60), connect_timeout: Duration::from_secs(10) },
-        resolver: Resolver::public()?,
+        resolver: Resolver::System,
         // Tests only: every allowed connection goes to a local server.
         dev_target: std::env::var("UNPIPE_DEV_TARGET").ok().filter(|v| !v.is_empty()).map(|t| t.parse()).transpose().map_err(|_| "UNPIPE_DEV_TARGET: not host:port")?,
     };
