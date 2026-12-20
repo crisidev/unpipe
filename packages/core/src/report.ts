@@ -1,4 +1,5 @@
 // The report: what ran, what changed, where it connected, and what stands out.
+import { resources, type Resources } from "./resources.ts";
 import { esc, makeContext } from "./findings/context.ts";
 import { detect } from "./findings/index.ts";
 import type { Finding } from "./findings/types.ts";
@@ -57,6 +58,8 @@ export interface Report {
   };
   /** Where the guest reached the internet (environment.network); private, reserved and the host's own addresses and SMTP are refused. */
   network: { lookups: Lookup[]; connections: Connection[] };
+  /** What the run used (resources.ts): absent for recordings without samples. */
+  resources?: Resources;
   findings: Finding[];
   output: { stdout: string; stderr: string };
 }
@@ -174,6 +177,7 @@ export function buildReport(r: RunResult, meta: ReportMeta): Report {
     processes,
     files: { created, modified, deleted, transient },
     network: { lookups: r.lookups, connections: r.connections },
+    resources: resources(r),
     findings,
     output: { stdout: tail(r.stdout), stderr: tail(r.stderr) },
   };
@@ -199,6 +203,10 @@ function list(items: string[], max = 12): string[] {
   if (items.length > max) out.push(dim(`    … ${items.length - max} more`));
   return out;
 }
+
+/** Bytes for a reader: B, kB, MB (SI, as the monitor's network chart). */
+const size = (n: number) => (n < 1e3 ? `${n} B` : n < 1e6 ? `${(n / 1e3).toFixed(1)} kB` : `${(n / 1e6).toFixed(1)} MB`);
+const TOP_SHOWN = 5;
 
 const short = (p: string) => esc(p.replace(/^\/home\/user/, "~"));
 
@@ -257,6 +265,14 @@ export function renderReport(rep: Report, opts: { color?: boolean } = {}): strin
   const unanswered = [...new Set(n.lookups.filter((l) => !l.addresses.length).map((l) => l.name))];
   if (unanswered.length) out.push(dim(`    names that did not resolve: ${unanswered.map(esc).join(", ")}`));
   out.push("");
+
+  const u = rep.resources;
+  if (u) {
+    const net = u.network ? `, network ↓ ${size(u.network.rx)} ↑ ${size(u.network.tx)}` : "";
+    out.push(bold("resources") + dim(`  CPU ${u.cpu.toFixed(1)} s, memory peak ${size(u.memory.peak)} (${size(u.memory.start)} at start), ${u.processes} processes at most${net}`));
+    out.push(...list(u.top.map((p) => `${esc(p.comm)} ${dim(`pid ${p.pid}`)}  ${p.cpu.toFixed(1)} s CPU, ${size(p.rss)}`), TOP_SHOWN));
+    out.push("");
+  }
 
   out.push(bold("programs"));
   const seenExe = new Map<string, number>();

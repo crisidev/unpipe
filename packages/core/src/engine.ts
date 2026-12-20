@@ -195,6 +195,8 @@ export interface RunResult {
   leftovers: number[];
   /** The kernel's samples while it recorded (ktrace.ts Sample): absent in older recordings. */
   samples?: Sample[];
+  /** TCP payload bytes the guest received and sent while the script ran: absent in older recordings. */
+  netBytes?: { rx: number; tx: number };
   image: string;
   arch: Arch;
   /** Wall time of each phase of the run, in order (ms). */
@@ -268,6 +270,7 @@ export async function runOn(machine: Machine, net: NetLog, opts: RunOptions, mar
       durationMs: w.durationMs,
       leftovers: kt.alive(),
       samples: kt.samples,
+      netBytes: net.bytes ? { ...net.bytes } : undefined,
       image: vm.distro?.image ?? machine.image,
       arch: machine.arch,
       runtime: w.kAfter ? { ...diffKernelState(kBefore, w.kAfter), units: w.uAfter ? diffUnits(tpl.uBefore, w.uAfter) : [], logs: w.logs } : undefined,

@@ -470,6 +470,63 @@
   "lookups": [],
   "connections": []
  },
+ "resources": {
+  "cpu": 0.08347714199999999,
+  "memory": {
+   "peak": 36274176,
+   "start": 36274176
+  },
+  "processes": 7,
+  "top": [
+   {
+    "pid": 252,
+    "comm": "sudo",
+    "cpu": 0.045109496,
+    "rss": 6074368
+   },
+   {
+    "pid": 247,
+    "comm": "sh",
+    "cpu": 0.025457773,
+    "rss": 1511424
+   },
+   {
+    "pid": 265,
+    "comm": "sh",
+    "cpu": 0.006604297,
+    "rss": 1507328
+   },
+   {
+    "pid": 267,
+    "comm": "sleep",
+    "cpu": 0.004993892,
+    "rss": 1679360
+   },
+   {
+    "pid": 246,
+    "comm": "kwtty",
+    "cpu": 0.001311684,
+    "rss": 258048
+   }
+  ],
+  "afterExit": {
+   "seconds": 1.039001764,
+   "procs": [
+    {
+     "pid": 265,
+     "comm": "sh",
+     "cpu": 0.006604297,
+     "rss": 1507328
+    },
+    {
+     "pid": 267,
+     "comm": "sleep",
+     "cpu": 0.004993892,
+     "rss": 1679360
+    }
+   ]
+  }
+ },
  "findings": [
   {
    "id": "persistence.shellrc",

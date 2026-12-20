@@ -286,6 +286,38 @@
   "lookups": [],
   "connections": []
  },
+ "resources": {
+  "cpu": 0.174731445,
+  "memory": {
+   "peak": 36687872,
+   "start": 36687872
+  },
+  "processes": 7,
+  "top": [
+   {
+    "pid": 248,
+    "comm": "sudo",
+    "cpu": 0.137816365,
+    "rss": 6963200
+   },
+   {
+    "pid": 246,
+    "comm": "sh",
+    "cpu": 0.035525986,
+    "rss": 1945600
+   },
+   {
+    "pid": 245,
+    "comm": "kwtty",
+    "cpu": 0.001389094,
+    "rss": 258048
+   }
+  ],
+  "afterExit": {
+   "seconds": 1.0350651840000005,
+   "procs": []
+  }
+ },
  "findings": [
   {
    "id": "persistence.cron",

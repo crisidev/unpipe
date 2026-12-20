@@ -290,6 +290,38 @@
   "lookups": [],
   "connections": []
  },
+ "resources": {
+  "cpu": 0.16209742100000002,
+  "memory": {
+   "peak": 36651008,
+   "start": 36651008
+  },
+  "processes": 7,
+  "top": [
+   {
+    "pid": 247,
+    "comm": "sudo",
+    "cpu": 0.127067985,
+    "rss": 6934528
+   },
+   {
+    "pid": 246,
+    "comm": "sh",
+    "cpu": 0.033710952,
+    "rss": 1941504
+   },
+   {
+    "pid": 245,
+    "comm": "kwtty",
+    "cpu": 0.001318484,
+    "rss": 258048
+   }
+  ],
+  "afterExit": {
+   "seconds": 1.0373703039999995,
+   "procs": []
+  }
+ },
  "findings": [
   {
    "id": "exec.sudo",

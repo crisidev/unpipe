@@ -69,6 +69,8 @@ const RECORDED: [id: string, run: string, evidence: string][] = [
   ["persistence.systemd", "docker.x86_64", "/etc/systemd/system/multi-user.target.wants/docker.service"],
   ["process.control", "kernel.x86_64", "ptrace ATTACH systemd-journald"],
   ["process.leftover", "flush.x86_64", "/usr/bin/sleep (pid"],
+  ["process.busy-after-exit", "busy.x86_64", "% of a CPU for"],
+  ["process.busy-after-exit", "busy.arm64", "% of a CPU for"],
   ["process.namespaces", "kernel.x86_64", "unshare: unshare net"],
   ["process.signals", "kernel.x86_64", "pidfd_send_signal SIGUSR2 systemd-journald"],
   ["run.incomplete", "x86.x86_64", "/tmp/x86-int80 (1 call)"],

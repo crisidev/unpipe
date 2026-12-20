@@ -1763,6 +1763,50 @@
   "lookups": [],
   "connections": []
  },
+ "resources": {
+  "cpu": 0.4107531039999999,
+  "memory": {
+   "peak": 38117376,
+   "start": 36823040
+  },
+  "processes": 8,
+  "top": [
+   {
+    "pid": 247,
+    "comm": "sudo",
+    "cpu": 0.136681313,
+    "rss": 6967296
+   },
+   {
+    "pid": 303,
+    "comm": "sudo",
+    "cpu": 0.071113901,
+    "rss": 6967296
+   },
+   {
+    "pid": 333,
+    "comm": "systemctl",
+    "cpu": 0.059719916,
+    "rss": 8138752
+   },
+   {
+    "pid": 331,
+    "comm": "sudo",
+    "cpu": 0.049002663,
+    "rss": 6967296
+   },
+   {
+    "pid": 246,
+    "comm": "sh",
+    "cpu": 0.042761871,
+    "rss": 1941504
+   }
+  ],
+  "afterExit": {
+   "seconds": 1.0405439449999996,
+   "procs": []
+  }
+ },
  "findings": [
   {
    "id": "exec.pid1",

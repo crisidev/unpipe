@@ -257,6 +257,50 @@
    }
   ]
  },
+ "resources": {
+  "cpu": 1.2862923579999999,
+  "memory": {
+   "peak": 38305792,
+   "start": 36909056
+  },
+  "processes": 7,
+  "top": [
+   {
+    "pid": 251,
+    "comm": "curl",
+    "cpu": 0.627595738,
+    "rss": 14737408
+   },
+   {
+    "pid": 254,
+    "comm": "curl",
+    "cpu": 0.512406739,
+    "rss": 14929920
+   },
+   {
+    "pid": 247,
+    "comm": "curl",
+    "cpu": 0.099270885,
+    "rss": 6688768
+   },
+   {
+    "pid": 246,
+    "comm": "sh",
+    "cpu": 0.044944304,
+    "rss": 1945600
+   },
+   {
+    "pid": 245,
+    "comm": "kwtty",
+    "cpu": 0.002074692,
+    "rss": 258048
+   }
+  ],
+  "afterExit": {
+   "seconds": 1.0397660870000003,
+   "procs": []
+  }
+ },
  "findings": [
   {
    "id": "network.private",

@@ -351,6 +351,38 @@
   "lookups": [],
   "connections": []
  },
+ "resources": {
+  "cpu": 0.154551156,
+  "memory": {
+   "peak": 36646912,
+   "start": 36646912
+  },
+  "processes": 7,
+  "top": [
+   {
+    "pid": 251,
+    "comm": "sudo",
+    "cpu": 0.119259062,
+    "rss": 6955008
+   },
+   {
+    "pid": 246,
+    "comm": "sh",
+    "cpu": 0.034090142,
+    "rss": 1941504
+   },
+   {
+    "pid": 245,
+    "comm": "kwtty",
+    "cpu": 0.001201952,
+    "rss": 258048
+   }
+  ],
+  "afterExit": {
+   "seconds": 1.0361144319999998,
+   "procs": []
+  }
+ },
  "findings": [
   {
    "id": "access.accounts",

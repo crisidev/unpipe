@@ -13,7 +13,7 @@
 set -u
 cd "$(dirname "$0")/.." || exit
 FIXTURES=("$@")
-[ ${#FIXTURES[@]} -gt 0 ] || FIXTURES=(sketchy tamper hide evasion reach symlinks flush kernel disguise stop pids x86 docker)
+[ ${#FIXTURES[@]} -gt 0 ] || FIXTURES=(sketchy tamper hide evasion reach symlinks flush kernel disguise stop pids x86 busy docker)
 RUNS=testdata/runs
 LOGS=$(mktemp -d "${TMPDIR:-/tmp}/record-matrix.XXXX")
 
@@ -24,6 +24,7 @@ for arch in arm64 x86_64; do
   for f in "${FIXTURES[@]}"; do
     script=testdata/fixtures/$f.sh grace=1
     [ "$f" != docker ] || { script=$LOGS/get-docker.sh; grace=10; }
+    [ "$f" != busy ] || grace=3 # long enough to see it busy
     start=$(date +%s)
     UNPIPE_TIMING=1 node packages/dev/src/cli.ts -q --arch "$arch" --grace "$grace" \
       --record "$RUNS/$f.$arch.run.gz" "$script" 2>"$LOGS/$f.$arch.err" >/dev/null || true

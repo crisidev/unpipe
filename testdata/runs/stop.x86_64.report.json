@@ -177,6 +177,34 @@
   "lookups": [],
   "connections": []
  },
+ "resources": {
+  "cpu": 0.17562087,
+  "memory": {
+   "peak": 36626432,
+   "start": 36626432
+  },
+  "processes": 7,
+  "top": [
+   {
+    "pid": 248,
+    "comm": "sudo",
+    "cpu": 0.120019905,
+    "rss": 6934528
+   },
+   {
+    "pid": 246,
+    "comm": "sh",
+    "cpu": 0.054225838,
+    "rss": 1945600
+   },
+   {
+    "pid": 245,
+    "comm": "kwtty",
+    "cpu": 0.001375127,
+    "rss": 258048
+   }
+  ]
+ },
  "findings": [
   {
    "id": "persistence.shellrc",

@@ -641,6 +641,44 @@
   "lookups": [],
   "connections": []
  },
+ "resources": {
+  "cpu": 0.059500431,
+  "memory": {
+   "peak": 36048896,
+   "start": 36048896
+  },
+  "processes": 7,
+  "top": [
+   {
+    "pid": 247,
+    "comm": "sh",
+    "cpu": 0.030099166,
+    "rss": 1576960
+   },
+   {
+    "pid": 251,
+    "comm": "sudo",
+    "cpu": 0.023106736,
+    "rss": 4345856
+   },
+   {
+    "pid": 267,
+    "comm": "sleep",
+    "cpu": 0.004690442,
+    "rss": 1679360
+   },
+   {
+    "pid": 246,
+    "comm": "kwtty",
+    "cpu": 0.001604087,
+    "rss": 258048
+   }
+  ],
+  "afterExit": {
+   "seconds": 1.039583145,
+   "procs": []
+  }
+ },
  "findings": [
   {
    "id": "kernel.tunables",

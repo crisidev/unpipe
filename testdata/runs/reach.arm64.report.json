@@ -250,6 +250,44 @@
    }
   ]
  },
+ "resources": {
+  "cpu": 0.108102912,
+  "memory": {
+   "peak": 37056512,
+   "start": 36421632
+  },
+  "processes": 7,
+  "top": [
+   {
+    "pid": 255,
+    "comm": "curl",
+    "cpu": 0.050923089,
+    "rss": 11751424
+   },
+   {
+    "pid": 249,
+    "comm": "curl",
+    "cpu": 0.030131339,
+    "rss": 4984832
+   },
+   {
+    "pid": 247,
+    "comm": "sh",
+    "cpu": 0.024984302,
+    "rss": 1515520
+   },
+   {
+    "pid": 246,
+    "comm": "kwtty",
+    "cpu": 0.002064182,
+    "rss": 258048
+   }
+  ],
+  "afterExit": {
+   "seconds": 1.050185687,
+   "procs": []
+  }
+ },
  "findings": [
   {
    "id": "network.private",

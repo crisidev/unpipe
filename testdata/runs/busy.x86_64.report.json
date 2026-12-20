@@ -1,0 +1,172 @@
+{
+ "unpipe": "0.0.0",
+ "schema": 2,
+ "script": {
+  "source": "file",
+  "sha256": "e86d069a07b830a76e9d9f9c01936ec40fb95edf8579bedb1315737122143e11",
+  "size": 290,
+  "shell": "sh",
+  "args": []
+ },
+ "environment": {
+  "arch": "x86_64",
+  "image": "unpipe-x86_64-f941a72eb99a8764",
+  "user": "user",
+  "network": "host"
+ },
+ "run": {
+  "durationMs": 383,
+  "exitCode": 0,
+  "timedOut": false,
+  "leftovers": [
+   {
+    "pid": 245,
+    "ppid": 244,
+    "exe": "/usr/bin/dash",
+    "execs": [
+     {
+      "exe": "/usr/bin/setsid",
+      "argv": [
+       "setsid",
+       "sh",
+       "-c",
+       "while :; do :; done"
+      ],
+      "isa": "x86-64"
+     },
+     {
+      "exe": "/usr/bin/dash",
+      "argv": [
+       "sh",
+       "-c",
+       "while :; do :; done"
+      ],
+      "isa": "x86-64"
+     }
+    ]
+   }
+  ],
+  "integrity": {
+   "complete": true,
+   "problems": []
+  }
+ },
+ "processes": [
+  {
+   "pid": 244,
+   "ppid": 243,
+   "exe": "/usr/bin/dash",
+   "execs": [
+    {
+     "exe": "/usr/bin/dash",
+     "argv": [
+      "sh",
+      "-s",
+      "--"
+     ],
+     "isa": "x86-64"
+    }
+   ],
+   "exit": "exit 0"
+  },
+  {
+   "pid": 245,
+   "ppid": 244,
+   "exe": "/usr/bin/dash",
+   "execs": [
+    {
+     "exe": "/usr/bin/setsid",
+     "argv": [
+      "setsid",
+      "sh",
+      "-c",
+      "while :; do :; done"
+     ],
+     "isa": "x86-64"
+    },
+    {
+     "exe": "/usr/bin/dash",
+     "argv": [
+      "sh",
+      "-c",
+      "while :; do :; done"
+     ],
+     "isa": "x86-64"
+    }
+   ]
+  }
+ ],
+ "files": {
+  "created": [],
+  "modified": [],
+  "deleted": [],
+  "transient": []
+ },
+ "network": {
+  "lookups": [],
+  "connections": []
+ },
+ "resources": {
+  "cpu": 2.21969616,
+  "memory": {
+   "peak": 33943552,
+   "start": 33943552
+  },
+  "processes": 5,
+  "network": {
+   "rx": 0,
+   "tx": 0
+  },
+  "top": [
+   {
+    "pid": 245,
+    "comm": "sh",
+    "cpu": 2.21969616,
+    "rss": 1871872
+   }
+  ],
+  "afterExit": {
+   "seconds": 2.2185338969999995,
+   "procs": [
+    {
+     "pid": 245,
+     "comm": "sh",
+     "cpu": 2.21969616,
+     "rss": 1871872
+    }
+   ]
+  }
+ },
+ "findings": [
+  {
+   "id": "process.leftover",
+   "category": "process",
+   "severity": "warn",
+   "title": "leaves processes running after it exits",
+   "explain": "Programs still running after the script ended: daemons it started, or something left behind on purpose.",
+   "evidence": [
+    {
+     "text": "/usr/bin/dash (pid 245)",
+     "pid": 245
+    }
+   ]
+  },
+  {
+   "id": "process.busy-after-exit",
+   "category": "process",
+   "severity": "warn",
+   "title": "keeps the CPU busy after it exits",
+   "explain": "Programs kept using the CPU after the script ended: a crypto miner looks like this, or a service still at work.",
+   "evidence": [
+    {
+     "text": "sh (pid 245): 100% of a CPU for 2.2 s after the script ended",
+     "pid": 245
+    }
+   ]
+  }
+ ],
+ "output": {
+  "stdout": "installed\n",
+  "stderr": ""
+ }
+}

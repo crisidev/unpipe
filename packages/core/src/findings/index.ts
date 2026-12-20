@@ -52,6 +52,7 @@ export const DETECTORS: readonly Detector[] = [
   network.sniMismatch,
   files.controlChars,
   processes.leftover,
+  processes.busyAfterExit,
   run.incomplete,
   run.stopped,
   run.timeout,

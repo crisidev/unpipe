@@ -462,6 +462,38 @@
   "lookups": [],
   "connections": []
  },
+ "resources": {
+  "cpu": 0.109327198,
+  "memory": {
+   "peak": 36466688,
+   "start": 36466688
+  },
+  "processes": 7,
+  "top": [
+   {
+    "pid": 265,
+    "comm": "sudo",
+    "cpu": 0.083053576,
+    "rss": 6328320
+   },
+   {
+    "pid": 247,
+    "comm": "sh",
+    "cpu": 0.024936682,
+    "rss": 1581056
+   },
+   {
+    "pid": 246,
+    "comm": "kwtty",
+    "cpu": 0.00133694,
+    "rss": 258048
+   }
+  ],
+  "afterExit": {
+   "seconds": 1.0395252720000006,
+   "procs": []
+  }
+ },
  "findings": [
   {
    "id": "runtime.mounts",

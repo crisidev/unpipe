@@ -138,6 +138,38 @@
    }
   ]
  },
+ "resources": {
+  "cpu": 0.179359348,
+  "memory": {
+   "peak": 37036032,
+   "start": 37036032
+  },
+  "processes": 7,
+  "top": [
+   {
+    "pid": 248,
+    "comm": "curl",
+    "cpu": 0.155769139,
+    "rss": 11546624
+   },
+   {
+    "pid": 247,
+    "comm": "sh",
+    "cpu": 0.022241894,
+    "rss": 1507328
+   },
+   {
+    "pid": 246,
+    "comm": "kwtty",
+    "cpu": 0.001348315,
+    "rss": 258048
+   }
+  ],
+  "afterExit": {
+   "seconds": 1.039866044,
+   "procs": []
+  }
+ },
  "findings": [
   {
    "id": "network.sni-mismatch",

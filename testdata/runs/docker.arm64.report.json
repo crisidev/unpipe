@@ -55176,6 +55176,63 @@
    }
   ]
  },
+ "resources": {
+  "cpu": 118.77862097999991,
+  "memory": {
+   "peak": 180649984,
+   "start": 36745216
+  },
+  "processes": 22,
+  "top": [
+   {
+    "pid": 328,
+    "comm": "apt-get",
+    "cpu": 10.973239922,
+    "rss": 76050432
+   },
+   {
+    "pid": 283,
+    "comm": "apt-get",
+    "cpu": 9.539120219,
+    "rss": 74620928
+   },
+   {
+    "pid": 544,
+    "comm": "dpkg-deb",
+    "cpu": 9.436676203,
+    "rss": 65110016
+   },
+   {
+    "pid": 397,
+    "comm": "dpkg-deb",
+    "cpu": 8.207641485,
+    "rss": 59621376
+   },
+   {
+    "pid": 264,
+    "comm": "apt-get",
+    "cpu": 7.629387644,
+    "rss": 58523648
+   }
+  ],
+  "afterExit": {
+   "seconds": 10.40008819900001,
+   "procs": [
+    {
+     "pid": 1010,
+     "comm": "containerd",
+     "cpu": 0.06142092399999999,
+     "rss": 41721856
+    },
+    {
+     "pid": 1207,
+     "comm": "dockerd",
+     "cpu": 0.02556052700000011,
+     "rss": 91480064
+    }
+   ]
+  }
+ },
  "findings": [
   {
    "id": "persistence.systemd",

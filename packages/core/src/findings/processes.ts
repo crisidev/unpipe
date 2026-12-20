@@ -1,5 +1,6 @@
 // Other processes: controlling or signalling ones it did not start,
 // namespaces entered or made, and what it leaves running.
+import { resources } from "../resources.ts";
 import { procAt, SIGNALS } from "../trace.ts";
 import { asText } from "./context.ts";
 import type { Detector } from "./types.ts";
@@ -85,6 +86,24 @@ export const namespaces: Detector = {
         made.set(k, (made.get(k) ?? 0) + 1);
       }
     return asText([...made].map(([k, n]) => (n > 1 ? `${k} ×${n}` : k)));
+  },
+};
+
+/** Busy after the script ended: at least this much CPU, and this share of one CPU while watched. */
+const BUSY_CPU_S = 0.5;
+const BUSY_SHARE = 0.4;
+
+export const busyAfterExit: Detector = {
+  id: "process.busy-after-exit",
+  severity: "warn",
+  title: "keeps the CPU busy after it exits",
+  explain: "Programs kept using the CPU after the script ended: a crypto miner looks like this, or a service still at work.",
+  detect: (ctx) => {
+    const a = resources(ctx.r)?.afterExit;
+    if (!a || a.seconds <= 0) return [];
+    return a.procs
+      .filter((p) => p.cpu >= BUSY_CPU_S && p.cpu / a.seconds >= BUSY_SHARE)
+      .map((p) => ({ text: `${p.comm} (pid ${p.pid}): ${Math.min(100, Math.round((100 * p.cpu) / a.seconds))}% of a CPU for ${a.seconds.toFixed(1)} s after the script ended`, pid: p.pid }));
   },
 };
 
