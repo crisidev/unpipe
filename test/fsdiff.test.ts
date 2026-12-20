@@ -9,18 +9,39 @@ test("lower lookups: one find over each path under each layer, the first layer w
   assert.equal(input.length, paths.length * 2);
   assert.ok(input.every((p) => p.startsWith("/run/kw-lower/kw/")));
   const out = [
-    "/run/kw-lower/kw/layer/etc/passwd\t20\t1.5\t644\t0",
-    "/run/kw-lower/kw/distro/etc/passwd\t10\t1.0\t644\t0",
-    "/run/kw-lower/kw/layer/usr/bin/a\tb\t7\t2.25\t755\t0",
-    "/run/kw-lower/kw/distro/etc/x\ny\t3\t4.0\t600\t1000",
+    "/run/kw-lower/kw/layer/etc/passwd\t20\t1.5\t644\t0\tf",
+    "",
+    "/run/kw-lower/kw/distro/etc/passwd\t10\t1.0\t644\t0\tf",
+    "",
+    "/run/kw-lower/kw/layer/usr/bin/a\tb\t7\t2.25\t777\t0\tl",
+    "/usr/bin/real",
+    "/run/kw-lower/kw/distro/etc/x\ny\t3\t4.0\t600\t1000\tf",
+    "",
     "",
   ].join("\0");
   assert.deepEqual(parseLower(paths, out), [
-    { src: "/run/kw-lower/kw/distro/etc/passwd", size: 10, mtime: "1.0", mode: "644", uid: 0 },
-    { src: "/run/kw-lower/kw/layer/usr/bin/a\tb", size: 7, mtime: "2.25", mode: "755", uid: 0 },
+    { src: "/run/kw-lower/kw/distro/etc/passwd", size: 10, mtime: "1.0", mode: "644", uid: 0, type: "f", link: "" },
+    { src: "/run/kw-lower/kw/layer/usr/bin/a\tb", size: 7, mtime: "2.25", mode: "777", uid: 0, type: "l", link: "/usr/bin/real" },
     null,
-    { src: "/run/kw-lower/kw/distro/etc/x\ny", size: 3, mtime: "4.0", mode: "600", uid: 1000 },
+    { src: "/run/kw-lower/kw/distro/etc/x\ny", size: 3, mtime: "4.0", mode: "600", uid: 1000, type: "f", link: "" },
   ]);
+});
+
+test("a copy-up that swapped what stands at a path is new content, whatever its size and mtime", async () => {
+  const { diffListings } = await import("../src/fsdiff.ts");
+  const entry = (path: string, type: string, mode: string, link?: string) =>
+    [path, { path, type, mode, size: 9, mtime: "5.0", uid: 0, link, upper: true, src: `/data/u${path}`, trusted: true }] as const;
+  const lower = (type: string, mode: string, link = "") => ({ src: "/l", size: 9, mtime: "5.0", mode, uid: 0, type, link });
+  const want: Record<string, ReturnType<typeof lower>> = {
+    "/usr/bin/sh": lower("l", "777", "dash"), // a link pointed elsewhere
+    "/etc/cron.d": lower("f", "644"), // a file made a directory
+    "/usr/sbin/x": lower("l", "777", "y"), // a link made a file of the same size and mtime
+    "/usr/lib": lower("d", "755"), // a directory only copied up
+  };
+  const after = new Map([entry("/usr/bin/sh", "l", "777", "/tmp/evil"), entry("/etc/cron.d", "d", "755"), entry("/usr/sbin/x", "f", "777"), entry("/usr/lib", "d", "755")]);
+  const diff = await diffListings(new Map(), after, async (paths) => paths.map((p) => want[p] ?? null));
+  assert.deepEqual(diff.modified.map((c) => [c.path, c.content]).sort(), [["/etc/cron.d", true], ["/usr/bin/sh", true], ["/usr/sbin/x", true]]);
+  assert.equal(diff.created.length, 0);
 });
 
 test("a unit's journal: the service's own error lines, not systemd's about it", async () => {

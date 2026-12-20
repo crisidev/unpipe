@@ -63,7 +63,7 @@ export const RUN_LIST_SCRIPT =
  * read-only image lacks it, else "1\tSIZE\tMTIME" of the image's copy (so a
  * copy-up that only changed metadata can be told from a rewrite).
  */
-export const LOWER_SCRIPT = `xargs -0 -r sh -c 'exec find "$@" -maxdepth 0 -printf "%p\\t%s\\t%T@\\t%m\\t%U\\0"' sh 2>/dev/null`;
+export const LOWER_SCRIPT = `xargs -0 -r sh -c 'exec find "$@" -maxdepth 0 -printf "%p\\t%s\\t%T@\\t%m\\t%U\\t%y\\0%l\\0"' sh 2>/dev/null`;
 
 /** LOWER_SCRIPT's input: each path under each lower layer (one find, no fork per path). */
 export const lowerInput = (paths: string[]): string => paths.flatMap((p) => LOWERS.map((l) => `${l}${p}\0`)).join("");
@@ -71,10 +71,12 @@ export const lowerInput = (paths: string[]): string => paths.flatMap((p) => LOWE
 /** What LOWER_SCRIPT printed, per path: what the first lower layer that has it holds. */
 export function parseLower(paths: string[], out: string): Lower[] {
   const found = new Map<string, NonNullable<Lower>>();
-  for (const rec of out.split("\0")) {
-    // path TAB size TAB mtime TAB mode TAB uid: the path may hold tabs, the rest cannot.
-    const m = /^([^]*)\t(\d+)\t([^\t]+)\t([0-7]+)\t(\d+)$/.exec(rec);
-    if (m) found.set(m[1], { src: m[1], size: Number(m[2]), mtime: m[3], mode: m[4], uid: Number(m[5]) });
+  const recs = out.split("\0");
+  // Pairs: path TAB size TAB mtime TAB mode TAB uid TAB type, then the link
+  // target (empty but for a link). The path may hold tabs, the rest cannot.
+  for (let i = 0; i + 1 < recs.length; i += 2) {
+    const m = /^([^]*)\t(\d+)\t([^\t]+)\t([0-7]+)\t(\d+)\t(\w)$/.exec(recs[i]);
+    if (m) found.set(m[1], { src: m[1], size: Number(m[2]), mtime: m[3], mode: m[4], uid: Number(m[5]), type: m[6], link: recs[i + 1] });
   }
   return paths.map((p) => {
     for (const l of LOWERS) {
@@ -250,8 +252,8 @@ export interface Baseline {
   hash: (srcs: string[]) => Promise<Map<string, string>>;
 }
 
-/** What the read-only image has at a path: nothing, or where (src, in the clean machine), its size, mtime, mode and owner. */
-export type Lower = { src: string; size: number; mtime: string; mode: string; uid: number } | null;
+/** What the read-only image has at a path: nothing, or where (src, in the clean machine), its size, mtime, mode, owner, type (find's %y) and link target. */
+export type Lower = { src: string; size: number; mtime: string; mode: string; uid: number; type: string; link: string } | null;
 
 /**
  * Diff two listings. `inLower(paths)` says what the read-only image has at
@@ -302,6 +304,9 @@ export async function diffListings(
     newUpper.forEach((e, i) => {
       const l = lower[i];
       if (!l) created.push(change(e, true));
+      // Something else now stands where the image has it (a file made a
+      // directory, a link a file): new content, whatever its size and mtime.
+      else if (e.type !== l.type || (e.link ?? "") !== l.link) modified.push(change(e, true));
       // A directory is copied up whenever something under it is written: it
       // changed only if its mode or owner did (as for one already in the upper layer).
       else if (e.type === "d") {
