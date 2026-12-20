@@ -134,7 +134,7 @@ if (!siteOnly) await writeFile(join(FILES, "machines.json"), JSON.stringify(inde
 
 // The page: the SDK stays a module of its own (its workers and chunks load relative to it).
 await build({
-  entryPoints: { main: join(HERE, "src/main.ts"), shared: join(HERE, "src/shared.ts"), docs: join(HERE, "src/docs.ts") },
+  entryPoints: { main: join(HERE, "src/main.ts"), shared: join(HERE, "src/shared.ts"), docs: join(HERE, "src/docs.ts"), runner: join(HERE, "src/runner.ts") },
   outdir: SITE,
   bundle: true,
   format: "esm",

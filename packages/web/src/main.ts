@@ -2,14 +2,15 @@
 // this tab, then its report. Three views in one document: start, running,
 // report. Guest strings reach the DOM as text only.
 import pkg from "../../../package.json" with { type: "json" };
-import { runOn, type Arch, type ScriptEnd } from "../../core/src/engine.ts";
-import { buildReport, type Report } from "../../core/src/report.ts";
-import { downloadEstimate, forgetOld, isKept, loadMachine, machineIndex, savedMachine, type Fetched, type MachineIndex } from "./machine.ts";
+import type { Arch, ScriptEnd } from "../../core/src/engine.ts";
+import type { Report } from "../../core/src/report.ts";
+import { downloadEstimate, forgetOld, isKept, machineIndex, savedMachine, type MachineIndex } from "./machine.ts";
 import { Monitor } from "./monitor.ts";
-import { localAnswers, pageNet, probeNetwork, serverHasNetwork, type Network } from "./net.ts";
+import { localAnswers, probeNetwork, serverHasNetwork, type Network } from "./net.ts";
 import { showPanel, type NoNetwork } from "./panel.ts";
 import { renderReportView } from "./reportview.ts";
-import { fromFragment, localProxy, sha256, shellOf } from "./script.ts";
+import { fromFragment, localProxy, shellOf } from "./script.ts";
+import type { RunEvent, RunRequest } from "./runner.ts";
 import { Term, type Step } from "./term.ts";
 import {
   collectedLine,
@@ -128,6 +129,9 @@ interface Job {
 }
 
 let monitor: Monitor | undefined;
+/** The machine's worker: one per page, so a later run finds the kernel compiled. */
+let worker: Worker | undefined;
+const runner = () => (worker ??= new Worker("/runner.js", { type: "module", name: "unpipe machine" }));
 let term: Term | undefined;
 /** The script waiting for the panel's answer. */
 let pending: Job | undefined;
@@ -180,58 +184,68 @@ async function run(job: Job, network: Network, found: { foundMs?: number; silent
 
     const loading = (step = tm.step({ tag: "wait", text: `Loading the ${arch} machine` }));
     let compiling: Step | undefined;
+    let restoring: Step | undefined;
+    let memoryMiB = memNow();
     // Whether the network reaches the internet, asked while the machine loads.
     const probing = probeNetwork(network);
-    const machine = await loadMachine(index, arch, memNow(), {
-      progress: (got, total) => loading.set(downloadingLine(arch, got, total)),
-      fetched: (f: Fetched) => {
-        loading.set(machineLine(arch, f, loading.elapsed));
-        step = compiling = tm.step({ tag: "wait", text: "Compiling the kernel" });
-      },
-      // Compiled once per page: a later run has no time to say.
-      compiled: (ms) => compiling?.set({ tag: "ok", text: "Compiled the kernel", took: ms > 0 ? took(ms) : undefined }),
-    });
-
-    const restoring = (step = tm.step({ tag: "wait", text: "Restoring the machine" }));
-    const net = pageNet(network, (m) => console.log(m));
     let exit: ScriptEnd | undefined;
     let watching: Step | undefined;
     let watchedMs = 0;
     let collecting: Step | undefined;
-    const timings: [string, number][] = [];
-    let last = performance.now();
     // What the terminal shows next, in order: the network's test ends before the script's output is shown.
     let shown: Promise<void> = Promise.resolve();
     const then = (f: () => void) => void (shown = shown.then(f));
-    const r = await runOn(
-      machine,
-      net,
-      {
-        script,
-        shell,
-        args: [],
-        timeoutMs: timeoutS * 1000,
-        graceMs: graceS * 1000,
-        arch,
-        progress: () => {},
-        onSample: (s, st) => mon.push(s, st),
-        onOutput: (stream, chunk) => then(() => tm.write(stream, chunk)),
-        onExit: (end) =>
-          then(() => {
-            // 4. The end, and the watch after it: unpipe's own steps again.
-            exit = end;
-            tm.endOutput();
-            tm.blank();
-            step = tm.step(exitLine(end));
-            if (!end.timedOut && !end.stopped) step = watching = tm.step(watchLine({ graceS }), true);
-          }),
-      },
-      (phase) => {
-        const now = performance.now();
-        timings.push([phase, Math.round(now - last)]);
-        last = now;
-        if (phase === "restore") {
-          restoring.set({ tag: "ok", text: "Restored the machine", took: took(restoring.elapsed) });
+    // The kernel runs in the worker (runner.ts); this thread only draws what it says.
+    const rep = await new Promise<Report>((resolve, reject) => {
+      const wk = runner();
+      wk.onerror = (e) => {
+        // A worker that failed is not used again: the next run starts another.
+        wk.terminate();
+        worker = undefined;
+        reject(new Error(e.message || "the machine's worker failed"));
+      };
+      wk.onmessage = (ev: MessageEvent<RunEvent>) => {
+        const m = ev.data;
+        switch (m.t) {
+          case "progress":
+            return loading.set(downloadingLine(arch, m.got, m.total));
+          case "fetched":
+            loading.set(machineLine(arch, m.f, loading.elapsed));
+            step = compiling = tm.step({ tag: "wait", text: "Compiling the kernel" });
+            return;
+          // Compiled once per page: a later run has no time to say.
+          case "compiled":
+            return compiling?.set({ tag: "ok", text: "Compiled the kernel", took: m.ms > 0 ? took(m.ms) : undefined });
+          case "loaded":
+            memoryMiB = m.memoryMiB;
+            step = restoring = tm.step({ tag: "wait", text: "Restoring the machine" });
+            return;
+          case "sample":
+            return mon.push(m.s, m.st);
+          case "output":
+            return then(() => tm.write(m.stream, m.chunk));
+          case "exit":
+            return then(() => {
+              // 4. The end, and the watch after it: unpipe's own steps again.
+              const end = m.end;
+              exit = end;
+              tm.endOutput();
+              tm.blank();
+              step = tm.step(exitLine(end));
+              if (!end.timedOut && !end.stopped) step = watching = tm.step(watchLine({ graceS }), true);
+            });
+          case "phase":
+            return phase(m.phase);
+          case "done":
+            return resolve(m.report);
+          case "error":
+            return reject(new Error(m.message));
+        }
+      };
+      const phase = (name: string) => {
+        if (name === "restore" && restoring) {
+          const r = restoring;
+          r.set({ tag: "ok", text: "Restored the machine", took: took(r.elapsed) });
           shown = (async () => {
             // 2. Which network, and whether it reaches the internet.
             if (found.silent !== undefined) tm.step({ tag: "none", text: `The unpipe command on 127.0.0.1:${found.silent} did not answer: using this server's network` });
@@ -242,12 +256,12 @@ async function run(job: Job, network: Network, found: { foundMs?: number; silent
               line.set(networkLine(network.kind, await probing));
             }
             // 3. The machine is ready: the command, then what the script prints.
-            tm.ready("/logo.svg", `Ready in ${seconds(performance.now() - t0)}`, `${arch} · Debian 13 · 1 CPU · ${gib(machine.memoryMiB)}`);
+            tm.ready("/logo.svg", `Ready in ${seconds(performance.now() - t0)}`, `${arch} · Debian 13 · 1 CPU · ${gib(memoryMiB)}`);
             tm.prompt(names.command);
           })();
         }
-        if (phase === "script") mon.mark(); // the watch begins
-        if (phase === "grace") {
+        if (name === "script") mon.mark(); // the watch begins
+        if (name === "grace") {
           const ended = performance.now();
           then(() => {
             tm.idle();
@@ -258,11 +272,22 @@ async function run(job: Job, network: Network, found: { foundMs?: number; silent
             step = collecting = tm.step({ tag: "wait", text: "Collecting the changes" });
           });
         }
-      },
-    );
-    net.backend.close?.();
+      };
+      const req: RunRequest = {
+        index,
+        arch,
+        mib: memNow(),
+        network,
+        script,
+        shell,
+        source,
+        timeoutMs: timeoutS * 1000,
+        graceMs: graceS * 1000,
+        version: pkg.version,
+      };
+      wk.postMessage(req);
+    });
     await shown;
-    const rep = buildReport({ ...r, timings }, { source, sha256: await sha256(script), size: script.length, shell, args: [], version: pkg.version, network: network.kind });
     // What it left running is known only now.
     if (watching) watching.set(watchLine({ watchedMs, left: rep.run.leftovers.length }));
     collecting?.set(collectedLine(collecting.elapsed));
