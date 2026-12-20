@@ -6,7 +6,8 @@ import { runOn, type Arch } from "../../core/src/engine.ts";
 import { buildReport, renderReport, type Report } from "../../core/src/report.ts";
 import { forgetOld, isKept, loadMachine, machineIndex } from "./machine.ts";
 import { Monitor } from "./monitor.ts";
-import { pageNet, serverHasNetwork, type Network } from "./net.ts";
+import { localAnswers, pageNet, serverHasNetwork, type Network } from "./net.ts";
+import { showPanel } from "./panel.ts";
 import { fromFragment, localProxy, sha256, shellOf } from "./script.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -30,7 +31,40 @@ function unsupported(): string[] {
 let report: Report | undefined;
 let monitor: Monitor | undefined;
 
-async function run(script: Uint8Array, source: string) {
+/**
+ * The run's network: the unpipe command's when it opened this page and
+ * answers, else this server's, else none (with why, for the panel).
+ */
+async function chooseNetwork(): Promise<{ network: Network; why?: string }> {
+  const local = localProxy(location.hash);
+  if (local && (await localAnswers(local.port, local.token))) return { network: { kind: "local", ...local } };
+  if (await serverHasNetwork()) {
+    if (local) log(`· the unpipe command on 127.0.0.1:${local.port} did not answer: using this server's network`);
+    return { network: { kind: "server" } };
+  }
+  const why = local
+    ? `The unpipe command on 127.0.0.1:${local.port} did not answer: it has stopped, or the browser was not allowed to reach it.`
+    : "This server gives runs none.";
+  return { network: { kind: "none" }, why };
+}
+
+/** The script waiting for the panel's answer. */
+let pending: { script: Uint8Array; source: string } | undefined;
+
+async function start(script: Uint8Array, source: string) {
+  $("nonet").hidden = true;
+  $<HTMLButtonElement>("run").disabled = true;
+  const { network, why } = await chooseNetwork();
+  $<HTMLButtonElement>("run").disabled = false;
+  if (why) {
+    pending = { script, source };
+    showPanel($("nonet"), new TextDecoder().decode(script), $<HTMLSelectElement>("arch").value as Arch, why);
+    return;
+  }
+  await run(script, source, network);
+}
+
+async function run(script: Uint8Array, source: string, network: Network) {
   const arch = $<HTMLSelectElement>("arch").value as Arch;
   const graceMs = Number($<HTMLInputElement>("grace").value) * 1000;
   const timeoutMs = Number($<HTMLInputElement>("timeout").value) * 1000;
@@ -45,10 +79,8 @@ async function run(script: Uint8Array, source: string) {
       $("progress").textContent = `machine ${(got / 1e6).toFixed(1)} / ${(total / 1e6).toFixed(1)} MB`;
     });
     $("progress").textContent = "";
-    const local = localProxy(location.hash);
-    const network: Network = local ? { kind: "local", ...local } : (await serverHasNetwork()) ? { kind: "server" } : { kind: "none" };
     if (network.kind === "local") log(`· network: your own connection, through the unpipe command on 127.0.0.1:${network.port}`);
-    if (network.kind === "none") log("· no network: this server gives runs none (connections are recorded and refused)");
+    if (network.kind === "none") log("· no network: connections are recorded and refused");
     const net = pageNet(network, (m) => log(m));
     const shell = shellOf(script);
     const timings: [string, number][] = [];
@@ -63,7 +95,7 @@ async function run(script: Uint8Array, source: string) {
       tm = now;
     });
     net.backend.close?.();
-    report = buildReport({ ...r, timings }, { source, sha256: await sha256(script), size: script.length, shell, args: [], version: pkg.version });
+    report = buildReport({ ...r, timings }, { source, sha256: await sha256(script), size: script.length, shell, args: [], version: pkg.version, network: network.kind });
     log(`${at()} · done`);
     $("report").textContent = renderReport(report, { color: false });
     $("actions").hidden = false;
@@ -119,9 +151,15 @@ async function main() {
   let piped: Uint8Array | null = null;
   $("run").addEventListener("click", () => {
     const text = $<HTMLTextAreaElement>("script").value;
-    if (piped && text === new TextDecoder().decode(piped)) void run(piped, "stdin");
-    else if (text.trim()) void run(new TextEncoder().encode(text), "pasted");
+    if (piped && text === new TextDecoder().decode(piped)) void start(piped, "stdin");
+    else if (text.trim()) void start(new TextEncoder().encode(text), "pasted");
   });
+  $("nonet-run").addEventListener("click", () => {
+    $("nonet").hidden = true;
+    if (pending) void run(pending.script, pending.source, { kind: "none" });
+    pending = undefined;
+  });
+  $("nonet-copy").addEventListener("click", () => void navigator.clipboard.writeText($("nonet-cmd").textContent ?? ""));
   $("download").addEventListener("click", download);
   $("share").addEventListener("click", () => void share());
   piped = await fromFragment(location.hash).catch(() => null);

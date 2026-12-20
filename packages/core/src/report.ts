@@ -37,7 +37,7 @@ export interface Report {
   unpipe: string;
   schema: number;
   script: { source: string; url?: string; sha256: string; size: number; shell: string; args: string[] };
-  environment: { arch: string; image: string; user: string };
+  environment: { arch: string; image: string; user: string; network: NetworkKind };
   run: {
     durationMs: number;
     exitCode?: number;
@@ -55,13 +55,27 @@ export interface Report {
     /** Created then removed again before the end (downloads unpacked into /tmp, …). */
     transient: string[];
   };
-  /** The guest reaches the public internet; private, reserved and the host's own addresses and SMTP are refused. */
+  /** Where the guest reached the internet (environment.network); private, reserved and the host's own addresses and SMTP are refused. */
   network: { lookups: Lookup[]; connections: Connection[] };
   findings: Finding[];
   output: { stdout: string; stderr: string };
 }
 
 const tail = (s: string, n = 8000) => (s.length > n ? `…${s.slice(-n)}` : s);
+
+/**
+ * The guest's way out: "host" the dev CLI's machine, "local" the page's user's
+ * own connection through the unpipe command, "server" the site's proxy,
+ * "none" no network (every connection refused as "offline").
+ */
+export type NetworkKind = "host" | "local" | "server" | "none";
+
+const NETWORK_TEXT: Record<NetworkKind, string> = {
+  host: "this machine's connection",
+  local: "your connection, through the unpipe command",
+  server: "the site's proxy",
+  none: "none: every connection refused",
+};
 
 /** What the report says about the script and unpipe, beside the run. */
 export interface ReportMeta {
@@ -72,6 +86,8 @@ export interface ReportMeta {
   shell: string;
   args: string[];
   version: string;
+  /** Where the guest reached the internet; recorded runs (the dev CLI's) have none: "host". */
+  network?: NetworkKind;
 }
 
 export function buildReport(r: RunResult, meta: ReportMeta): Report {
@@ -153,7 +169,7 @@ export function buildReport(r: RunResult, meta: ReportMeta): Report {
     unpipe: meta.version,
     schema: SCHEMA,
     script: { source: meta.source, url: meta.url, sha256: meta.sha256, size: meta.size, shell: meta.shell, args: meta.args },
-    environment: { arch: r.arch === "x86_64" ? "x86_64" : "aarch64", image: r.image, user: "user" },
+    environment: { arch: r.arch === "x86_64" ? "x86_64" : "aarch64", image: r.image, user: "user", network: meta.network ?? "host" },
     run: { durationMs: r.durationMs, exitCode: r.exitCode, signal: r.signal, timedOut: r.timedOut, stopped: r.stopped, leftovers, integrity: r.integrity },
     processes,
     files: { created, modified, deleted, transient },
@@ -221,7 +237,7 @@ export function renderReport(rep: Report, opts: { color?: boolean } = {}): strin
   out.push("");
 
   const n = rep.network;
-  out.push(bold("network") + dim(`  ${n.lookups.length} lookups, ${n.connections.length} connections`));
+  out.push(bold("network") + dim(`  ${NETWORK_TEXT[rep.environment.network] ?? "network unknown"}; ${n.lookups.length} lookups, ${n.connections.length} connections`));
   const seen = new Map<string, Connection & { count: number }>();
   for (const x of n.connections) {
     const k = `${x.verdict} ${x.name ?? x.dnsName ?? x.host}:${x.port}/${x.transport}`;

@@ -11,7 +11,8 @@
  "environment": {
   "arch": "aarch64",
   "image": "unpipe-arm64-bd30c7e35037261b",
-  "user": "user"
+  "user": "user",
+  "network": "host"
  },
  "run": {
   "durationMs": 472,

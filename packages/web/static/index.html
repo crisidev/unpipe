@@ -18,6 +18,14 @@
   <button id="run">run</button>
   <span id="progress"></span>
 </div>
+<section id="nonet" class="panel" hidden>
+  <p><b>This run would have no network.</b> <span id="nonet-why"></span></p>
+  <p>To give it one, run it from your terminal: the unpipe command opens this page with the script, and the run goes out through your own connection (its traffic comes from your machine).</p>
+  <p id="nonet-save" hidden>Save the script as <code>install.sh</code>, then:</p>
+  <div class="row"><pre id="nonet-cmd"></pre><button id="nonet-copy">copy</button></div>
+  <p class="dim">Get the command: <code>cargo install --git https://github.com/crisidev/unpipe unpipe</code>. In Chrome or Firefox: Safari does not let a page reach it.</p>
+  <div class="row"><button id="nonet-run">run without network</button><span class="dim">its connections are recorded and refused</span></div>
+</section>
 <section id="monitor" hidden></section>
 <pre id="log"></pre>
 <div id="actions" class="row" hidden><button id="download">↓ JSON</button><button id="share">share</button><a id="shared"></a></div>

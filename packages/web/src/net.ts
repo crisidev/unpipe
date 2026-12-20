@@ -20,6 +20,17 @@ function lookupVia(n: Network) {
   };
 }
 
+/** The unpipe command answers on 127.0.0.1:port with this launch's token (its /hello). */
+export async function localAnswers(port: number, token: string): Promise<boolean> {
+  try {
+    const r = await fetch(`http://127.0.0.1:${port}/hello?k=${token}`, { cache: "no-store", signal: AbortSignal.timeout(15_000) });
+    const a: unknown = r.ok ? await r.json() : undefined;
+    return typeof a === "object" && a !== null && typeof (a as { unpipe?: unknown }).unpipe === "string";
+  } catch {
+    return false;
+  }
+}
+
 /** What this deployment offers the guest (/api/config): Wisp at /wisp/, or nothing. */
 export async function serverHasNetwork(): Promise<boolean> {
   const r = await fetch("/api/config", { cache: "no-cache" }).catch(() => undefined);

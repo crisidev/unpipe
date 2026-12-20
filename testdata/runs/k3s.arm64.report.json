@@ -12,7 +12,8 @@
  "environment": {
   "arch": "aarch64",
   "image": "debian-13.7-f690ed220a14dcec",
-  "user": "user"
+  "user": "user",
+  "network": "host"
  },
  "run": {
   "durationMs": 12914,

@@ -16,5 +16,5 @@
     "skipLibCheck": true,
     "resolveJsonModule": true
   },
-  "include": ["packages/dev", "packages/core/test", "packages/web/build.ts", "package.json"]
+  "include": ["packages/dev", "packages/core/test", "packages/web/build.ts", "packages/web/test", "package.json"]
 }

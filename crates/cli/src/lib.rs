@@ -5,7 +5,8 @@
 //! carry the launch's token (in the URL fragment the CLI opened, so it never
 //! reaches a server), come from the site's exact Origin, and name this
 //! listener as its Host (no DNS rebinding). /wisp carries the guest's TCP
-//! under the same policy as the server's proxy; /dns answers the page's
+//! under the same policy as the server's proxy; /hello tells the page this
+//! is its proxy; /dns answers the page's
 //! lookups through a public resolver, never this machine's own (its hosts
 //! file, LAN resolver and MagicDNS stay out of the guest).
 
@@ -93,6 +94,16 @@ async fn wisp(State(app): State<Arc<App>>, headers: HeaderMap, Query(q): Query<W
     })
 }
 
+/// The page's check before a run that this port is this launch's unpipe (a
+/// link can name any port: only this answers with the token and the page's
+/// origin, and the browser lets the page read nothing else).
+async fn hello(State(app): State<Arc<App>>, headers: HeaderMap, Query(q): Query<WispQuery>) -> Response {
+    if !app.proxy.allowed(&headers, &app.host, q.k.as_deref()) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    (cors(&app.proxy.origin), [(header::CACHE_CONTROL, "no-store")], axum::Json(serde_json::json!({ "unpipe": env!("CARGO_PKG_VERSION") }))).into_response()
+}
+
 #[derive(Deserialize)]
 struct DnsQuery {
     k: Option<String>,
@@ -142,7 +153,7 @@ pub async fn bind(proxy: Arc<Proxy>) -> std::io::Result<(SocketAddr, impl std::f
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
     let addr = listener.local_addr()?;
     let app = Arc::new(App { proxy, host: addr.to_string() });
-    let router = Router::new().route("/wisp", get(wisp)).route("/dns", get(dns).options(preflight)).with_state(app);
+    let router = Router::new().route("/wisp", get(wisp)).route("/dns", get(dns).options(preflight)).route("/hello", get(hello).options(preflight)).with_state(app);
     Ok((addr, async move { axum::serve(listener, router).await }))
 }
 

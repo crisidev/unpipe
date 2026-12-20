@@ -23,3 +23,6 @@ a { color: var(--cyan); }
 .procs th.cmd, .procs td.cmd { text-align: left; }
 .procs td { text-align: right; padding: 0 .6rem 0 0; white-space: pre; }
 .procs tr.new td { color: #9ece6a; }
+.panel { background: #1f2335; border: 1px solid #e0af68; padding: .5rem .9rem; margin: 1rem 0; }
+.panel p { margin: .4rem 0; }
+#nonet-cmd { margin: 0; padding: .3rem .6rem; background: var(--bg); border: 1px solid #414868; white-space: pre-wrap; word-break: break-all; flex: 1; }

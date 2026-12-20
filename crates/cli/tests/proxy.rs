@@ -115,6 +115,9 @@ async fn http(addr: SocketAddr, req: &str) -> String {
 async fn lookups_answer_the_page_only() {
     let addr = proxy().await;
     let get = |path: &str, origin: &str| format!("GET {path} HTTP/1.1\r\nHost: {addr}\r\nOrigin: {origin}\r\nConnection: close\r\n\r\n");
+    let hi = http(addr, &get(&format!("/hello?k={TOKEN}"), ORIGIN)).await;
+    assert!(hi.starts_with("http/1.1 200") && hi.contains(&format!("access-control-allow-origin: {ORIGIN}")) && hi.contains("\"unpipe\":"), "{hi}");
+    assert!(http(addr, &get("/hello?k=wrong", ORIGIN)).await.starts_with("http/1.1 403"));
     // localhost is never looked up (not a public name): [] without the network.
     let ok = http(addr, &get(&format!("/dns?k={TOKEN}&name=localhost"), ORIGIN)).await;
     assert!(ok.starts_with("http/1.1 200"), "{ok}");
