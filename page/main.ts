@@ -5,6 +5,7 @@ import pkg from "../package.json" with { type: "json" };
 import { runOn, type Arch } from "../src/engine.ts";
 import { buildReport, renderReport, type Report } from "../src/report.ts";
 import { forgetOld, isKept, loadMachine, machineIndex } from "./machine.ts";
+import { Monitor } from "./monitor.ts";
 import { pageNet } from "./net.ts";
 import { fromFragment, sha256, shellOf } from "./script.ts";
 
@@ -27,6 +28,7 @@ function unsupported(): string[] {
 }
 
 let report: Report | undefined;
+let monitor: Monitor | undefined;
 
 async function run(script: Uint8Array, source: string) {
   const arch = $<HTMLSelectElement>("arch").value as Arch;
@@ -47,7 +49,11 @@ async function run(script: Uint8Array, source: string) {
     const shell = shellOf(script);
     const timings: [string, number][] = [];
     let tm = performance.now();
-    const r = await runOn(machine, net, { script, shell, args: [], timeoutMs, graceMs, arch, progress: (m) => log(`${at()} · ${m}`) }, (phase) => {
+    monitor ??= new Monitor($("monitor"));
+    monitor.reset();
+    const mon = monitor;
+    const r = await runOn(machine, net, { script, shell, args: [], timeoutMs, graceMs, arch, progress: (m) => log(`${at()} · ${m}`), onSample: (s, st) => mon.push(s, st) }, (phase) => {
+      if (phase === "script") mon.mark(); // grace begins
       const now = performance.now();
       timings.push([phase, Math.round(now - tm)]);
       tm = now;
