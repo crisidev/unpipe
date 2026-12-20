@@ -34,10 +34,16 @@ async fn echo() -> SocketAddr {
 }
 
 async fn server(bytes: u64) -> (SocketAddr, PathBuf) {
-    let dir = std::env::temp_dir().join(format!("unpipe-server-test-{}-{bytes}", std::process::id()));
+    // One folder per server: tests run in parallel and each one clears its own.
+    static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("unpipe-server-test-{}-{bytes}-{n}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("site")).unwrap();
     std::fs::write(dir.join("site/index.html"), "<!DOCTYPE html>page").unwrap();
+    std::fs::create_dir_all(dir.join("files/x86_64/abc")).unwrap();
+    std::fs::write(dir.join("files/machines.json"), "{}").unwrap();
+    std::fs::write(dir.join("files/x86_64/abc/machine.img"), vec![7u8; 100_000]).unwrap();
     let cfg = Config {
         site: true,
         wisp: true,
@@ -197,4 +203,27 @@ async fn shares_reports_and_names() {
     assert_eq!((status, names.as_str()), (200, "[]"));
     let (status, page) = http(addr, "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n".into()).await;
     assert_eq!((status, page.as_str()), (200, "<!DOCTYPE html>page"));
+}
+
+async fn head(addr: SocketAddr, path: &str, extra: &str) -> String {
+    let mut s = TcpStream::connect(addr).await.unwrap();
+    s.write_all(format!("GET {path} HTTP/1.1\r\nHost: x\r\n{extra}Connection: close\r\n\r\n").as_bytes()).await.unwrap();
+    let mut out = Vec::new();
+    s.read_to_end(&mut out).await.unwrap();
+    let out = String::from_utf8_lossy(&out).to_ascii_lowercase();
+    out.split("\r\n\r\n").next().unwrap().to_string()
+}
+
+#[tokio::test]
+async fn caches_machine_files_for_good() {
+    let (addr, _) = server(1 << 20).await;
+    let img = head(addr, "/files/x86_64/abc/machine.img?kwb=3", "Range: bytes=0-65535\r\n").await;
+    assert!(img.starts_with("http/1.1 206"), "{img}");
+    assert!(img.contains("cache-control: public, max-age=31536000, immutable"), "{img}");
+    assert!(img.contains("etag: \""), "{img}");
+    let index = head(addr, "/files/machines.json", "").await;
+    assert!(index.contains("cache-control: no-cache"), "{index}");
+    let page = head(addr, "/", "").await;
+    assert!(page.contains("cache-control: no-cache") && page.contains("cross-origin-embedder-policy: require-corp"), "{page}");
+    assert!(head(addr, "/files/x86_64/nope.img", "").await.starts_with("http/1.1 404"));
 }

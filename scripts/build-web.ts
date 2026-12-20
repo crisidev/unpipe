@@ -6,6 +6,7 @@
 // Usage: node scripts/build-web.ts [arch…]   (default: every architecture)
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
+import { createReadStream } from "node:fs";
 import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -30,10 +31,23 @@ await mkdir(FILES, { recursive: true });
 // A copy that shares blocks where the file system can, and keeps holes (a machine disk is 4 GiB, mostly holes).
 const cp = (from: string, to: string) => exec("cp", ["--sparse=always", "--reflink=auto", from, to]);
 
+/** sha256 of a file, read as a stream (a machine disk is 4 GiB of mostly holes). */
+const fileSha = (path: string) =>
+  new Promise<string>((ok, fail) => {
+    const h = createHash("sha256");
+    createReadStream(path, { highWaterMark: 1 << 22 }).on("data", (b) => h.update(b)).on("error", fail).on("end", () => ok(h.digest("hex")));
+  });
+
 const index: { kernel: string; machines: Record<string, unknown> } = { kernel: "", machines: {} };
 for (const arch of arches) {
   const m = await machineFiles(arch, log);
-  const dir = join(FILES, arch, m.key);
+  // The server keeps everything under /files/ cached for good, so a machine's
+  // folder is named by its bytes, not by the cache key that built it: a
+  // rebuild from the same inputs (another host, a wiped cache) writes a new
+  // snapshot, and a returning visitor must not pair a kept one with new disks.
+  const sums = await Promise.all([m.img, m.snap, m.state].map(fileSha));
+  const id = createHash("sha256").update([m.distroSha256, ...sums].join("\n")).digest("hex").slice(0, 16);
+  const dir = join(FILES, arch, id);
   await mkdir(dir, { recursive: true });
   await cp(m.img, join(dir, "machine.img"));
   await cp(m.snap, join(dir, "machine.snap"));
@@ -41,7 +55,7 @@ for (const arch of arches) {
   await writeFile(join(dir, "machine.snap.gz"), gzipSync(snap, { level: 9 }));
   await cp(m.state, join(dir, "machine.state"));
   await cp(m.distro, join(dir, "distro.img"));
-  index.machines[arch] = { key: m.key, path: `/files/${arch}/${m.key}/`, image: m.imageId, upper: m.upper, distroSha256: m.distroSha256, snapBytes: snap.length };
+  index.machines[arch] = { key: m.key, path: `/files/${arch}/${id}/`, image: m.imageId, upper: m.upper, distroSha256: m.distroSha256, snapBytes: snap.length };
   if (!index.kernel) {
     const k = await readFile(m.kernel);
     const name = `unkernel-${createHash("sha256").update(k).digest("hex").slice(0, 16)}.wasm`;
@@ -50,7 +64,7 @@ for (const arch of arches) {
     await writeFile(join(FILES, `${name}.gz`), gzipSync(k, { level: 9 }));
     index.kernel = `/files/${name}`;
   }
-  log(`${arch}: machine ${m.key}`);
+  log(`${arch}: machine ${id} (key ${m.key})`);
 }
 await writeFile(join(FILES, "machines.json"), JSON.stringify(index, null, 2) + "\n");
 

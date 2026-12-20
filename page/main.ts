@@ -4,7 +4,7 @@
 import pkg from "../package.json" with { type: "json" };
 import { runOn, type Arch } from "../src/engine.ts";
 import { buildReport, renderReport, type Report } from "../src/report.ts";
-import { loadMachine, machineIndex } from "./machine.ts";
+import { forgetOld, isKept, loadMachine, machineIndex } from "./machine.ts";
 import { pageNet } from "./net.ts";
 import { fromFragment, sha256, shellOf } from "./script.ts";
 
@@ -95,6 +95,12 @@ async function main() {
     return;
   }
   const index = await machineIndex().catch(() => null);
+  if (index) {
+    void forgetOld(index);
+    const arch = (new URLSearchParams(location.search).get("arch") ?? "x86_64") as Arch;
+    const k = index.machines[arch];
+    $("progress").textContent = (await isKept(index, arch)) ? "machine cached" : k ? `first run downloads ~${Math.round((k.snapBytes / 7 + 5e6) / 1e6)} MB` : "";
+  }
   for (const opt of [...$<HTMLSelectElement>("arch").options]) opt.disabled = !index?.machines[opt.value as Arch];
   const params = new URLSearchParams(location.search);
   const want = params.get("arch");

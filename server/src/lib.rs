@@ -16,9 +16,11 @@ use std::net::{IpAddr, SocketAddr};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use axum::extract::{ConnectInfo, DefaultBodyLimit, Path, Query, State, WebSocketUpgrade};
+use axum::extract::{ConnectInfo, DefaultBodyLimit, Path, Query, Request, State, WebSocketUpgrade};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use axum::middleware::{self, Next};
+use sha2::{Digest, Sha256};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
@@ -119,6 +121,38 @@ async fn shared(State(app): State<Arc<App>>, Path(id): Path<String>) -> Response
     app.reports.get(&id).await
 }
 
+/// The machine files are named by what they hold (the kernel by its hash, a
+/// machine's folder by its files' hashes, scripts/build-web.ts): cached for
+/// good, and the path is their ETag. Chrome caches range responses (the disks'
+/// blocks) only under a strong validator, and a fresh Last-Modified is not one.
+/// machines.json, which names the current ones, is always asked again.
+async fn files_cache(req: Request, next: Next) -> Response {
+    let path = req.uri().path().to_owned();
+    let index = path.ends_with("/machines.json") || path == "machines.json";
+    let mut res = next.run(req).await;
+    if res.status().is_success() || res.status() == StatusCode::NOT_MODIFIED {
+        let v = if index { "no-cache" } else { "public, max-age=31536000, immutable" };
+        res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static(v));
+        if !index {
+            // The gzipped kernel is another representation: another tag.
+            let gz = res.headers().get(header::CONTENT_ENCODING).is_some();
+            let tag = format!("\"{}{}\"", &hex::encode(Sha256::digest(path.as_bytes()))[..32], if gz { "-gz" } else { "" });
+            if let Ok(v) = HeaderValue::from_str(&tag) {
+                res.headers_mut().insert(header::ETAG, v);
+            }
+        }
+    }
+    res
+}
+
+/// The page and the SDK keep their names across builds: always asked again
+/// (a 304 when unchanged).
+async fn site_cache(req: Request, next: Next) -> Response {
+    let mut res = next.run(req).await;
+    res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+    res
+}
+
 /// Headers on every response: cross-origin isolation (SharedArrayBuffer, which
 /// the kernel needs), and a page that loads nothing from anywhere else.
 fn hardened(router: Router) -> Router {
@@ -165,8 +199,8 @@ pub fn router(cfg: Config) -> Router {
             .route("/api/reports", post(share).layer(DefaultBodyLimit::max(reports::MAX_SHARE)))
             .route("/api/reports/{id}", get(shared))
             .route_service("/r/{id}", ServeFile::new(cfg.site_dir.join("shared.html")))
-            .nest_service("/files", ServeDir::new(cfg.files_dir).precompressed_gzip())
-            .fallback_service(ServeDir::new(cfg.site_dir).append_index_html_on_directories(true));
+            .nest_service("/files", Router::new().fallback_service(ServeDir::new(cfg.files_dir).precompressed_gzip()).layer(middleware::from_fn(files_cache)))
+            .fallback_service(Router::new().fallback_service(ServeDir::new(cfg.site_dir).append_index_html_on_directories(true)).layer(middleware::from_fn(site_cache)));
     }
     hardened(router.with_state(app))
 }
