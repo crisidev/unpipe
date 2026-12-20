@@ -5,7 +5,9 @@
 //! - wisp: the guest's network (/wisp/) and the page's lookups (/api/dns),
 //!   run where its egress is a VPN, never the home address.
 //!
-//! UNPIPE_ROLE=all serves both (development).
+//! UNPIPE_ROLE=all serves both. The proxy is off unless UNPIPE_WISP=on: by
+//! default a page's guest has no network here, and the page offers the CLI,
+//! whose own proxy uses its user's connection. /api/config tells the page.
 
 pub mod reports;
 
@@ -43,6 +45,8 @@ struct App {
     /// Proxies in front that append to X-Forwarded-For (UNPIPE_PROXY_HOPS):
     /// the client is the address that many from its end; 0: the peer.
     proxy_hops: usize,
+    /// /wisp/ carries the guest's network (Config::network).
+    network: bool,
 }
 
 impl App {
@@ -117,6 +121,12 @@ fn wisp_messages(socket: WebSocket) -> (impl futures_util::Sink<axum::body::Byte
     (sink.with(|b| future::ready(Ok::<_, axum::Error>(Message::Binary(b)))), source)
 }
 
+/// What the page needs to know of this deployment: whether /wisp/ carries
+/// the guest's network (served here or by a wisp-role server beside it).
+async fn config(State(app): State<Arc<App>>) -> Response {
+    ([(header::CACHE_CONTROL, "no-cache")], Json(serde_json::json!({ "wisp": app.network }))).into_response()
+}
+
 #[derive(Deserialize)]
 struct DnsQuery {
     name: String,
@@ -183,8 +193,13 @@ fn hardened(router: Router) -> Router {
 }
 
 pub struct Config {
+    /// Serve the page, its files and shared reports.
     pub site: bool,
+    /// Serve the proxy (/wisp/, /api/dns).
     pub wisp: bool,
+    /// The page's guest has a network at /wisp/ (UNPIPE_WISP=on), whether
+    /// this server serves it or a wisp-role one beside it does.
+    pub network: bool,
     /// The page (index.html, shared.html, its scripts).
     pub site_dir: PathBuf,
     /// The machine files the page boots, under /files/.
@@ -205,6 +220,7 @@ pub fn router(cfg: Config) -> Router {
         reports: Reports::new(cfg.reports_dir),
         sessions: Mutex::new(HashMap::new()),
         proxy_hops: cfg.proxy_hops,
+        network: cfg.network,
     });
     let mut router = Router::new().route("/healthz", get(|| async { "ok" }));
     if cfg.wisp {
@@ -212,6 +228,7 @@ pub fn router(cfg: Config) -> Router {
     }
     if cfg.site {
         router = router
+            .route("/api/config", get(config))
             .route("/api/reports", post(share).layer(DefaultBodyLimit::max(reports::MAX_SHARE)))
             .route("/api/reports/{id}", get(shared))
             .route_service("/r/{id}", ServeFile::new(cfg.site_dir.join("shared.html")))

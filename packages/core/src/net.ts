@@ -41,7 +41,8 @@ export interface Connection {
   mismatch?: boolean;
 }
 
-export type Refusal = "private address" | "reserved address" | "smtp" | "no address";
+/** Why a connection was not made; "offline": the run has no network at all. */
+export type Refusal = "private address" | "reserved address" | "smtp" | "no address" | "offline";
 
 /**
  * Why an address is never dialled, or undefined for a public IPv4 address.
@@ -82,11 +83,25 @@ export interface Net {
   close(): void;
 }
 
+/** No network: every lookup fails, and nothing is ever dialled (createNet's offline refuses first). */
+export function offlineBackend(): NetBackend {
+  return {
+    connect() {
+      throw new Error("offline");
+    },
+    lookup: async (name) => {
+      throw Object.assign(new Error(`${name}: offline`), { code: "ENOTFOUND" });
+    },
+  };
+}
+
 /**
  * The guest's network over `inner` (the host's own, or Wisp in the page),
- * logged, with what `refused` names refused.
+ * logged, with what `refused` names refused. `offline`: a run without
+ * network (offlineBackend), where every connection is refused, as "offline"
+ * unless the address would be refused anyway.
  */
-export function createNet(inner: NetBackend, refusedAddress: (ip: string) => Refusal | undefined = blockedAddress): Net {
+export function createNet(inner: NetBackend, refusedAddress: (ip: string) => Refusal | undefined = blockedAddress, opts: { offline?: boolean } = {}): Net {
   const lookups: Lookup[] = [];
   const connections: Connection[] = [];
   const bytes = { rx: 0, tx: 0 };
@@ -126,6 +141,7 @@ export function createNet(inner: NetBackend, refusedAddress: (ip: string) => Ref
   /** The verdict and, when allowed, the address to dial. */
   const decide = async (c: NetPolicyInfo, sniffed: string | undefined): Promise<{ reason?: Refusal; dial?: string; resolved?: string }> => {
     if (c.transport === "tcp" && c.port === SMTP_PORT) return { reason: "smtp" };
+    if (opts.offline) return { reason: refusedAddress(c.host) ?? "offline" };
     let dial = c.host;
     if (sniffed) {
       // A sniffed name is dialled by name, not by the guest's address:

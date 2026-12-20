@@ -6,7 +6,7 @@ import { runOn, type Arch } from "../../core/src/engine.ts";
 import { buildReport, renderReport, type Report } from "../../core/src/report.ts";
 import { forgetOld, isKept, loadMachine, machineIndex } from "./machine.ts";
 import { Monitor } from "./monitor.ts";
-import { pageNet } from "./net.ts";
+import { pageNet, serverHasNetwork } from "./net.ts";
 import { fromFragment, sha256, shellOf } from "./script.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -45,7 +45,9 @@ async function run(script: Uint8Array, source: string) {
       $("progress").textContent = `machine ${(got / 1e6).toFixed(1)} / ${(total / 1e6).toFixed(1)} MB`;
     });
     $("progress").textContent = "";
-    const net = pageNet((m) => log(m));
+    const network = await serverHasNetwork();
+    if (!network) log("· no network: this server gives runs none (connections are recorded and refused)");
+    const net = pageNet(network, (m) => log(m));
     const shell = shellOf(script);
     const timings: [string, number][] = [];
     let tm = performance.now();

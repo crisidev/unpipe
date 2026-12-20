@@ -34,6 +34,10 @@ async fn echo() -> SocketAddr {
 }
 
 async fn server(bytes: u64) -> (SocketAddr, PathBuf) {
+    server_with(bytes, true).await
+}
+
+async fn server_with(bytes: u64, wisp: bool) -> (SocketAddr, PathBuf) {
     // One folder per server: tests run in parallel and each one clears its own.
     static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -46,7 +50,8 @@ async fn server(bytes: u64) -> (SocketAddr, PathBuf) {
     std::fs::write(dir.join("files/x86_64/abc/machine.img"), vec![7u8; 100_000]).unwrap();
     let cfg = Config {
         site: true,
-        wisp: true,
+        wisp,
+        network: wisp,
         site_dir: dir.join("site"),
         files_dir: dir.join("files"),
         reports_dir: dir.join("reports"),
@@ -227,4 +232,20 @@ async fn caches_machine_files_for_good() {
     let page = head(addr, "/", "").await;
     assert!(page.contains("cache-control: no-cache") && page.contains("cross-origin-embedder-policy: require-corp"), "{page}");
     assert!(head(addr, "/files/x86_64/nope.img", "").await.starts_with("http/1.1 404"));
+}
+
+#[tokio::test]
+async fn the_proxy_is_off_unless_asked_for() {
+    let get = |path: &str| format!("GET {path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n");
+    let (off, _) = server_with(1 << 20, false).await;
+    assert_eq!(http(off, get("/api/config")).await, (200, r#"{"wisp":false}"#.to_string()));
+    assert_eq!(http(off, get("/api/dns?name=example.com")).await.0, 404);
+    let upgrade = "GET /wisp/ HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n";
+    let mut s = TcpStream::connect(off).await.unwrap();
+    s.write_all(upgrade.as_bytes()).await.unwrap();
+    let mut status = [0u8; 12];
+    s.read_exact(&mut status).await.unwrap();
+    assert_ne!(&status[9..12], b"101", "no WebSocket at /wisp/ when the proxy is off");
+    let (on, _) = server_with(1 << 20, true).await;
+    assert_eq!(http(on, get("/api/config")).await, (200, r#"{"wisp":true}"#.to_string()));
 }

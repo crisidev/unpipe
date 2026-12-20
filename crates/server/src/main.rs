@@ -27,6 +27,17 @@ async fn main() {
         "wisp" => (false, true),
         r => panic!("UNPIPE_ROLE must be all, site or wisp, not {r}"),
     };
+    // The proxy is off unless asked for: UNPIPE_WISP=on serves it (role all
+    // or wisp), or tells the page a wisp-role server serves it (role site).
+    let network = match env("UNPIPE_WISP").as_deref().unwrap_or("off") {
+        "on" => true,
+        "off" => false,
+        other => panic!("UNPIPE_WISP: on or off, not {other}"),
+    };
+    if wisp_role && !site_role && !network {
+        panic!("UNPIPE_ROLE=wisp serves only the proxy, which is off: set UNPIPE_WISP=on");
+    }
+    let wisp_role = wisp_role && network;
     let listen: SocketAddr = env("UNPIPE_LISTEN").unwrap_or_else(|| "0.0.0.0:8080".into()).parse().expect("UNPIPE_LISTEN");
     let refuse: Vec<Cidr> = env("UNPIPE_REFUSE")
         .unwrap_or_default()
@@ -51,6 +62,7 @@ async fn main() {
     let cfg = Config {
         site: site_role,
         wisp: wisp_role,
+        network,
         site_dir: PathBuf::from(env("UNPIPE_SITE").unwrap_or_else(|| "site".into())),
         files_dir: PathBuf::from(env("UNPIPE_FILES").unwrap_or_else(|| "files".into())),
         reports_dir: PathBuf::from(env("UNPIPE_REPORTS").unwrap_or_else(|| "reports".into())),
@@ -68,7 +80,7 @@ async fn main() {
     };
     let router = router(cfg);
     let listener = tokio::net::TcpListener::bind(listen).await.expect("bind");
-    info!(%listen, role, "listening");
+    info!(%listen, role, wisp = network, "listening");
     axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>())
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;
