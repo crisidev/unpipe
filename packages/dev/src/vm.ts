@@ -62,8 +62,8 @@ const kernel = (): { kernel: string } => ({ kernel: fromShell("UNPIPE_KERNEL", "
 /** The stock image an architecture's own image is made from (ensureImage). */
 async function stockDistro(arch: Arch): Promise<{ name: string; image: string; upper: string }> {
   // The names are the ones the images give themselves (/usr/lib/kw-distro).
-  if (arch === "arm64") return { name: "debian", image: fromShell("UNPIPE_IMAGE_ARM64", "arm64 distro image", "image-arm64"), upper: upperDir("debian") };
-  return { name: "debianamd64", image: fromShell("UNPIPE_IMAGE_X86_64", "x86-64 distro image", "image-x86_64"), upper: upperDir("debianamd64") };
+  if (arch === "arm64") return { name: "debianarm64", image: fromShell("UNPIPE_IMAGE_ARM64", "arm64 distro image", "image-arm64"), upper: upperDir("debianarm64") };
+  return { name: "debianamd64", image: fromShell("UNPIPE_IMAGE_AMD64", "x86-64 distro image", "image-amd64"), upper: upperDir("debianamd64") };
 }
 
 /** How long systemd may take to finish booting. */

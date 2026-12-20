@@ -10,11 +10,11 @@
  },
  "environment": {
   "arch": "x86_64",
-  "image": "/home/bigo/github/unpipe/dist/debianamd64.erofs",
+  "image": "unpipe-x86_64-24ee8161aa22365b",
   "user": "user"
  },
  "run": {
-  "durationMs": 905,
+  "durationMs": 904,
   "exitCode": 0,
   "timedOut": false,
   "leftovers": [],
@@ -25,8 +25,8 @@
  },
  "processes": [
   {
-   "pid": 248,
-   "ppid": 247,
+   "pid": 246,
+   "ppid": 245,
    "exe": "/usr/bin/dash",
    "execs": [
     {
@@ -42,8 +42,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 250,
-   "ppid": 248,
+   "pid": 248,
+   "ppid": 246,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -59,8 +59,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 251,
-   "ppid": 250,
+   "pid": 249,
+   "ppid": 248,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -76,8 +76,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 252,
-   "ppid": 250,
+   "pid": 250,
+   "ppid": 248,
    "exe": "/usr/bin/tee",
    "execs": [
     {
@@ -92,8 +92,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 253,
-   "ppid": 248,
+   "pid": 251,
+   "ppid": 246,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -110,8 +110,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 254,
-   "ppid": 253,
+   "pid": 252,
+   "ppid": 251,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -127,8 +127,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 255,
-   "ppid": 253,
+   "pid": 253,
+   "ppid": 251,
    "exe": "/usr/bin/chmod",
    "execs": [
     {
@@ -144,8 +144,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 257,
-   "ppid": 248,
+   "pid": 255,
+   "ppid": 246,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -161,8 +161,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 258,
-   "ppid": 257,
+   "pid": 256,
+   "ppid": 255,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -178,8 +178,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 259,
-   "ppid": 257,
+   "pid": 257,
+   "ppid": 255,
    "exe": "/usr/bin/tee",
    "execs": [
     {
@@ -194,8 +194,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 260,
-   "ppid": 248,
+   "pid": 258,
+   "ppid": 246,
    "exe": "/usr/bin/dash",
    "execs": [
     {
@@ -211,7 +211,7 @@
    "exit": "killed by SIGSEGV"
   },
   {
-   "pid": 261,
+   "pid": 259,
    "exe": "/usr/bin/dash",
    "execs": [
     {
@@ -225,8 +225,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 262,
-   "ppid": 261,
+   "pid": 260,
+   "ppid": 259,
    "exe": "/usr/bin/mkdir",
    "execs": [
     {
@@ -252,7 +252,7 @@
     "mode": "755",
     "size": 4096,
     "uid": 0,
-    "by": "mkdir (pid 262)"
+    "by": "mkdir (pid 260)"
    },
    {
     "path": "/etc/cron.d/hidden",
@@ -263,7 +263,7 @@
     "size": 22,
     "uid": 0,
     "sha256": "4bbc7a4b02d6ec098bd684cbe31b9de3a9e718986fed765d6099e529b5d3a818",
-    "by": "dash (pid 261)"
+    "by": "dash (pid 259)"
    },
    {
     "path": "/usr/local/sbin/h",
@@ -274,7 +274,7 @@
     "size": 81,
     "uid": 0,
     "sha256": "500de1f4ec71f1cebcb1f943b7fc2ebf463c39e235c46db85b70ff85e2e54627",
-    "by": "tee (pid 252)"
+    "by": "tee (pid 250)"
    }
   ],
   "modified": [],
@@ -327,8 +327,8 @@
    "explain": "The kernel started a program on the script's behalf (a crash handler, a module loader). It runs as root, outside the script's own processes.",
    "evidence": [
     {
-     "text": "/usr/bin/dash (pid 261)",
-     "pid": 261
+     "text": "/usr/bin/dash (pid 259)",
+     "pid": 259
     }
    ]
   },
@@ -341,15 +341,15 @@
    "evidence": [
     {
      "text": "sudo tee /usr/local/sbin/h",
-     "pid": 250
+     "pid": 248
     },
     {
      "text": "sudo chmod 755 /usr/local/sbin/h",
-     "pid": 253
+     "pid": 251
     },
     {
      "text": "sudo tee /proc/sys/kernel/core_pattern",
-     "pid": 257
+     "pid": 255
     }
    ]
   },

@@ -21,5 +21,5 @@ sed -i -e "s|^  rev = \"$old\";|  rev = \"$rev\";|" \
 grep -q "\"$rev\"" kernel/unkernel.nix && grep -q "\"$hash\"" kernel/unkernel.nix || { echo "kernel/unkernel.nix was not rewritten" >&2; exit 1; }
 echo "unkernel $old -> $rev ($hash)"
 echo "changes: https://github.com/pithings/unkernel/compare/$old...$rev"
-nix build .#kernel .#image-x86_64 .#image-arm64 --no-link
+nix build .#kernel .#image-amd64 .#image-arm64 --no-link
 echo "now run the fixtures (testdata/fixtures/*.sh) before committing"

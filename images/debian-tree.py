@@ -1,17 +1,19 @@
-# The debianamd64 distro image's tree, as a tar for mkfs.erofs --tar=f
-# (images/debian-x86_64.nix): debian:trixie-slim's amd64 layer, every member as
+# A distro image's tree, as a tar for mkfs.erofs --tar=f (images/debian.nix):
+# debian:trixie-slim's layer for one architecture, every member as
 # it is (owners, modes) but Docker Hub's policy-rc.d, plus what unkernel's
 # Debian image has that a boot needs: kw-init as /sbin/init,
 # /usr/lib/kw-distro and kw-image, the user "user" (uid 1000; sudo without a
 # password once the base installs sudo), and a host name. The base setup
 # (packages/core/src/guest.ts) installs the rest.
 #
-#   python3 -I debian-x86_64-tree.py ARCHIVE KW-INIT SUDOERS IMAGE-ID OUT
+#   python3 -I debian-tree.py ARCHIVE KW-INIT SUDOERS DISTRO IMAGE-ID OUT
+#
+# DISTRO is the name the image gives itself (/usr/lib/kw-distro).
 #
 # ARCHIVE is a docker archive of one layer (dockerTools.pullImage).
 import io, json, sys, tarfile
 
-archive, kwinit, sudoers, image_id, out = sys.argv[1:6]
+archive, kwinit, sudoers, distro, image_id, out = sys.argv[1:7]
 EPOCH = 1765411006  # fixed: the same tree every time
 outer = tarfile.open(archive)
 (manifest,) = json.load(outer.extractfile("manifest.json"))
@@ -72,7 +74,7 @@ if "etc/hosts" not in seen:  # docker supplies it at run time; a machine needs i
 add("home/user", kind=tarfile.DIRTYPE, mode=0o700, uid=1000, gid=1000)
 for rel, data, mode in skel:
     add(f"home/user/{rel}", data, mode=mode, uid=1000, gid=1000)
-add("usr/lib/kw-distro", b"debianamd64\n")
+add("usr/lib/kw-distro", f"{distro}\n".encode())
 add("usr/lib/kw-image", f"{image_id}\n".encode())
 add("usr/local/sbin/kw-init", open(kwinit, "rb").read(), mode=0o755)
 add("usr/sbin/init", kind=tarfile.SYMTYPE, mode=0o777, link="/usr/local/sbin/kw-init")

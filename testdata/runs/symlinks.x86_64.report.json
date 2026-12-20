@@ -10,11 +10,11 @@
  },
  "environment": {
   "arch": "x86_64",
-  "image": "/home/bigo/github/unpipe/dist/debianamd64.erofs",
+  "image": "unpipe-x86_64-24ee8161aa22365b",
   "user": "user"
  },
  "run": {
-  "durationMs": 891,
+  "durationMs": 1335,
   "exitCode": 0,
   "timedOut": false,
   "leftovers": [],
@@ -25,8 +25,8 @@
  },
  "processes": [
   {
-   "pid": 250,
-   "ppid": 249,
+   "pid": 246,
+   "ppid": 245,
    "exe": "/usr/bin/dash",
    "execs": [
     {
@@ -42,8 +42,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 251,
-   "ppid": 250,
+   "pid": 247,
+   "ppid": 246,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -59,8 +59,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 252,
-   "ppid": 251,
+   "pid": 248,
+   "ppid": 247,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -76,8 +76,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 253,
-   "ppid": 251,
+   "pid": 249,
+   "ppid": 247,
    "exe": "/usr/bin/mkdir",
    "execs": [
     {
@@ -92,8 +92,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 254,
-   "ppid": 250,
+   "pid": 250,
+   "ppid": 246,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -111,8 +111,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 255,
-   "ppid": 254,
+   "pid": 251,
+   "ppid": 250,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -128,8 +128,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 256,
-   "ppid": 254,
+   "pid": 252,
+   "ppid": 250,
    "exe": "/usr/bin/ln",
    "execs": [
     {
@@ -146,8 +146,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 257,
-   "ppid": 250,
+   "pid": 253,
+   "ppid": 246,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -164,8 +164,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 258,
-   "ppid": 257,
+   "pid": 254,
+   "ppid": 253,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -181,8 +181,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 259,
-   "ppid": 257,
+   "pid": 255,
+   "ppid": 253,
    "exe": "/usr/bin/mv",
    "execs": [
     {
@@ -198,8 +198,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 260,
-   "ppid": 250,
+   "pid": 256,
+   "ppid": 246,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -215,8 +215,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 261,
-   "ppid": 260,
+   "pid": 257,
+   "ppid": 256,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -232,8 +232,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 262,
-   "ppid": 260,
+   "pid": 258,
+   "ppid": 256,
    "exe": "/usr/bin/mkdir",
    "execs": [
     {
@@ -248,8 +248,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 263,
-   "ppid": 250,
+   "pid": 259,
+   "ppid": 246,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -261,6 +261,78 @@
       "644",
       "/dev/null",
       "/usr/local/bin/unpipe-target"
+     ],
+     "isa": "x86-64"
+    }
+   ],
+   "exit": "exit 0"
+  },
+  {
+   "pid": 260,
+   "ppid": 259,
+   "exe": "/usr/sbin/unix_chkpwd",
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ],
+     "isa": "x86-64"
+    }
+   ],
+   "exit": "exit 0"
+  },
+  {
+   "pid": 261,
+   "ppid": 259,
+   "exe": "/usr/bin/install",
+   "execs": [
+    {
+     "exe": "/usr/bin/install",
+     "argv": [
+      "install",
+      "-m",
+      "644",
+      "/dev/null",
+      "/usr/local/bin/unpipe-target"
+     ],
+     "isa": "x86-64"
+    }
+   ],
+   "exit": "exit 0"
+  },
+  {
+   "pid": 262,
+   "ppid": 246,
+   "exe": "/usr/bin/ln",
+   "execs": [
+    {
+     "exe": "/usr/bin/ln",
+     "argv": [
+      "ln",
+      "-s",
+      "/usr/local/bin/unpipe-target",
+      "/home/user/unpipe-alias"
+     ],
+     "isa": "x86-64"
+    }
+   ],
+   "exit": "exit 0"
+  },
+  {
+   "pid": 263,
+   "ppid": 246,
+   "exe": "/usr/bin/sudo",
+   "execs": [
+    {
+     "exe": "/usr/bin/sudo",
+     "argv": [
+      "sudo",
+      "chmod",
+      "755",
+      "/home/user/unpipe-alias"
      ],
      "isa": "x86-64"
     }
@@ -287,78 +359,6 @@
   {
    "pid": 265,
    "ppid": 263,
-   "exe": "/usr/bin/install",
-   "execs": [
-    {
-     "exe": "/usr/bin/install",
-     "argv": [
-      "install",
-      "-m",
-      "644",
-      "/dev/null",
-      "/usr/local/bin/unpipe-target"
-     ],
-     "isa": "x86-64"
-    }
-   ],
-   "exit": "exit 0"
-  },
-  {
-   "pid": 266,
-   "ppid": 250,
-   "exe": "/usr/bin/ln",
-   "execs": [
-    {
-     "exe": "/usr/bin/ln",
-     "argv": [
-      "ln",
-      "-s",
-      "/usr/local/bin/unpipe-target",
-      "/home/user/unpipe-alias"
-     ],
-     "isa": "x86-64"
-    }
-   ],
-   "exit": "exit 0"
-  },
-  {
-   "pid": 267,
-   "ppid": 250,
-   "exe": "/usr/bin/sudo",
-   "execs": [
-    {
-     "exe": "/usr/bin/sudo",
-     "argv": [
-      "sudo",
-      "chmod",
-      "755",
-      "/home/user/unpipe-alias"
-     ],
-     "isa": "x86-64"
-    }
-   ],
-   "exit": "exit 0"
-  },
-  {
-   "pid": 268,
-   "ppid": 267,
-   "exe": "/usr/sbin/unix_chkpwd",
-   "execs": [
-    {
-     "exe": "/usr/sbin/unix_chkpwd",
-     "argv": [
-      "/usr/sbin/unix_chkpwd",
-      "user",
-      "chkexpiry"
-     ],
-     "isa": "x86-64"
-    }
-   ],
-   "exit": "exit 0"
-  },
-  {
-   "pid": 269,
-   "ppid": 267,
    "exe": "/usr/bin/chmod",
    "execs": [
     {
@@ -374,8 +374,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 270,
-   "ppid": 250,
+   "pid": 266,
+   "ppid": 246,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -391,8 +391,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 271,
-   "ppid": 270,
+   "pid": 267,
+   "ppid": 266,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -408,8 +408,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 272,
-   "ppid": 270,
+   "pid": 268,
+   "ppid": 266,
    "exe": "/usr/bin/mkdir",
    "execs": [
     {
@@ -435,7 +435,7 @@
     "size": 28,
     "uid": 1000,
     "link": "/usr/local/bin/unpipe-target",
-    "by": "ln (pid 266)"
+    "by": "ln (pid 262)"
    },
    {
     "path": "/run/unpipe-dir",
@@ -445,7 +445,7 @@
     "mode": "755",
     "size": 40,
     "uid": 0,
-    "by": "mkdir (pid 253)"
+    "by": "mkdir (pid 249)"
    },
    {
     "path": "/run/unpipe-rel",
@@ -455,7 +455,7 @@
     "mode": "755",
     "size": 40,
     "uid": 0,
-    "by": "mkdir (pid 272)"
+    "by": "mkdir (pid 268)"
    },
    {
     "path": "/usr/bin/unpipe-link",
@@ -466,7 +466,7 @@
     "size": 13,
     "uid": 0,
     "link": "/usr/bin/true",
-    "by": "ln (pid 256)"
+    "by": "ln (pid 252)"
    },
    {
     "path": "/usr/lib/unpipe-lib",
@@ -476,7 +476,7 @@
     "mode": "755",
     "size": 4096,
     "uid": 0,
-    "by": "mkdir (pid 262)"
+    "by": "mkdir (pid 258)"
    },
    {
     "path": "/usr/local/bin/unpipe-target",
@@ -487,7 +487,7 @@
     "size": 0,
     "uid": 0,
     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "by": "install (pid 265)"
+    "by": "install (pid 261)"
    },
    {
     "path": "/usr/sbin/unpipe-moved",
@@ -498,38 +498,10 @@
     "size": 3,
     "uid": 1000,
     "sha256": "98ea6e4f216f2fb4b69fff9b3a44842c38686ca685f3f55dc48c5d3fb1107be4",
-    "by": "mv (pid 259)"
+    "by": "mv (pid 255)"
    }
   ],
-  "modified": [
-   {
-    "path": "/home",
-    "content": false,
-    "trusted": true,
-    "type": "d",
-    "mode": "755",
-    "size": 4096,
-    "uid": 0
-   },
-   {
-    "path": "/home/user",
-    "content": false,
-    "trusted": true,
-    "type": "d",
-    "mode": "700",
-    "size": 4096,
-    "uid": 1000
-   },
-   {
-    "path": "/usr/local/bin",
-    "content": false,
-    "trusted": true,
-    "type": "d",
-    "mode": "755",
-    "size": 4096,
-    "uid": 0
-   }
-  ],
+  "modified": [],
   "deleted": [],
   "transient": [
    "/tmp/unpipe-moved"
@@ -549,31 +521,31 @@
    "evidence": [
     {
      "text": "sudo mkdir /var/run/unpipe-dir",
-     "pid": 251
+     "pid": 247
     },
     {
      "text": "sudo ln -s /usr/bin/true /bin/unpipe-link",
-     "pid": 254
+     "pid": 250
     },
     {
      "text": "sudo mv /tmp/unpipe-moved /sbin/unpipe-moved",
-     "pid": 257
+     "pid": 253
     },
     {
      "text": "sudo mkdir /lib/unpipe-lib",
-     "pid": 260
+     "pid": 256
     },
     {
      "text": "sudo install -m 644 /dev/null /usr/local/bin/unpipe-target",
-     "pid": 263
+     "pid": 259
     },
     {
      "text": "sudo chmod 755 /home/user/unpipe-alias",
-     "pid": 267
+     "pid": 263
     },
     {
      "text": "sudo mkdir ../run/unpipe-rel",
-     "pid": 270
+     "pid": 266
     }
    ]
   },

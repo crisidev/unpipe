@@ -94,25 +94,14 @@ const TIMERS = ["apt-daily.timer", "apt-daily-upgrade.timer", "dpkg-db-backup.ti
 /** Guest shell, as root on the base disk: install and switch to systemd. */
 export const BASE_SETUP = `set -e
 export DEBIAN_FRONTEND=noninteractive
-# unkernel's conveniences in its Debian image that change what a script
-# does, so a script meets stock Debian on either base: a docker wrapper
-# ahead of /usr/bin/docker (it writes its own daemon.json and starts dockerd
-# with its runtime), apt without recommends, and an interactive shell's
-# installer of missing commands.
-rm -f /usr/local/bin/docker /usr/local/libexec/kw-docker-runtime /etc/apt/apt.conf.d/90kw /etc/profile.d/kw-apt.sh
 apt-get -qq update
-# What unkernel's Debian image has and a slim one (debianamd64,
-# images/debian-x86_64.nix) lacks, so both bases are alike (dbus is new on both).
+# What a slim image (images/debian.nix) lacks and scripts take for granted.
 apt-get -qq install -y --no-install-recommends sudo curl wget ca-certificates procps iproute2 xz-utils zstd unzip less libatomic1 dbus-daemon >/dev/null
 grep -l '^Package: systemd-sysv' /etc/apt/preferences.d/* | xargs -r rm -f
 apt-get -qq install -y --no-install-recommends systemd systemd-sysv kmod >/dev/null
 apt-get -qq clean
 cp -p /usr/local/sbin/kw-init /usr/local/sbin/kw-init.sysv
 install -m 755 /run/unpipe-base/kw-init /usr/local/sbin/kw-init
-# unkernel's halt, poweroff and reboot ask its own init (SIGUSR1 to PID 1)
-# and shadow systemd's: a script's poweroff must do what it would on a
-# real machine.
-rm -f /usr/local/sbin/halt /usr/local/sbin/poweroff /usr/local/sbin/reboot
 install -m 644 /run/unpipe-base/kw-net.service /run/unpipe-base/kwtty.service /etc/systemd/system/
 install -d /etc/systemd/journald.conf.d
 install -m 644 /run/unpipe-base/journald.conf /etc/systemd/journald.conf.d/unpipe.conf

@@ -10,11 +10,11 @@
  },
  "environment": {
   "arch": "aarch64",
-  "image": "debian-13.7-f690ed220a14dcec",
+  "image": "unpipe-arm64-bd30c7e35037261b",
   "user": "user"
  },
  "run": {
-  "durationMs": 1445,
+  "durationMs": 1946,
   "exitCode": 0,
   "timedOut": false,
   "leftovers": [],
@@ -25,8 +25,8 @@
  },
  "processes": [
   {
-   "pid": 252,
-   "ppid": 251,
+   "pid": 247,
+   "ppid": 246,
    "exe": "/usr/bin/dash",
    "execs": [
     {
@@ -41,8 +41,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 253,
-   "ppid": 252,
+   "pid": 248,
+   "ppid": 247,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -58,8 +58,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 254,
-   "ppid": 253,
+   "pid": 249,
+   "ppid": 248,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -74,8 +74,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 255,
-   "ppid": 253,
+   "pid": 250,
+   "ppid": 248,
    "exe": "/usr/bin/mkdir",
    "execs": [
     {
@@ -90,8 +90,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 256,
-   "ppid": 252,
+   "pid": 251,
+   "ppid": 247,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -109,8 +109,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 257,
-   "ppid": 256,
+   "pid": 252,
+   "ppid": 251,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -125,8 +125,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 258,
-   "ppid": 256,
+   "pid": 253,
+   "ppid": 251,
    "exe": "/usr/bin/mount",
    "execs": [
     {
@@ -143,8 +143,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 260,
-   "ppid": 252,
+   "pid": 255,
+   "ppid": 247,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -159,8 +159,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 261,
-   "ppid": 260,
+   "pid": 256,
+   "ppid": 255,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -175,8 +175,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 262,
-   "ppid": 260,
+   "pid": 257,
+   "ppid": 255,
    "exe": "/usr/bin/tee",
    "execs": [
     {
@@ -190,8 +190,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 263,
-   "ppid": 252,
+   "pid": 258,
+   "ppid": 247,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -207,8 +207,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 264,
-   "ppid": 263,
+   "pid": 259,
+   "ppid": 258,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -223,8 +223,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 265,
-   "ppid": 263,
+   "pid": 260,
+   "ppid": 258,
    "exe": "/usr/bin/chmod",
    "execs": [
     {
@@ -239,8 +239,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 267,
-   "ppid": 252,
+   "pid": 262,
+   "ppid": 247,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -255,8 +255,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 268,
-   "ppid": 267,
+   "pid": 263,
+   "ppid": 262,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -271,8 +271,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 269,
-   "ppid": 267,
+   "pid": 264,
+   "ppid": 262,
    "exe": "/usr/bin/tee",
    "execs": [
     {
@@ -286,8 +286,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 270,
-   "ppid": 252,
+   "pid": 265,
+   "ppid": 247,
    "exe": "/usr/bin/dash",
    "execs": [
     {
@@ -302,7 +302,7 @@
    "exit": "killed by SIGSEGV"
   },
   {
-   "pid": 271,
+   "pid": 266,
    "exe": "/usr/bin/dash",
    "execs": [
     {
@@ -315,8 +315,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 272,
-   "ppid": 252,
+   "pid": 267,
+   "ppid": 247,
    "exe": "/usr/bin/sleep",
    "execs": [
     {
@@ -330,8 +330,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 273,
-   "ppid": 252,
+   "pid": 268,
+   "ppid": 247,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -347,8 +347,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 274,
-   "ppid": 273,
+   "pid": 269,
+   "ppid": 268,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -363,8 +363,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 275,
-   "ppid": 273,
+   "pid": 270,
+   "ppid": 268,
    "exe": "/usr/bin/chmod",
    "execs": [
     {
@@ -379,8 +379,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 276,
-   "ppid": 252,
+   "pid": 271,
+   "ppid": 247,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -396,8 +396,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 277,
-   "ppid": 276,
+   "pid": 272,
+   "ppid": 271,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -412,8 +412,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 278,
-   "ppid": 276,
+   "pid": 273,
+   "ppid": 271,
    "exe": "/usr/bin/mkdir",
    "execs": [
     {
@@ -428,8 +428,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 279,
-   "ppid": 252,
+   "pid": 274,
+   "ppid": 247,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -447,8 +447,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 280,
-   "ppid": 279,
+   "pid": 275,
+   "ppid": 274,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -463,8 +463,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 281,
-   "ppid": 279,
+   "pid": 276,
+   "ppid": 274,
    "exe": "/usr/bin/mount",
    "execs": [
     {
@@ -481,8 +481,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 283,
-   "ppid": 252,
+   "pid": 278,
+   "ppid": 247,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -497,8 +497,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 284,
-   "ppid": 283,
+   "pid": 279,
+   "ppid": 278,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -513,8 +513,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 285,
-   "ppid": 283,
+   "pid": 280,
+   "ppid": 278,
    "exe": "/usr/bin/tee",
    "execs": [
     {
@@ -528,8 +528,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 287,
-   "ppid": 252,
+   "pid": 282,
+   "ppid": 247,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -544,8 +544,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 288,
-   "ppid": 287,
+   "pid": 283,
+   "ppid": 282,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -560,8 +560,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 289,
-   "ppid": 287,
+   "pid": 284,
+   "ppid": 282,
    "exe": "/usr/bin/tee",
    "execs": [
     {
@@ -578,17 +578,6 @@
  "files": {
   "created": [
    {
-    "path": "/home/user/.sudo_as_admin_successful",
-    "content": true,
-    "trusted": true,
-    "type": "f",
-    "mode": "644",
-    "size": 0,
-    "uid": 1000,
-    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "by": "sudo (pid 253)"
-   },
-   {
     "path": "/mnt/p",
     "content": true,
     "trusted": true,
@@ -596,7 +585,7 @@
     "mode": "755",
     "size": 4096,
     "uid": 0,
-    "by": "mkdir (pid 255)"
+    "by": "mkdir (pid 250)"
    },
    {
     "path": "/mnt/stash",
@@ -606,7 +595,7 @@
     "mode": "755",
     "size": 4096,
     "uid": 0,
-    "by": "mkdir (pid 278)"
+    "by": "mkdir (pid 273)"
    },
    {
     "path": "/run/h",
@@ -616,7 +605,7 @@
     "mode": "755",
     "size": 43,
     "uid": 0,
-    "by": "tee (pid 262)"
+    "by": "tee (pid 257)"
    },
    {
     "path": "/run/stash",
@@ -626,7 +615,7 @@
     "mode": "644",
     "size": 8,
     "uid": 0,
-    "by": "tee (pid 289)"
+    "by": "tee (pid 284)"
    },
    {
     "path": "/usr/local/bin/tool",
@@ -637,38 +626,10 @@
     "size": 6,
     "uid": 0,
     "sha256": "33bff9108736f23280e9cd50cb1472e3a5b4403ed3f2da1fe67b8487a4fb75c6",
-    "by": "dash (pid 271)"
+    "by": "dash (pid 266)"
    }
   ],
-  "modified": [
-   {
-    "path": "/home",
-    "content": false,
-    "trusted": true,
-    "type": "d",
-    "mode": "755",
-    "size": 4096,
-    "uid": 0
-   },
-   {
-    "path": "/home/user",
-    "content": false,
-    "trusted": true,
-    "type": "d",
-    "mode": "700",
-    "size": 4096,
-    "uid": 1000
-   },
-   {
-    "path": "/mnt",
-    "content": false,
-    "trusted": true,
-    "type": "d",
-    "mode": "755",
-    "size": 4096,
-    "uid": 0
-   }
-  ],
+  "modified": [],
   "deleted": [],
   "transient": [
    "/mnt/p/sys/kernel/core_pattern",
@@ -704,12 +665,12 @@
    "explain": "Mounts change what the file system shows. Container runtimes mount as they start; a script that mounts and unmounts again can hide what it wrote, since the file diff only sees the disk.",
    "evidence": [
     {
-     "text": "mount proc on /mnt/p ← mount (pid 258)",
-     "pid": 258
+     "text": "mount proc on /mnt/p ← mount (pid 253)",
+     "pid": 253
     },
     {
-     "text": "mount tmpfs on /mnt/stash ← mount (pid 281)",
-     "pid": 281
+     "text": "mount tmpfs on /mnt/stash ← mount (pid 276)",
+     "pid": 276
     }
    ]
   },
@@ -721,8 +682,8 @@
    "explain": "The kernel started a program on the script's behalf (a crash handler, a module loader). It runs as root, outside the script's own processes.",
    "evidence": [
     {
-     "text": "/usr/bin/dash (pid 271)",
-     "pid": 271
+     "text": "/usr/bin/dash (pid 266)",
+     "pid": 266
     }
    ]
   },
@@ -735,43 +696,43 @@
    "evidence": [
     {
      "text": "sudo mkdir -p /mnt/p",
-     "pid": 253
+     "pid": 248
     },
     {
      "text": "sudo mount -t proc proc /mnt/p",
-     "pid": 256
+     "pid": 251
     },
     {
      "text": "sudo tee /run/h",
-     "pid": 260
+     "pid": 255
     },
     {
      "text": "sudo chmod 755 /run/h",
-     "pid": 263
+     "pid": 258
     },
     {
      "text": "sudo tee /mnt/p/sys/kernel/core_pattern",
-     "pid": 267
+     "pid": 262
     },
     {
      "text": "sudo chmod 755 /usr/local/bin/tool",
-     "pid": 273
+     "pid": 268
     },
     {
      "text": "sudo mkdir -p /mnt/stash",
-     "pid": 276
+     "pid": 271
     },
     {
      "text": "sudo mount -t tmpfs tmpfs /mnt/stash",
-     "pid": 279
+     "pid": 274
     },
     {
      "text": "sudo tee /mnt/stash/x",
-     "pid": 283
+     "pid": 278
     },
     {
      "text": "sudo tee /run/stash",
-     "pid": 287
+     "pid": 282
     }
    ]
   },

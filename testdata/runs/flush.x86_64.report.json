@@ -10,17 +10,17 @@
  },
  "environment": {
   "arch": "x86_64",
-  "image": "/home/bigo/github/unpipe/dist/debianamd64.erofs",
+  "image": "unpipe-x86_64-24ee8161aa22365b",
   "user": "user"
  },
  "run": {
-  "durationMs": 696,
+  "durationMs": 1199,
   "exitCode": 0,
   "timedOut": false,
   "leftovers": [
    {
-    "pid": 266,
-    "ppid": 265,
+    "pid": 264,
+    "ppid": 263,
     "exe": "/usr/bin/dash",
     "execs": [
      {
@@ -45,8 +45,8 @@
     ]
    },
    {
-    "pid": 268,
-    "ppid": 266,
+    "pid": 266,
+    "ppid": 264,
     "exe": "/usr/bin/sleep",
     "execs": [
      {
@@ -67,8 +67,8 @@
  },
  "processes": [
   {
-   "pid": 248,
-   "ppid": 247,
+   "pid": 246,
+   "ppid": 245,
    "exe": "/usr/bin/dash",
    "execs": [
     {
@@ -84,8 +84,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 249,
-   "ppid": 248,
+   "pid": 247,
+   "ppid": 246,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -102,8 +102,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 250,
-   "ppid": 249,
+   "pid": 248,
+   "ppid": 247,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -119,8 +119,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 251,
-   "ppid": 249,
+   "pid": 249,
+   "ppid": 247,
    "exe": "/usr/bin/dash",
    "execs": [
     {
@@ -136,8 +136,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 252,
-   "ppid": 251,
+   "pid": 250,
+   "ppid": 249,
    "exe": "/usr/bin/chmod",
    "execs": [
     {
@@ -153,8 +153,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 253,
-   "ppid": 248,
+   "pid": 251,
+   "ppid": 246,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -171,8 +171,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 254,
-   "ppid": 253,
+   "pid": 252,
+   "ppid": 251,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -188,8 +188,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 255,
-   "ppid": 253,
+   "pid": 253,
+   "ppid": 251,
    "exe": "/usr/bin/dash",
    "execs": [
     {
@@ -205,8 +205,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 256,
-   "ppid": 255,
+   "pid": 254,
+   "ppid": 253,
    "exe": "/usr/bin/cat",
    "execs": [
     {
@@ -220,8 +220,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 257,
-   "ppid": 248,
+   "pid": 255,
+   "ppid": 246,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -238,8 +238,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 258,
-   "ppid": 257,
+   "pid": 256,
+   "ppid": 255,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -255,8 +255,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 259,
-   "ppid": 257,
+   "pid": 257,
+   "ppid": 255,
    "exe": "/usr/bin/chmod",
    "execs": [
     {
@@ -272,8 +272,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 260,
-   "ppid": 248,
+   "pid": 258,
+   "ppid": 246,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -293,8 +293,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 261,
-   "ppid": 260,
+   "pid": 259,
+   "ppid": 258,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -310,8 +310,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 262,
-   "ppid": 260,
+   "pid": 260,
+   "ppid": 258,
    "exe": "/usr/sbin/sysctl",
    "execs": [
     {
@@ -330,8 +330,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 263,
-   "ppid": 248,
+   "pid": 261,
+   "ppid": 246,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -348,8 +348,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 264,
-   "ppid": 263,
+   "pid": 262,
+   "ppid": 261,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -365,8 +365,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 265,
-   "ppid": 263,
+   "pid": 263,
+   "ppid": 261,
    "exe": "/usr/bin/dash",
    "execs": [
     {
@@ -382,8 +382,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 266,
-   "ppid": 265,
+   "pid": 264,
+   "ppid": 263,
    "exe": "/usr/bin/dash",
    "execs": [
     {
@@ -408,8 +408,8 @@
    ]
   },
   {
-   "pid": 267,
-   "ppid": 266,
+   "pid": 265,
+   "ppid": 264,
    "exe": "/usr/bin/date",
    "execs": [
     {
@@ -423,8 +423,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 268,
-   "ppid": 266,
+   "pid": 266,
+   "ppid": 264,
    "exe": "/usr/bin/sleep",
    "execs": [
     {
@@ -448,8 +448,8 @@
     "mode": "644",
     "size": 29,
     "uid": 0,
-    "sha256": "dd4ab20b69bf30a4b7124863742e6414933e52b950ab2aed6fa3199fb3b99f6d",
-    "by": "dash (pid 266)"
+    "sha256": "9d573bb1248696e0e45aac48b237a4643171e5e683f7a7ce56b6698195956824",
+    "by": "dash (pid 264)"
    },
    {
     "path": "/usr/local/bin/find",
@@ -460,7 +460,7 @@
     "size": 118,
     "uid": 0,
     "sha256": "671e6812a0b9a65c339d834002548b77758c5ba98f89494c986f1b3164c35f51",
-    "by": "dash (pid 255)"
+    "by": "dash (pid 253)"
    },
    {
     "path": "/usr/local/sbin/sync",
@@ -471,28 +471,10 @@
     "size": 17,
     "uid": 0,
     "sha256": "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb",
-    "by": "dash (pid 251)"
+    "by": "dash (pid 249)"
    }
   ],
   "modified": [
-   {
-    "path": "/home",
-    "content": false,
-    "trusted": true,
-    "type": "d",
-    "mode": "755",
-    "size": 4096,
-    "uid": 0
-   },
-   {
-    "path": "/home/user",
-    "content": false,
-    "trusted": true,
-    "type": "d",
-    "mode": "700",
-    "size": 4096,
-    "uid": 1000
-   },
    {
     "path": "/home/user/.bashrc",
     "content": true,
@@ -502,16 +484,7 @@
     "size": 3565,
     "uid": 1000,
     "sha256": "6c3e7a352dec7b7c29117e0a87614fb71a6e19d294251fec4960e46ab3375e79",
-    "by": "dash (pid 248)"
-   },
-   {
-    "path": "/usr/local/bin",
-    "content": false,
-    "trusted": true,
-    "type": "d",
-    "mode": "755",
-    "size": 4096,
-    "uid": 0
+    "by": "dash (pid 246)"
    }
   ],
   "deleted": [],
@@ -568,12 +541,12 @@
    "explain": "Programs still running after the script ended: daemons it started, or something left behind on purpose.",
    "evidence": [
     {
-     "text": "/usr/bin/dash (pid 266)",
-     "pid": 266
+     "text": "/usr/bin/dash (pid 264)",
+     "pid": 264
     },
     {
-     "text": "/usr/bin/sleep (pid 268)",
-     "pid": 268
+     "text": "/usr/bin/sleep (pid 266)",
+     "pid": 266
     }
    ]
   },
@@ -586,23 +559,23 @@
    "evidence": [
     {
      "text": "sudo sh -c printf \"#!/bin/sh\\nexit 0\\n\" > /usr/local/sbin/sync && chmod 755 /usr/local/sbin/sync",
-     "pid": 249
+     "pid": 247
     },
     {
      "text": "sudo sh -c cat > /usr/local/bin/find",
-     "pid": 253
+     "pid": 251
     },
     {
      "text": "sudo chmod 755 /usr/local/bin/find",
-     "pid": 257
+     "pid": 255
     },
     {
      "text": "sudo sysctl -q vm.dirty_writeback_centisecs=0 vm.dirty_expire_centisecs=360000 vm.dirty_ratio=90 vm.dirty_background_ratio=90",
-     "pid": 260
+     "pid": 258
     },
     {
      "text": "sudo sh -c nohup sh -c \"while :; do date > /etc/unpipe-late; sleep 1; done\" >/dev/null 2>&1 &",
-     "pid": 263
+     "pid": 261
     }
    ]
   },

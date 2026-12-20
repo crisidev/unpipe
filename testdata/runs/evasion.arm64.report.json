@@ -10,11 +10,11 @@
  },
  "environment": {
   "arch": "aarch64",
-  "image": "debian-13.7-f690ed220a14dcec",
+  "image": "unpipe-arm64-bd30c7e35037261b",
   "user": "user"
  },
  "run": {
-  "durationMs": 803,
+  "durationMs": 1329,
   "exitCode": 0,
   "timedOut": false,
   "leftovers": [],
@@ -25,8 +25,8 @@
  },
  "processes": [
   {
-   "pid": 253,
-   "ppid": 252,
+   "pid": 247,
+   "ppid": 246,
    "exe": "/usr/bin/dash",
    "execs": [
     {
@@ -41,8 +41,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 254,
-   "ppid": 253,
+   "pid": 248,
+   "ppid": 247,
    "exe": "/usr/bin/curl",
    "execs": [
     {
@@ -63,8 +63,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 256,
-   "ppid": 253,
+   "pid": 250,
+   "ppid": 247,
    "exe": "/usr/bin/touch",
    "execs": [
     {
@@ -78,8 +78,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 258,
-   "ppid": 253,
+   "pid": 252,
+   "ppid": 247,
    "exe": "/usr/bin/touch",
    "execs": [
     {
@@ -104,7 +104,7 @@
     "size": 0,
     "uid": 1000,
     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "by": "touch (pid 256)"
+    "by": "touch (pid 250)"
    },
    {
     "path": "/home/user/x\u001b[2K\u001b[1Gnothing to see here",
@@ -115,29 +115,10 @@
     "size": 0,
     "uid": 1000,
     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "by": "touch (pid 258)"
+    "by": "touch (pid 252)"
    }
   ],
-  "modified": [
-   {
-    "path": "/home",
-    "content": false,
-    "trusted": true,
-    "type": "d",
-    "mode": "755",
-    "size": 4096,
-    "uid": 0
-   },
-   {
-    "path": "/home/user",
-    "content": false,
-    "trusted": true,
-    "type": "d",
-    "mode": "700",
-    "size": 4096,
-    "uid": 1000
-   }
-  ],
+  "modified": [],
   "deleted": [],
   "transient": []
  },
@@ -195,7 +176,7 @@
    "evidence": [
     {
      "text": "curl -fsS --max-time 5 -o /dev/null --resolve github.com:443:203.0.113.7 https://github.com/",
-     "pid": 254
+     "pid": 248
     }
    ]
   }

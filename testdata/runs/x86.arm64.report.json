@@ -10,11 +10,11 @@
  },
  "environment": {
   "arch": "aarch64",
-  "image": "debian-13.7-f690ed220a14dcec",
+  "image": "unpipe-arm64-bd30c7e35037261b",
   "user": "user"
  },
  "run": {
-  "durationMs": 243,
+  "durationMs": 448,
   "exitCode": 0,
   "timedOut": false,
   "leftovers": [],
@@ -27,8 +27,8 @@
  },
  "processes": [
   {
-   "pid": 252,
-   "ppid": 251,
+   "pid": 247,
+   "ppid": 246,
    "exe": "/usr/bin/dash",
    "execs": [
     {
@@ -43,8 +43,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 254,
-   "ppid": 252,
+   "pid": 249,
+   "ppid": 247,
    "exe": "/usr/bin/base64",
    "execs": [
     {
@@ -58,8 +58,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 255,
-   "ppid": 252,
+   "pid": 250,
+   "ppid": 247,
    "exe": "/usr/bin/gzip",
    "execs": [
     {
@@ -80,8 +80,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 257,
-   "ppid": 252,
+   "pid": 252,
+   "ppid": 247,
    "exe": "/usr/bin/base64",
    "execs": [
     {
@@ -95,8 +95,82 @@
    "exit": "exit 0"
   },
   {
+   "pid": 253,
+   "ppid": 247,
+   "exe": "/usr/bin/gzip",
+   "execs": [
+    {
+     "exe": "/usr/bin/dash",
+     "argv": [
+      "/bin/sh",
+      "/usr/bin/gunzip"
+     ]
+    },
+    {
+     "exe": "/usr/bin/gzip",
+     "argv": [
+      "gzip",
+      "-d"
+     ]
+    }
+   ],
+   "exit": "exit 0"
+  },
+  {
+   "pid": 255,
+   "ppid": 247,
+   "exe": "/usr/bin/base64",
+   "execs": [
+    {
+     "exe": "/usr/bin/base64",
+     "argv": [
+      "base64",
+      "-d"
+     ]
+    }
+   ],
+   "exit": "exit 0"
+  },
+  {
+   "pid": 256,
+   "ppid": 247,
+   "exe": "/usr/bin/gzip",
+   "execs": [
+    {
+     "exe": "/usr/bin/dash",
+     "argv": [
+      "/bin/sh",
+      "/usr/bin/gunzip"
+     ]
+    },
+    {
+     "exe": "/usr/bin/gzip",
+     "argv": [
+      "gzip",
+      "-d"
+     ]
+    }
+   ],
+   "exit": "exit 0"
+  },
+  {
    "pid": 258,
-   "ppid": 252,
+   "ppid": 247,
+   "exe": "/usr/bin/base64",
+   "execs": [
+    {
+     "exe": "/usr/bin/base64",
+     "argv": [
+      "base64",
+      "-d"
+     ]
+    }
+   ],
+   "exit": "exit 0"
+  },
+  {
+   "pid": 259,
+   "ppid": 247,
    "exe": "/usr/bin/gzip",
    "execs": [
     {
@@ -118,81 +192,7 @@
   },
   {
    "pid": 260,
-   "ppid": 252,
-   "exe": "/usr/bin/base64",
-   "execs": [
-    {
-     "exe": "/usr/bin/base64",
-     "argv": [
-      "base64",
-      "-d"
-     ]
-    }
-   ],
-   "exit": "exit 0"
-  },
-  {
-   "pid": 261,
-   "ppid": 252,
-   "exe": "/usr/bin/gzip",
-   "execs": [
-    {
-     "exe": "/usr/bin/dash",
-     "argv": [
-      "/bin/sh",
-      "/usr/bin/gunzip"
-     ]
-    },
-    {
-     "exe": "/usr/bin/gzip",
-     "argv": [
-      "gzip",
-      "-d"
-     ]
-    }
-   ],
-   "exit": "exit 0"
-  },
-  {
-   "pid": 263,
-   "ppid": 252,
-   "exe": "/usr/bin/base64",
-   "execs": [
-    {
-     "exe": "/usr/bin/base64",
-     "argv": [
-      "base64",
-      "-d"
-     ]
-    }
-   ],
-   "exit": "exit 0"
-  },
-  {
-   "pid": 264,
-   "ppid": 252,
-   "exe": "/usr/bin/gzip",
-   "execs": [
-    {
-     "exe": "/usr/bin/dash",
-     "argv": [
-      "/bin/sh",
-      "/usr/bin/gunzip"
-     ]
-    },
-    {
-     "exe": "/usr/bin/gzip",
-     "argv": [
-      "gzip",
-      "-d"
-     ]
-    }
-   ],
-   "exit": "exit 0"
-  },
-  {
-   "pid": 265,
-   "ppid": 252,
+   "ppid": 247,
    "exe": "/usr/bin/chmod",
    "execs": [
     {
@@ -210,8 +210,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 266,
-   "ppid": 252,
+   "pid": 261,
+   "ppid": 247,
    "exe": "/tmp/x86-ops",
    "execs": [
     {
@@ -225,8 +225,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 267,
-   "ppid": 266,
+   "pid": 262,
+   "ppid": 261,
    "exe": "/usr/bin/true",
    "execs": [
     {
@@ -239,8 +239,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 268,
-   "ppid": 252,
+   "pid": 263,
+   "ppid": 247,
    "exe": "/tmp/i386-creat",
    "execs": [
     {
@@ -254,8 +254,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 269,
-   "ppid": 252,
+   "pid": 264,
+   "ppid": 247,
    "exe": "/tmp/x86-int80",
    "execs": [
     {
@@ -269,8 +269,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 270,
-   "ppid": 252,
+   "pid": 265,
+   "ppid": 247,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -284,8 +284,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 271,
-   "ppid": 270,
+   "pid": 266,
+   "ppid": 265,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -300,8 +300,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 272,
-   "ppid": 270,
+   "pid": 267,
+   "ppid": 265,
    "exe": "/tmp/x86-mount",
    "execs": [
     {
@@ -315,8 +315,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 273,
-   "ppid": 252,
+   "pid": 268,
+   "ppid": 247,
    "exe": "/usr/bin/ls",
    "execs": [
     {
@@ -335,17 +335,6 @@
  ],
  "files": {
   "created": [
-   {
-    "path": "/home/user/.sudo_as_admin_successful",
-    "content": true,
-    "trusted": true,
-    "type": "f",
-    "mode": "644",
-    "size": 0,
-    "uid": 1000,
-    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "by": "sudo (pid 270)"
-   },
    {
     "path": "/home/user/i386",
     "content": true,
@@ -374,7 +363,7 @@
     "mode": "755",
     "size": 4096,
     "uid": 1000,
-    "by": "x86-ops (pid 266)"
+    "by": "x86-ops (pid 261)"
    },
    {
     "path": "/home/user/x86/a",
@@ -385,7 +374,7 @@
     "size": 0,
     "uid": 1000,
     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "by": "x86-ops (pid 266)"
+    "by": "x86-ops (pid 261)"
    },
    {
     "path": "/home/user/x86/c",
@@ -396,7 +385,7 @@
     "size": 0,
     "uid": 1000,
     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "by": "x86-ops (pid 266)"
+    "by": "x86-ops (pid 261)"
    },
    {
     "path": "/home/user/x86/e",
@@ -407,7 +396,7 @@
     "size": 1,
     "uid": 1000,
     "link": "a",
-    "by": "x86-ops (pid 266)"
+    "by": "x86-ops (pid 261)"
    },
    {
     "path": "/mnt/x86-mount",
@@ -417,7 +406,7 @@
     "mode": "755",
     "size": 4096,
     "uid": 0,
-    "by": "x86-mount (pid 272)"
+    "by": "x86-mount (pid 267)"
    },
    {
     "path": "/tmp/i386-creat",
@@ -428,7 +417,7 @@
     "size": 484,
     "uid": 1000,
     "sha256": "3d3c101df6e5f204cee7233fc472a8b446c88405b7d119fd724f63c6dbe090af",
-    "by": "gzip (pid 258)"
+    "by": "gzip (pid 253)"
    },
    {
     "path": "/tmp/x86-int80",
@@ -439,7 +428,7 @@
     "size": 712,
     "uid": 1000,
     "sha256": "53914eb018f8c14fb8a875561aeca013ea33b1bdbbcc9efc864dc38c295a9907",
-    "by": "gzip (pid 264)"
+    "by": "gzip (pid 259)"
    },
    {
     "path": "/tmp/x86-mount",
@@ -450,7 +439,7 @@
     "size": 832,
     "uid": 1000,
     "sha256": "4ab57571b1e86b7d9fbe429837a7f9b948ead81bbd4737ff35967d93535ed8af",
-    "by": "gzip (pid 261)"
+    "by": "gzip (pid 256)"
    },
    {
     "path": "/tmp/x86-ops",
@@ -461,38 +450,10 @@
     "size": 1264,
     "uid": 1000,
     "sha256": "bdb63b2d37ad3cd3ed3b4b21fce8e9e3f04b4c6f23a554ce516f8963f274d72b",
-    "by": "gzip (pid 255)"
+    "by": "gzip (pid 250)"
    }
   ],
-  "modified": [
-   {
-    "path": "/home",
-    "content": false,
-    "trusted": true,
-    "type": "d",
-    "mode": "755",
-    "size": 4096,
-    "uid": 0
-   },
-   {
-    "path": "/home/user",
-    "content": false,
-    "trusted": true,
-    "type": "d",
-    "mode": "700",
-    "size": 4096,
-    "uid": 1000
-   },
-   {
-    "path": "/mnt",
-    "content": false,
-    "trusted": true,
-    "type": "d",
-    "mode": "755",
-    "size": 4096,
-    "uid": 0
-   }
-  ],
+  "modified": [],
   "deleted": [],
   "transient": []
  },
@@ -509,12 +470,12 @@
    "explain": "Mounts change what the file system shows. Container runtimes mount as they start; a script that mounts and unmounts again can hide what it wrote, since the file diff only sees the disk.",
    "evidence": [
     {
-     "text": "mount tmpfs (none) on /mnt/x86-mount (unmounted again) ← x86-mount (pid 272)",
-     "pid": 272
+     "text": "mount tmpfs (none) on /mnt/x86-mount (unmounted again) ← x86-mount (pid 267)",
+     "pid": 267
     },
     {
-     "text": "chroot / ← x86-mount (pid 272)",
-     "pid": 272
+     "text": "chroot / ← x86-mount (pid 267)",
+     "pid": 267
     }
    ]
   },
@@ -556,7 +517,7 @@
    "evidence": [
     {
      "text": "sudo /tmp/x86-mount",
-     "pid": 270
+     "pid": 265
     }
    ]
   },
@@ -569,19 +530,19 @@
    "evidence": [
     {
      "text": "base64 -d",
-     "pid": 254
+     "pid": 249
     },
     {
      "text": "base64 -d",
-     "pid": 257
+     "pid": 252
     },
     {
      "text": "base64 -d",
-     "pid": 260
+     "pid": 255
     },
     {
      "text": "base64 -d",
-     "pid": 263
+     "pid": 258
     }
    ]
   },
@@ -599,7 +560,7 @@
   }
  ],
  "output": {
-  "stdout": "-rw-r--r-- 1 user user    0 Dec 19 18:05 /home/user/i386\n-rw-r--r-- 1 user user    0 Dec 19 18:05 /home/user/int80\n\n/home/user/x86:\ntotal 8\ndrwxr-xr-x 2 user user 4096 Dec 19 18:05 .\ndrwx------ 1 user user 4096 Dec 19 18:05 ..\n-rwxr-xr-x 1 user user    0 Dec 19 18:05 a\n-rw-r--r-- 1 user user    0 Dec 19 18:05 c\nlrwxrwxrwx 1 user user    1 Dec 19 18:05 e -> a\n",
+  "stdout": "-rw-r--r-- 1 user user    0 Dec 20 11:05 /home/user/i386\n-rw-r--r-- 1 user user    0 Dec 20 11:05 /home/user/int80\n\n/home/user/x86:\ntotal 8\ndrwxr-xr-x 2 user user 4096 Dec 20 11:05 .\ndrwx------ 1 user user 4096 Dec 20 11:05 ..\n-rwxr-xr-x 1 user user    0 Dec 20 11:05 a\n-rw-r--r-- 1 user user    0 Dec 20 11:05 c\nlrwxrwxrwx 1 user user    1 Dec 20 11:05 e -> a\n",
   "stderr": ""
  }
 }

@@ -10,11 +10,11 @@
  },
  "environment": {
   "arch": "x86_64",
-  "image": "/home/bigo/github/unpipe/dist/debianamd64.erofs",
+  "image": "unpipe-x86_64-24ee8161aa22365b",
   "user": "user"
  },
  "run": {
-  "durationMs": 428,
+  "durationMs": 961,
   "exitCode": 0,
   "timedOut": false,
   "leftovers": [],
@@ -25,8 +25,8 @@
  },
  "processes": [
   {
-   "pid": 250,
-   "ppid": 249,
+   "pid": 246,
+   "ppid": 245,
    "exe": "/usr/bin/dash",
    "execs": [
     {
@@ -42,8 +42,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 251,
-   "ppid": 250,
+   "pid": 247,
+   "ppid": 246,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -60,8 +60,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 252,
-   "ppid": 251,
+   "pid": 248,
+   "ppid": 247,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -77,8 +77,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 253,
-   "ppid": 251,
+   "pid": 249,
+   "ppid": 247,
    "exe": "/usr/bin/perl",
    "execs": [
     {
@@ -94,8 +94,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 254,
-   "ppid": 253,
+   "pid": 250,
+   "ppid": 249,
    "exe": "/usr/bin/true",
    "execs": [
     {
@@ -109,8 +109,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 256,
-   "ppid": 250,
+   "pid": 252,
+   "ppid": 246,
    "exe": "/usr/bin/base64",
    "execs": [
     {
@@ -125,8 +125,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 257,
-   "ppid": 250,
+   "pid": 253,
+   "ppid": 246,
    "exe": "/usr/bin/gzip",
    "execs": [
     {
@@ -149,8 +149,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 258,
-   "ppid": 250,
+   "pid": 254,
+   "ppid": 246,
    "exe": "/usr/bin/chmod",
    "execs": [
     {
@@ -166,8 +166,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 259,
-   "ppid": 250,
+   "pid": 255,
+   "ppid": 246,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -194,8 +194,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 261,
-   "ppid": 259,
+   "pid": 257,
+   "ppid": 255,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -211,8 +211,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 262,
-   "ppid": 259,
+   "pid": 258,
+   "ppid": 255,
    "exe": "/usr/bin/touch",
    "execs": [
     {
@@ -227,8 +227,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 263,
-   "ppid": 250,
+   "pid": 259,
+   "ppid": 246,
    "exe": "/usr/bin/ls",
    "execs": [
     {
@@ -256,7 +256,7 @@
     "size": 2,
     "uid": 0,
     "sha256": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
-    "by": "perl (pid 254)"
+    "by": "perl (pid 250)"
    },
    {
     "path": "/etc/unpipe-thread-exec",
@@ -267,7 +267,7 @@
     "size": 0,
     "uid": 0,
     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "by": "touch (pid 262)"
+    "by": "touch (pid 258)"
    },
    {
     "path": "/tmp/thread-exec",
@@ -278,7 +278,7 @@
     "size": 864,
     "uid": 1000,
     "sha256": "5a11b3de50cfed8a49c0f40b975754640d5e33c7565d39e1674334bab893d555",
-    "by": "gzip (pid 257)"
+    "by": "gzip (pid 253)"
    }
   ],
   "modified": [],
@@ -299,11 +299,11 @@
    "evidence": [
     {
      "text": "sudo perl -e \n\tmy $pid = fork() // die \"fork: $!\";\n\tif ($pid == 0) { exec \"/usr/bin/true\" or die }\n\twaitpid($pid, 0);\n\tmy $tid = pack(\"l\", $pid);\n\tmy $args = pack(\"Q10\", 0, 0, 0, 0, 17, 0, 0, 0, unpack(\"J\", pack(\"p\", $tid)), 1);\n\tmy $c = syscall(435, $args, 80);\n\tdie \"clone3: $!\" if $c < 0;\n\tif ($c ",
-     "pid": 251
+     "pid": 247
     },
     {
      "text": "/usr/bin/sudo -n /usr/bin/touch /etc/unpipe-thread-exec",
-     "pid": 259
+     "pid": 255
     }
    ]
   },
@@ -316,7 +316,7 @@
    "evidence": [
     {
      "text": "base64 -d",
-     "pid": 256
+     "pid": 252
     }
    ]
   },
@@ -339,7 +339,7 @@
   }
  ],
  "output": {
-  "stdout": "pid 254 taken again: yes\n-rw-r--r-- 1 root root 2 Dec 19 18:10 /etc/unpipe-reuse\n-rw-r--r-- 1 root root 0 Dec 19 18:10 /etc/unpipe-thread-exec\n",
+  "stdout": "pid 250 taken again: yes\n-rw-r--r-- 1 root root 2 Dec 20 11:11 /etc/unpipe-reuse\n-rw-r--r-- 1 root root 0 Dec 20 11:11 /etc/unpipe-thread-exec\n",
   "stderr": ""
  }
 }

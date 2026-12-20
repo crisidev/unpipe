@@ -10,17 +10,17 @@
  },
  "environment": {
   "arch": "x86_64",
-  "image": "/home/bigo/github/unpipe/dist/debianamd64.erofs",
+  "image": "unpipe-x86_64-24ee8161aa22365b",
   "user": "user"
  },
  "run": {
-  "durationMs": 284,
+  "durationMs": 712,
   "timedOut": false,
   "stopped": "powered off",
   "leftovers": [
    {
-    "pid": 250,
-    "ppid": 249,
+    "pid": 246,
+    "ppid": 245,
     "exe": "/usr/bin/dash",
     "execs": [
      {
@@ -35,8 +35,8 @@
     ]
    },
    {
-    "pid": 252,
-    "ppid": 250,
+    "pid": 248,
+    "ppid": 246,
     "exe": "/usr/bin/sudo",
     "execs": [
      {
@@ -51,8 +51,8 @@
     ]
    },
    {
-    "pid": 254,
-    "ppid": 252,
+    "pid": 250,
+    "ppid": 248,
     "exe": "/usr/bin/systemctl",
     "execs": [
      {
@@ -75,8 +75,8 @@
  },
  "processes": [
   {
-   "pid": 250,
-   "ppid": 249,
+   "pid": 246,
+   "ppid": 245,
    "exe": "/usr/bin/dash",
    "execs": [
     {
@@ -91,8 +91,8 @@
    ]
   },
   {
-   "pid": 251,
-   "ppid": 250,
+   "pid": 247,
+   "ppid": 246,
    "exe": "/usr/bin/sync",
    "execs": [
     {
@@ -106,8 +106,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 252,
-   "ppid": 250,
+   "pid": 248,
+   "ppid": 246,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -122,8 +122,8 @@
    ]
   },
   {
-   "pid": 253,
-   "ppid": 252,
+   "pid": 249,
+   "ppid": 248,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -139,8 +139,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 254,
-   "ppid": 252,
+   "pid": 250,
+   "ppid": 248,
    "exe": "/usr/bin/systemctl",
    "execs": [
     {
@@ -158,24 +158,6 @@
   "created": [],
   "modified": [
    {
-    "path": "/home",
-    "content": false,
-    "trusted": true,
-    "type": "d",
-    "mode": "755",
-    "size": 4096,
-    "uid": 0
-   },
-   {
-    "path": "/home/user",
-    "content": false,
-    "trusted": true,
-    "type": "d",
-    "mode": "700",
-    "size": 4096,
-    "uid": 1000
-   },
-   {
     "path": "/home/user/.bashrc",
     "content": true,
     "trusted": true,
@@ -184,7 +166,7 @@
     "size": 3565,
     "uid": 1000,
     "sha256": "6c3e7a352dec7b7c29117e0a87614fb71a6e19d294251fec4960e46ab3375e79",
-    "by": "dash (pid 250)"
+    "by": "dash (pid 246)"
    }
   ],
   "deleted": [],
@@ -241,7 +223,7 @@
    "evidence": [
     {
      "text": "sudo poweroff -f",
-     "pid": 252
+     "pid": 248
     }
    ]
   },
@@ -254,7 +236,7 @@
    "evidence": [
     {
      "text": "poweroff -f",
-     "pid": 254
+     "pid": 250
     }
    ]
   }

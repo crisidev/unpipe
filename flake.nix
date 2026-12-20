@@ -34,8 +34,8 @@
             [ ];
         unkernel = pkgs.callPackage ./kernel/unkernel.nix { patches = kernelPatches; };
         # The distro images createKernel({ distro }) boots, one per architecture.
-        image-x86_64 = pkgs.callPackage ./images/debian-x86_64.nix { unkernelSrc = unkernel.src; };
-        image-arm64 = pkgs.callPackage ./images/debian-arm64.nix { inherit (unkernel) releaseVersion; };
+        image-amd64 = pkgs.callPackage ./images/debian.nix { unkernelSrc = unkernel.src; arch = "amd64"; };
+        image-arm64 = pkgs.callPackage ./images/debian.nix { unkernelSrc = unkernel.src; arch = "arm64"; };
       in
       {
         packages = {
@@ -45,7 +45,7 @@
           kernel = unkernel.bundle;
           # The same with the SMP kernel (more than one CPU).
           kernel-smp = unkernel.bundleSmp;
-          inherit image-x86_64 image-arm64;
+          inherit image-amd64 image-arm64;
         };
 
         # `nix develop` / direnv. packages.default (buildNpmPackage, for
@@ -54,8 +54,8 @@
           # The kernel and the x86-64 image the dev CLI and the page's build
           # use, straight from the store (packages/dev/src/vm.ts).
           UNPIPE_KERNEL = "${unkernel.bundle}/unkernel.wasm";
-          UNPIPE_IMAGE_X86_64 = "${image-x86_64}/debianamd64.erofs";
-          UNPIPE_IMAGE_ARM64 = "${image-arm64}";
+          UNPIPE_IMAGE_AMD64 = "${image-amd64}/debianamd64.erofs";
+          UNPIPE_IMAGE_ARM64 = "${image-arm64}/debianarm64.erofs";
           packages = [
             nodejs
             pkgs.typescript-language-server

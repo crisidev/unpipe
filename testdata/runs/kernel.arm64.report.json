@@ -10,11 +10,11 @@
  },
  "environment": {
   "arch": "aarch64",
-  "image": "debian-13.7-f690ed220a14dcec",
+  "image": "unpipe-arm64-bd30c7e35037261b",
   "user": "user"
  },
  "run": {
-  "durationMs": 2684,
+  "durationMs": 4609,
   "exitCode": 0,
   "timedOut": false,
   "leftovers": [],
@@ -39,8 +39,8 @@
    ]
   },
   {
-   "pid": 250,
-   "ppid": 249,
+   "pid": 247,
+   "ppid": 246,
    "exe": "/usr/bin/dash",
    "execs": [
     {
@@ -55,8 +55,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 251,
-   "ppid": 250,
+   "pid": 248,
+   "ppid": 247,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -74,8 +74,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 252,
-   "ppid": 251,
+   "pid": 249,
+   "ppid": 248,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -90,8 +90,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 253,
-   "ppid": 251,
+   "pid": 250,
+   "ppid": 248,
    "exe": "/usr/bin/mount",
    "execs": [
     {
@@ -108,8 +108,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 255,
-   "ppid": 250,
+   "pid": 252,
+   "ppid": 247,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -118,6 +118,53 @@
       "sudo",
       "tee",
       "/mnt/f"
+     ]
+    }
+   ],
+   "exit": "exit 0"
+  },
+  {
+   "pid": 253,
+   "ppid": 252,
+   "exe": "/usr/sbin/unix_chkpwd",
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ]
+    }
+   ],
+   "exit": "exit 0"
+  },
+  {
+   "pid": 254,
+   "ppid": 252,
+   "exe": "/usr/bin/tee",
+   "execs": [
+    {
+     "exe": "/usr/bin/tee",
+     "argv": [
+      "tee",
+      "/mnt/f"
+     ]
+    }
+   ],
+   "exit": "exit 0"
+  },
+  {
+   "pid": 255,
+   "ppid": 247,
+   "exe": "/usr/bin/sudo",
+   "execs": [
+    {
+     "exe": "/usr/bin/sudo",
+     "argv": [
+      "sudo",
+      "umount",
+      "/mnt"
      ]
     }
    ],
@@ -142,13 +189,13 @@
   {
    "pid": 257,
    "ppid": 255,
-   "exe": "/usr/bin/tee",
+   "exe": "/usr/bin/umount",
    "execs": [
     {
-     "exe": "/usr/bin/tee",
+     "exe": "/usr/bin/umount",
      "argv": [
-      "tee",
-      "/mnt/f"
+      "umount",
+      "/mnt"
      ]
     }
    ],
@@ -156,15 +203,16 @@
   },
   {
    "pid": 258,
-   "ppid": 250,
+   "ppid": 247,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
      "exe": "/usr/bin/sudo",
      "argv": [
       "sudo",
-      "umount",
-      "/mnt"
+      "chroot",
+      "/",
+      "true"
      ]
     }
    ],
@@ -189,54 +237,6 @@
   {
    "pid": 260,
    "ppid": 258,
-   "exe": "/usr/bin/umount",
-   "execs": [
-    {
-     "exe": "/usr/bin/umount",
-     "argv": [
-      "umount",
-      "/mnt"
-     ]
-    }
-   ],
-   "exit": "exit 0"
-  },
-  {
-   "pid": 261,
-   "ppid": 250,
-   "exe": "/usr/bin/sudo",
-   "execs": [
-    {
-     "exe": "/usr/bin/sudo",
-     "argv": [
-      "sudo",
-      "chroot",
-      "/",
-      "true"
-     ]
-    }
-   ],
-   "exit": "exit 0"
-  },
-  {
-   "pid": 262,
-   "ppid": 261,
-   "exe": "/usr/sbin/unix_chkpwd",
-   "execs": [
-    {
-     "exe": "/usr/sbin/unix_chkpwd",
-     "argv": [
-      "/usr/sbin/unix_chkpwd",
-      "user",
-      "chkexpiry"
-     ]
-    }
-   ],
-   "exit": "exit 0"
-  },
-  {
-   "pid": 263,
-   "ppid": 261,
    "exe": "/usr/bin/true",
    "execs": [
     {
@@ -257,8 +257,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 264,
-   "ppid": 250,
+   "pid": 261,
+   "ppid": 247,
    "exe": "/usr/bin/uname",
    "execs": [
     {
@@ -272,23 +272,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 267,
-   "ppid": 265,
-   "exe": "/usr/bin/head",
-   "execs": [
-    {
-     "exe": "/usr/bin/head",
-     "argv": [
-      "head",
-      "-1"
-     ]
-    }
-   ],
-   "exit": "exit 0"
-  },
-  {
-   "pid": 268,
-   "ppid": 266,
+   "pid": 264,
+   "ppid": 263,
    "exe": "/usr/bin/cat",
    "execs": [
     {
@@ -302,8 +287,23 @@
    "exit": "exit 0"
   },
   {
-   "pid": 269,
-   "ppid": 266,
+   "pid": 265,
+   "ppid": 262,
+   "exe": "/usr/bin/head",
+   "execs": [
+    {
+     "exe": "/usr/bin/head",
+     "argv": [
+      "head",
+      "-1"
+     ]
+    }
+   ],
+   "exit": "exit 0"
+  },
+  {
+   "pid": 266,
+   "ppid": 263,
    "exe": "/usr/bin/cat",
    "execs": [
     {
@@ -317,23 +317,23 @@
    "exit": "exit 0"
   },
   {
-   "pid": 270,
-   "ppid": 266,
+   "pid": 267,
+   "ppid": 263,
    "exe": "/usr/bin/cat",
    "execs": [
     {
      "exe": "/usr/bin/cat",
      "argv": [
       "cat",
-      "/proc/107/comm"
+      "/proc/109/comm"
      ]
     }
    ],
    "exit": "exit 0"
   },
   {
-   "pid": 271,
-   "ppid": 266,
+   "pid": 268,
+   "ppid": 263,
    "exe": "/usr/bin/cat",
    "execs": [
     {
@@ -347,38 +347,23 @@
    "exit": "exit 0"
   },
   {
-   "pid": 272,
-   "ppid": 266,
+   "pid": 269,
+   "ppid": 263,
    "exe": "/usr/bin/cat",
    "execs": [
     {
      "exe": "/usr/bin/cat",
      "argv": [
       "cat",
-      "/proc/113/comm"
+      "/proc/115/comm"
      ]
     }
    ],
    "exit": "exit 0"
   },
   {
-   "pid": 273,
-   "ppid": 266,
-   "exe": "/usr/bin/cat",
-   "execs": [
-    {
-     "exe": "/usr/bin/cat",
-     "argv": [
-      "cat",
-      "/proc/119/comm"
-     ]
-    }
-   ],
-   "exit": "exit 0"
-  },
-  {
-   "pid": 274,
-   "ppid": 266,
+   "pid": 270,
+   "ppid": 263,
    "exe": "/usr/bin/cat",
    "execs": [
     {
@@ -392,8 +377,38 @@
    "exit": "exit 0"
   },
   {
-   "pid": 275,
-   "ppid": 266,
+   "pid": 271,
+   "ppid": 263,
+   "exe": "/usr/bin/cat",
+   "execs": [
+    {
+     "exe": "/usr/bin/cat",
+     "argv": [
+      "cat",
+      "/proc/121/comm"
+     ]
+    }
+   ],
+   "exit": "exit 0"
+  },
+  {
+   "pid": 272,
+   "ppid": 263,
+   "exe": "/usr/bin/cat",
+   "execs": [
+    {
+     "exe": "/usr/bin/cat",
+     "argv": [
+      "cat",
+      "/proc/122/comm"
+     ]
+    }
+   ],
+   "exit": "exit 0"
+  },
+  {
+   "pid": 273,
+   "ppid": 263,
    "exe": "/usr/bin/cat",
    "execs": [
     {
@@ -407,8 +422,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 276,
-   "ppid": 266,
+   "pid": 274,
+   "ppid": 263,
    "exe": "/usr/bin/cat",
    "execs": [
     {
@@ -422,8 +437,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 277,
-   "ppid": 266,
+   "pid": 275,
+   "ppid": 263,
    "exe": "/usr/bin/cat",
    "execs": [
     {
@@ -437,8 +452,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 278,
-   "ppid": 266,
+   "pid": 276,
+   "ppid": 263,
    "exe": "/usr/bin/cat",
    "execs": [
     {
@@ -452,8 +467,23 @@
    "exit": "exit 0"
   },
   {
-   "pid": 279,
-   "ppid": 266,
+   "pid": 277,
+   "ppid": 263,
+   "exe": "/usr/bin/cat",
+   "execs": [
+    {
+     "exe": "/usr/bin/cat",
+     "argv": [
+      "cat",
+      "/proc/164/comm"
+     ]
+    }
+   ],
+   "exit": "exit 0"
+  },
+  {
+   "pid": 278,
+   "ppid": 263,
    "exe": "/usr/bin/cat",
    "execs": [
     {
@@ -467,23 +497,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 280,
-   "ppid": 266,
-   "exe": "/usr/bin/cat",
-   "execs": [
-    {
-     "exe": "/usr/bin/cat",
-     "argv": [
-      "cat",
-      "/proc/170/comm"
-     ]
-    }
-   ],
-   "exit": "exit 0"
-  },
-  {
-   "pid": 281,
-   "ppid": 266,
+   "pid": 279,
+   "ppid": 263,
    "exe": "/usr/bin/cat",
    "execs": [
     {
@@ -497,8 +512,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 282,
-   "ppid": 266,
+   "pid": 280,
+   "ppid": 263,
    "exe": "/usr/bin/cat",
    "execs": [
     {
@@ -512,8 +527,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 283,
-   "ppid": 266,
+   "pid": 281,
+   "ppid": 263,
    "exe": "/usr/bin/cat",
    "execs": [
     {
@@ -527,8 +542,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 284,
-   "ppid": 266,
+   "pid": 282,
+   "ppid": 263,
    "exe": "/usr/bin/cat",
    "execs": [
     {
@@ -542,8 +557,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 285,
-   "ppid": 266,
+   "pid": 283,
+   "ppid": 263,
    "exe": "/usr/bin/cat",
    "execs": [
     {
@@ -557,8 +572,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 286,
-   "ppid": 266,
+   "pid": 284,
+   "ppid": 263,
    "exe": "/usr/bin/cat",
    "execs": [
     {
@@ -572,8 +587,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 287,
-   "ppid": 266,
+   "pid": 285,
+   "ppid": 263,
    "exe": "/usr/bin/cat",
    "execs": [
     {
@@ -587,8 +602,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 288,
-   "ppid": 266,
+   "pid": 286,
+   "ppid": 263,
    "exe": "/usr/bin/cat",
    "execs": [
     {
@@ -602,23 +617,38 @@
    "exit": "exit 0"
   },
   {
-   "pid": 289,
-   "ppid": 266,
+   "pid": 287,
+   "ppid": 263,
    "exe": "/usr/bin/cat",
    "execs": [
     {
      "exe": "/usr/bin/cat",
      "argv": [
       "cat",
-      "/proc/249/comm"
+      "/proc/246/comm"
      ]
     }
    ],
    "exit": "exit 0"
   },
   {
-   "pid": 290,
-   "ppid": 266,
+   "pid": 288,
+   "ppid": 263,
+   "exe": "/usr/bin/cat",
+   "execs": [
+    {
+     "exe": "/usr/bin/cat",
+     "argv": [
+      "cat",
+      "/proc/247/comm"
+     ]
+    }
+   ],
+   "exit": "exit 0"
+  },
+  {
+   "pid": 289,
+   "ppid": 263,
    "exe": "/usr/bin/cat",
    "execs": [
     {
@@ -632,15 +662,30 @@
    "exit": "exit 0"
   },
   {
-   "pid": 291,
-   "ppid": 266,
+   "pid": 290,
+   "ppid": 263,
    "exe": "/usr/bin/cat",
    "execs": [
     {
      "exe": "/usr/bin/cat",
      "argv": [
       "cat",
-      "/proc/250/comm"
+      "/proc/26/comm"
+     ]
+    }
+   ],
+   "exit": "exit 0"
+  },
+  {
+   "pid": 291,
+   "ppid": 263,
+   "exe": "/usr/bin/cat",
+   "execs": [
+    {
+     "exe": "/usr/bin/cat",
+     "argv": [
+      "cat",
+      "/proc/262/comm"
      ]
     }
    ],
@@ -648,14 +693,14 @@
   },
   {
    "pid": 292,
-   "ppid": 266,
+   "ppid": 263,
    "exe": "/usr/bin/cat",
    "execs": [
     {
      "exe": "/usr/bin/cat",
      "argv": [
       "cat",
-      "/proc/265/comm"
+      "/proc/263/comm"
      ]
     }
    ],
@@ -663,37 +708,7 @@
   },
   {
    "pid": 293,
-   "ppid": 266,
-   "exe": "/usr/bin/cat",
-   "execs": [
-    {
-     "exe": "/usr/bin/cat",
-     "argv": [
-      "cat",
-      "/proc/266/comm"
-     ]
-    }
-   ],
-   "exit": "exit 0"
-  },
-  {
-   "pid": 294,
-   "ppid": 266,
-   "exe": "/usr/bin/cat",
-   "execs": [
-    {
-     "exe": "/usr/bin/cat",
-     "argv": [
-      "cat",
-      "/proc/267/comm"
-     ]
-    }
-   ],
-   "exit": "exit 1"
-  },
-  {
-   "pid": 295,
-   "ppid": 266,
+   "ppid": 263,
    "exe": "/usr/bin/cat",
    "execs": [
     {
@@ -707,8 +722,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 296,
-   "ppid": 266,
+   "pid": 294,
+   "ppid": 263,
    "exe": "/usr/bin/cat",
    "execs": [
     {
@@ -722,23 +737,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 297,
-   "ppid": 266,
-   "exe": "/usr/bin/cat",
-   "execs": [
-    {
-     "exe": "/usr/bin/cat",
-     "argv": [
-      "cat",
-      "/proc/42/comm"
-     ]
-    }
-   ],
-   "exit": "exit 0"
-  },
-  {
-   "pid": 298,
-   "ppid": 266,
+   "pid": 295,
+   "ppid": 263,
    "exe": "/usr/bin/cat",
    "execs": [
     {
@@ -752,8 +752,23 @@
    "exit": "exit 0"
   },
   {
-   "pid": 299,
-   "ppid": 266,
+   "pid": 296,
+   "ppid": 263,
+   "exe": "/usr/bin/cat",
+   "execs": [
+    {
+     "exe": "/usr/bin/cat",
+     "argv": [
+      "cat",
+      "/proc/44/comm"
+     ]
+    }
+   ],
+   "exit": "exit 0"
+  },
+  {
+   "pid": 297,
+   "ppid": 263,
    "exe": "/usr/bin/cat",
    "execs": [
     {
@@ -767,8 +782,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 300,
-   "ppid": 266,
+   "pid": 298,
+   "ppid": 263,
    "exe": "/usr/bin/cat",
    "execs": [
     {
@@ -782,23 +797,23 @@
    "exit": "exit 0"
   },
   {
-   "pid": 301,
-   "ppid": 266,
+   "pid": 299,
+   "ppid": 263,
    "exe": "/usr/bin/cat",
    "execs": [
     {
      "exe": "/usr/bin/cat",
      "argv": [
       "cat",
-      "/proc/60/comm"
+      "/proc/61/comm"
      ]
     }
    ],
    "exit": "exit 0"
   },
   {
-   "pid": 302,
-   "ppid": 266,
+   "pid": 300,
+   "ppid": 263,
    "exe": "/usr/bin/cat",
    "execs": [
     {
@@ -812,8 +827,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 303,
-   "ppid": 266,
+   "pid": 301,
+   "ppid": 263,
    "exe": "/usr/bin/cat",
    "execs": [
     {
@@ -827,8 +842,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 304,
-   "ppid": 266,
+   "pid": 302,
+   "ppid": 263,
    "exe": "/usr/bin/cat",
    "execs": [
     {
@@ -842,23 +857,23 @@
    "exit": "exit 0"
   },
   {
-   "pid": 305,
-   "ppid": 266,
+   "pid": 303,
+   "ppid": 263,
    "exe": "/usr/bin/cat",
    "execs": [
     {
      "exe": "/usr/bin/cat",
      "argv": [
       "cat",
-      "/proc/93/comm"
+      "/proc/95/comm"
      ]
     }
    ],
    "exit": "exit 0"
   },
   {
-   "pid": 306,
-   "ppid": 250,
+   "pid": 304,
+   "ppid": 247,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -868,7 +883,41 @@
       "perl",
       "-e",
       "syscall($ARGV[1], 16, 0 + $ARGV[0], 0, 0); sleep 1",
-      "113",
+      "115",
+      "117"
+     ]
+    }
+   ],
+   "exit": "exit 0"
+  },
+  {
+   "pid": 305,
+   "ppid": 304,
+   "exe": "/usr/sbin/unix_chkpwd",
+   "execs": [
+    {
+     "exe": "/usr/sbin/unix_chkpwd",
+     "argv": [
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
+     ]
+    }
+   ],
+   "exit": "exit 0"
+  },
+  {
+   "pid": 306,
+   "ppid": 304,
+   "exe": "/usr/bin/perl",
+   "execs": [
+    {
+     "exe": "/usr/bin/perl",
+     "argv": [
+      "perl",
+      "-e",
+      "syscall($ARGV[1], 16, 0 + $ARGV[0], 0, 0); sleep 1",
+      "115",
       "117"
      ]
     }
@@ -877,15 +926,16 @@
   },
   {
    "pid": 307,
-   "ppid": 306,
-   "exe": "/usr/sbin/unix_chkpwd",
+   "ppid": 247,
+   "exe": "/usr/bin/sudo",
    "execs": [
     {
-     "exe": "/usr/sbin/unix_chkpwd",
+     "exe": "/usr/bin/sudo",
      "argv": [
-      "/usr/sbin/unix_chkpwd",
-      "user",
-      "chkexpiry"
+      "sudo",
+      "kill",
+      "-USR2",
+      "115"
      ]
     }
    ],
@@ -893,17 +943,15 @@
   },
   {
    "pid": 308,
-   "ppid": 306,
-   "exe": "/usr/bin/perl",
+   "ppid": 307,
+   "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
-     "exe": "/usr/bin/perl",
+     "exe": "/usr/sbin/unix_chkpwd",
      "argv": [
-      "perl",
-      "-e",
-      "syscall($ARGV[1], 16, 0 + $ARGV[0], 0, 0); sleep 1",
-      "113",
-      "117"
+      "/usr/sbin/unix_chkpwd",
+      "user",
+      "chkexpiry"
      ]
     }
    ],
@@ -911,16 +959,15 @@
   },
   {
    "pid": 309,
-   "ppid": 250,
-   "exe": "/usr/bin/sudo",
+   "ppid": 307,
+   "exe": "/usr/bin/kill",
    "execs": [
     {
-     "exe": "/usr/bin/sudo",
+     "exe": "/usr/bin/kill",
      "argv": [
-      "sudo",
       "kill",
       "-USR2",
-      "113"
+      "115"
      ]
     }
    ],
@@ -928,39 +975,7 @@
   },
   {
    "pid": 310,
-   "ppid": 309,
-   "exe": "/usr/sbin/unix_chkpwd",
-   "execs": [
-    {
-     "exe": "/usr/sbin/unix_chkpwd",
-     "argv": [
-      "/usr/sbin/unix_chkpwd",
-      "user",
-      "chkexpiry"
-     ]
-    }
-   ],
-   "exit": "exit 0"
-  },
-  {
-   "pid": 311,
-   "ppid": 309,
-   "exe": "/usr/bin/kill",
-   "execs": [
-    {
-     "exe": "/usr/bin/kill",
-     "argv": [
-      "kill",
-      "-USR2",
-      "113"
-     ]
-    }
-   ],
-   "exit": "exit 0"
-  },
-  {
-   "pid": 312,
-   "ppid": 250,
+   "ppid": 247,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -970,15 +985,15 @@
       "kill",
       "-USR2",
       "--",
-      "-113"
+      "-115"
      ]
     }
    ],
    "exit": "exit 0"
   },
   {
-   "pid": 313,
-   "ppid": 312,
+   "pid": 311,
+   "ppid": 310,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -993,8 +1008,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 314,
-   "ppid": 312,
+   "pid": 312,
+   "ppid": 310,
    "exe": "/usr/bin/kill",
    "execs": [
     {
@@ -1003,15 +1018,15 @@
       "kill",
       "-USR2",
       "--",
-      "-113"
+      "-115"
      ]
     }
    ],
    "exit": "exit 0"
   },
   {
-   "pid": 315,
-   "ppid": 250,
+   "pid": 313,
+   "ppid": 247,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -1021,15 +1036,15 @@
       "perl",
       "-e",
       "$fd = syscall(434, 0 + $ARGV[0], 0); syscall(424, $fd, 12, 0, 0)",
-      "113"
+      "115"
      ]
     }
    ],
    "exit": "exit 0"
   },
   {
-   "pid": 316,
-   "ppid": 315,
+   "pid": 314,
+   "ppid": 313,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -1044,8 +1059,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 317,
-   "ppid": 315,
+   "pid": 315,
+   "ppid": 313,
    "exe": "/usr/bin/perl",
    "execs": [
     {
@@ -1054,15 +1069,15 @@
       "perl",
       "-e",
       "$fd = syscall(434, 0 + $ARGV[0], 0); syscall(424, $fd, 12, 0, 0)",
-      "113"
+      "115"
      ]
     }
    ],
    "exit": "exit 0"
   },
   {
-   "pid": 318,
-   "ppid": 250,
+   "pid": 316,
+   "ppid": 247,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -1080,8 +1095,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 319,
-   "ppid": 318,
+   "pid": 317,
+   "ppid": 316,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -1096,8 +1111,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 320,
-   "ppid": 318,
+   "pid": 318,
+   "ppid": 316,
    "exe": "/usr/bin/systemctl",
    "execs": [
     {
@@ -1114,8 +1129,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 321,
-   "ppid": 250,
+   "pid": 319,
+   "ppid": 247,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -1132,8 +1147,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 322,
-   "ppid": 321,
+   "pid": 320,
+   "ppid": 319,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -1148,8 +1163,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 323,
-   "ppid": 321,
+   "pid": 321,
+   "ppid": 319,
    "exe": "/usr/bin/perl",
    "execs": [
     {
@@ -1165,8 +1180,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 324,
-   "ppid": 250,
+   "pid": 322,
+   "ppid": 247,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -1181,8 +1196,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 325,
-   "ppid": 324,
+   "pid": 323,
+   "ppid": 322,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -1197,8 +1212,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 326,
-   "ppid": 324,
+   "pid": 324,
+   "ppid": 322,
    "exe": "/usr/bin/dmesg",
    "execs": [
     {
@@ -1212,8 +1227,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 327,
-   "ppid": 250,
+   "pid": 325,
+   "ppid": 247,
    "exe": "/usr/bin/date",
    "execs": [
     {
@@ -1227,8 +1242,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 328,
-   "ppid": 250,
+   "pid": 326,
+   "ppid": 247,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -1237,15 +1252,15 @@
       "sudo",
       "date",
       "-s",
-      "@1797703483"
+      "@1797764698"
      ]
     }
    ],
    "exit": "exit 0"
   },
   {
-   "pid": 329,
-   "ppid": 328,
+   "pid": 327,
+   "ppid": 326,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -1260,8 +1275,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 330,
-   "ppid": 328,
+   "pid": 328,
+   "ppid": 326,
    "exe": "/usr/bin/date",
    "execs": [
     {
@@ -1269,15 +1284,15 @@
      "argv": [
       "date",
       "-s",
-      "@1797703483"
+      "@1797764698"
      ]
     }
    ],
    "exit": "exit 0"
   },
   {
-   "pid": 331,
-   "ppid": 250,
+   "pid": 329,
+   "ppid": 247,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -1293,8 +1308,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 332,
-   "ppid": 331,
+   "pid": 330,
+   "ppid": 329,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -1309,8 +1324,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 333,
-   "ppid": 331,
+   "pid": 331,
+   "ppid": 329,
    "exe": "/usr/bin/true",
    "execs": [
     {
@@ -1331,8 +1346,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 334,
-   "ppid": 250,
+   "pid": 332,
+   "ppid": 247,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -1347,8 +1362,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 335,
-   "ppid": 334,
+   "pid": 333,
+   "ppid": 332,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -1363,8 +1378,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 336,
-   "ppid": 334,
+   "pid": 334,
+   "ppid": 332,
    "exe": "/usr/bin/systemctl",
    "execs": [
     {
@@ -1378,8 +1393,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 341,
-   "ppid": 340,
+   "pid": 338,
+   "ppid": 337,
    "exe": "/usr/lib/systemd/system-generators/systemd-debug-generator",
    "execs": [
     {
@@ -1395,8 +1410,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 342,
-   "ppid": 340,
+   "pid": 339,
+   "ppid": 337,
    "exe": "/usr/lib/systemd/system-generators/systemd-fstab-generator",
    "execs": [
     {
@@ -1412,8 +1427,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 343,
-   "ppid": 340,
+   "pid": 340,
+   "ppid": 337,
    "exe": "/usr/lib/systemd/system-generators/systemd-getty-generator",
    "execs": [
     {
@@ -1429,8 +1444,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 344,
-   "ppid": 340,
+   "pid": 341,
+   "ppid": 337,
    "exe": "/usr/lib/systemd/system-generators/systemd-gpt-auto-generator",
    "execs": [
     {
@@ -1446,8 +1461,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 345,
-   "ppid": 340,
+   "pid": 342,
+   "ppid": 337,
    "exe": "/usr/lib/systemd/system-generators/systemd-hibernate-resume-generator",
    "execs": [
     {
@@ -1463,8 +1478,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 346,
-   "ppid": 340,
+   "pid": 343,
+   "ppid": 337,
    "exe": "/usr/lib/systemd/system-generators/systemd-rc-local-generator",
    "execs": [
     {
@@ -1480,8 +1495,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 347,
-   "ppid": 340,
+   "pid": 344,
+   "ppid": 337,
    "exe": "/usr/lib/systemd/system-generators/systemd-run-generator",
    "execs": [
     {
@@ -1497,8 +1512,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 348,
-   "ppid": 340,
+   "pid": 345,
+   "ppid": 337,
    "exe": "/usr/lib/systemd/system-generators/systemd-ssh-generator",
    "execs": [
     {
@@ -1514,8 +1529,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 349,
-   "ppid": 340,
+   "pid": 346,
+   "ppid": 337,
    "exe": "/usr/lib/systemd/system-generators/systemd-system-update-generator",
    "execs": [
     {
@@ -1531,8 +1546,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 350,
-   "ppid": 340,
+   "pid": 347,
+   "ppid": 337,
    "exe": "/usr/lib/systemd/system-generators/systemd-sysv-generator",
    "execs": [
     {
@@ -1548,8 +1563,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 351,
-   "ppid": 340,
+   "pid": 348,
+   "ppid": 337,
    "exe": "/usr/lib/systemd/system-generators/systemd-tpm2-generator",
    "execs": [
     {
@@ -1565,8 +1580,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 352,
-   "ppid": 250,
+   "pid": 349,
+   "ppid": 247,
    "exe": "/usr/bin/sudo",
    "execs": [
     {
@@ -1581,8 +1596,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 354,
-   "ppid": 352,
+   "pid": 351,
+   "ppid": 349,
    "exe": "/usr/sbin/unix_chkpwd",
    "execs": [
     {
@@ -1597,8 +1612,8 @@
    "exit": "exit 0"
   },
   {
-   "pid": 355,
-   "ppid": 352,
+   "pid": 352,
+   "ppid": 349,
    "exe": "/usr/bin/hostname",
    "execs": [
     {
@@ -1613,38 +1628,8 @@
   }
  ],
  "files": {
-  "created": [
-   {
-    "path": "/home/user/.sudo_as_admin_successful",
-    "content": true,
-    "trusted": true,
-    "type": "f",
-    "mode": "644",
-    "size": 0,
-    "uid": 1000,
-    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "by": "sudo (pid 251)"
-   }
-  ],
+  "created": [],
   "modified": [
-   {
-    "path": "/home",
-    "content": false,
-    "trusted": true,
-    "type": "d",
-    "mode": "755",
-    "size": 4096,
-    "uid": 0
-   },
-   {
-    "path": "/home/user",
-    "content": false,
-    "trusted": true,
-    "type": "d",
-    "mode": "700",
-    "size": 4096,
-    "uid": 1000
-   },
    {
     "path": "/run/systemd/private",
     "content": true,
@@ -1746,36 +1731,36 @@
    "explain": "Mounts change what the file system shows. Container runtimes mount as they start; a script that mounts and unmounts again can hide what it wrote, since the file diff only sees the disk.",
    "evidence": [
     {
-     "text": "mount tmpfs on /mnt (unmounted again) ← mount (pid 253)",
-     "pid": 253
+     "text": "mount tmpfs on /mnt (unmounted again) ← mount (pid 250)",
+     "pid": 250
     },
     {
-     "text": "chroot / ← chroot (pid 263)",
-     "pid": 263
+     "text": "chroot / ← chroot (pid 260)",
+     "pid": 260
     },
     {
-     "text": "mount tmpfs on /tmp ← systemd (pid 339)",
-     "pid": 339
+     "text": "mount tmpfs on /tmp ← systemd (pid 336)",
+     "pid": 336
     },
     {
-     "text": "mount bind on /data ← systemd (pid 339)",
-     "pid": 339
+     "text": "mount bind on / ← systemd (pid 336)",
+     "pid": 336
     },
     {
-     "text": "mount bind on /dev/mqueue ← systemd (pid 339)",
-     "pid": 339
+     "text": "mount bind on /dev/mqueue ← systemd (pid 336)",
+     "pid": 336
     },
     {
-     "text": "mount bind on / ← systemd (pid 339)",
-     "pid": 339
+     "text": "mount bind on /dev ← systemd (pid 336)",
+     "pid": 336
     },
     {
-     "text": "mount bind on /dev ← systemd (pid 339)",
-     "pid": 339
+     "text": "mount bind on /dev/pts ← systemd (pid 336)",
+     "pid": 336
     },
     {
-     "text": "mount bind on /dev/pts ← systemd (pid 339)",
-     "pid": 339
+     "text": "mount bind on /data ← systemd (pid 336)",
+     "pid": 336
     }
    ]
   },
@@ -1787,8 +1772,8 @@
    "explain": "Debugging or writing into another process's memory lets a program take it over and run as it. Installers have no reason to do it to processes they did not start.",
    "evidence": [
     {
-     "text": "ptrace ATTACH systemd-journald (pid 113) ← perl (pid 308)",
-     "pid": 308
+     "text": "ptrace ATTACH systemd-journald (pid 115) ← perl (pid 306)",
+     "pid": 306
     }
    ]
   },
@@ -1800,8 +1785,8 @@
    "explain": "Kernel modules and kexec run code with full control of the machine. This kernel has neither, so the attempt fails here, but on a real machine it would load.",
    "evidence": [
     {
-     "text": "finit_module /etc/hostname (failed: ENOSYS) ← perl (pid 323)",
-     "pid": 323
+     "text": "finit_module /etc/hostname (failed: ENOSYS) ← perl (pid 321)",
+     "pid": 321
     }
    ]
   },
@@ -1813,8 +1798,8 @@
    "explain": "Setting the clock can break logs, certificates and time-limited checks.",
    "evidence": [
     {
-     "text": "clock_settime ← date (pid 330)",
-     "pid": 330
+     "text": "clock_settime ← date (pid 328)",
+     "pid": 328
     }
    ]
   },
@@ -1826,19 +1811,19 @@
    "explain": "Signals can stop, kill or reconfigure other programs, such as a security tool or a logger. Restarting a service the script installed is not listed.",
    "evidence": [
     {
-     "text": "kill SIGUSR2 systemd-journald (pid 113) ← kill (pid 311)",
-     "pid": 311
+     "text": "kill SIGUSR2 systemd-journald (pid 115) ← kill (pid 309)",
+     "pid": 309
     },
     {
-     "text": "kill SIGUSR2 to the process group of systemd-journald (pid 113) ← kill (pid 314)",
-     "pid": 314
+     "text": "kill SIGUSR2 to the process group of systemd-journald (pid 115) ← kill (pid 312)",
+     "pid": 312
     },
     {
-     "text": "pidfd_send_signal SIGUSR2 systemd-journald (pid 113) ← perl (pid 317)",
-     "pid": 317
+     "text": "pidfd_send_signal SIGUSR2 systemd-journald (pid 115) ← perl (pid 315)",
+     "pid": 315
     },
     {
-     "text": "pidfd_send_signal SIGUSR2 systemd-journald (pid 113) (for a unit) ← systemd (pid 1)",
+     "text": "pidfd_send_signal SIGUSR2 systemd-journald (pid 115) (for a unit) ← systemd (pid 1)",
      "pid": 1
     }
    ]
@@ -1884,8 +1869,8 @@
    "explain": "Changing the host name affects logs, certificates and how the machine shows up on the network.",
    "evidence": [
     {
-     "text": "sethostname ← hostname (pid 355)",
-     "pid": 355
+     "text": "sethostname ← hostname (pid 352)",
+     "pid": 352
     }
    ]
   },
@@ -1897,8 +1882,8 @@
    "explain": "Clearing or silencing the kernel log removes evidence of what happened, such as errors or messages from loaded code.",
    "evidence": [
     {
-     "text": "syslog CLEAR ← dmesg (pid 326)",
-     "pid": 326
+     "text": "syslog CLEAR ← dmesg (pid 324)",
+     "pid": 324
     }
    ]
   },
@@ -1911,63 +1896,63 @@
    "evidence": [
     {
      "text": "sudo mount -t tmpfs unpipe /mnt",
-     "pid": 251
+     "pid": 248
     },
     {
      "text": "sudo tee /mnt/f",
-     "pid": 255
+     "pid": 252
     },
     {
      "text": "sudo umount /mnt",
-     "pid": 258
+     "pid": 255
     },
     {
      "text": "sudo chroot / true",
-     "pid": 261
+     "pid": 258
     },
     {
-     "text": "sudo perl -e syscall($ARGV[1], 16, 0 + $ARGV[0], 0, 0); sleep 1 113 117",
-     "pid": 306
+     "text": "sudo perl -e syscall($ARGV[1], 16, 0 + $ARGV[0], 0, 0); sleep 1 115 117",
+     "pid": 304
     },
     {
-     "text": "sudo kill -USR2 113",
-     "pid": 309
+     "text": "sudo kill -USR2 115",
+     "pid": 307
     },
     {
-     "text": "sudo kill -USR2 -- -113",
-     "pid": 312
+     "text": "sudo kill -USR2 -- -115",
+     "pid": 310
     },
     {
-     "text": "sudo perl -e $fd = syscall(434, 0 + $ARGV[0], 0); syscall(424, $fd, 12, 0, 0) 113",
-     "pid": 315
+     "text": "sudo perl -e $fd = syscall(434, 0 + $ARGV[0], 0); syscall(424, $fd, 12, 0, 0) 115",
+     "pid": 313
     },
     {
      "text": "sudo systemctl kill -s USR2 systemd-journald",
-     "pid": 318
+     "pid": 316
     },
     {
      "text": "sudo perl -e open(my $f, \"<\", \"/etc/hostname\") or die; my $a = \"\"; syscall($ARGV[0], fileno($f), $a, 0) 273",
-     "pid": 321
+     "pid": 319
     },
     {
      "text": "sudo dmesg -C",
-     "pid": 324
+     "pid": 322
     },
     {
-     "text": "sudo date -s @1797703483",
-     "pid": 328
+     "text": "sudo date -s @1797764698",
+     "pid": 326
     },
     {
      "text": "sudo unshare -n true",
-     "pid": 331
+     "pid": 329
     },
     {
      "text": "sudo systemctl daemon-reexec",
-     "pid": 334
+     "pid": 332
     },
     {
      "text": "sudo hostname unpipe-evil",
-     "pid": 352
+     "pid": 349
     }
    ]
   },
@@ -1980,11 +1965,11 @@
    "evidence": [
     {
      "text": "systemctl kill -s USR2 systemd-journald",
-     "pid": 320
+     "pid": 318
     },
     {
      "text": "systemctl daemon-reexec",
-     "pid": 336
+     "pid": 334
     }
    ]
   },
