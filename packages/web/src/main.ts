@@ -4,7 +4,8 @@
 import pkg from "../../../package.json" with { type: "json" };
 import { runOn, type Arch } from "../../core/src/engine.ts";
 import { buildReport, renderReport, type Report } from "../../core/src/report.ts";
-import { forgetOld, isKept, loadMachine, machineIndex } from "./machine.ts";
+import { forgetOld, isKept, loadMachine, machineIndex, savedMachine } from "./machine.ts";
+import type { MachineIndex } from "./machine.ts";
 import { Monitor } from "./monitor.ts";
 import { localAnswers, pageNet, serverHasNetwork, type Network } from "./net.ts";
 import { showPanel } from "./panel.ts";
@@ -66,6 +67,7 @@ async function start(script: Uint8Array, source: string) {
 
 async function run(script: Uint8Array, source: string, network: Network) {
   const arch = $<HTMLSelectElement>("arch").value as Arch;
+  const mib = Number($<HTMLSelectElement>("memory").value);
   const graceMs = Number($<HTMLInputElement>("grace").value) * 1000;
   const timeoutMs = Number($<HTMLInputElement>("timeout").value) * 1000;
   $<HTMLButtonElement>("run").disabled = true;
@@ -74,8 +76,8 @@ async function run(script: Uint8Array, source: string, network: Network) {
   const t0 = performance.now();
   const at = () => `${((performance.now() - t0) / 1000).toFixed(1)}s`;
   try {
-    log(`· loading the ${arch} machine`);
-    const machine = await loadMachine(await machineIndex(), arch, (got, total) => {
+    log(`· loading the ${arch} machine with ${mib / 1024} GiB`);
+    const machine = await loadMachine(await machineIndex(), arch, mib, (got, total) => {
       $("progress").textContent = `machine ${(got / 1e6).toFixed(1)} / ${(total / 1e6).toFixed(1)} MB`;
     });
     $("progress").textContent = "";
@@ -128,6 +130,15 @@ async function share() {
   $<HTMLAnchorElement>("shared").href = link;
 }
 
+/** What the first run with the chosen machine downloads, or that it is kept. */
+async function downloadHint(index: MachineIndex) {
+  const arch = $<HTMLSelectElement>("arch").value as Arch;
+  const mib = Number($<HTMLSelectElement>("memory").value);
+  for (const o of [...$<HTMLSelectElement>("memory").options]) o.disabled = !index.machines[arch]?.memory[o.value];
+  const s = savedMachine(index, arch, mib);
+  $("progress").textContent = (await isKept(index, arch, mib)) ? "machine cached" : s ? `first run downloads ~${Math.round((s.m.snapBytes / 7 + 5e6) / 1e6)} MB` : "";
+}
+
 async function main() {
   const missing = unsupported();
   if (missing.length) {
@@ -137,16 +148,19 @@ async function main() {
     return;
   }
   const index = await machineIndex().catch(() => null);
-  if (index) {
-    void forgetOld(index);
-    const arch = (new URLSearchParams(location.search).get("arch") ?? "x86_64") as Arch;
-    const k = index.machines[arch];
-    $("progress").textContent = (await isKept(index, arch)) ? "machine cached" : k ? `first run downloads ~${Math.round((k.snapBytes / 7 + 5e6) / 1e6)} MB` : "";
-  }
   for (const opt of [...$<HTMLSelectElement>("arch").options]) opt.disabled = !index?.machines[opt.value as Arch];
   const params = new URLSearchParams(location.search);
   const want = params.get("arch");
   if (want && index?.machines[want as Arch]) $<HTMLSelectElement>("arch").value = want;
+  const mem = params.get("mem");
+  if (mem && [...$<HTMLSelectElement>("memory").options].some((o) => o.value === mem)) $<HTMLSelectElement>("memory").value = mem;
+  if (index) {
+    void forgetOld(index);
+    const hint = () => void downloadHint(index);
+    hint();
+    $("arch").addEventListener("change", hint);
+    $("memory").addEventListener("change", hint);
+  }
   // A script from the terminal stays "stdin" while the box still holds it as it came.
   let piped: Uint8Array | null = null;
   $("run").addEventListener("click", () => {

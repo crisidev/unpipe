@@ -7,9 +7,30 @@ import { loadKernelModule, openHttpDisk } from "unkernel";
 import type { Arch, Machine } from "../../core/src/engine.ts";
 import { fromTagged } from "../../core/src/tagged.ts";
 
+/** One saved machine: a memory preset (engine.ts MEMORY_PRESETS) of an architecture. */
+export interface SavedMachine {
+  key: string;
+  path: string;
+  snapBytes: number;
+}
+
 export interface MachineIndex {
   kernel: string;
-  machines: Partial<Record<Arch, { key: string; path: string; image: string; upper: string; distroSha256: string; snapBytes: number }>>;
+  machines: Partial<
+    Record<
+      Arch,
+      { image: string; upper: string; distro: string; distroSha256: string; defaultMemory: number; memory: Record<string, SavedMachine> }
+    >
+  >;
+}
+
+/** The saved machine for arch with mib MiB (the architecture's default when the server has no such preset). */
+export function savedMachine(index: MachineIndex, arch: Arch, mib?: number): { mib: number; m: SavedMachine } | undefined {
+  const a = index.machines[arch];
+  if (!a) return undefined;
+  const want = mib !== undefined && a.memory[mib] ? mib : a.defaultMemory;
+  const m = a.memory[want];
+  return m ? { mib: want, m } : undefined;
 }
 
 export async function machineIndex(): Promise<MachineIndex> {
@@ -38,13 +59,14 @@ export async function forgetOld(index: MachineIndex): Promise<void> {
   const cache = await store();
   if (!cache) return;
   const abs = (p: string) => new URL(p, location.href).href;
-  const want = new Set([abs(index.kernel), ...Object.values(index.machines).flatMap((m) => (m ? [abs(`${m.path}machine.snap`), abs(`${m.path}machine.state`)] : []))]);
+  const saved = Object.values(index.machines).flatMap((a) => (a ? Object.values(a.memory) : []));
+  const want = new Set([abs(index.kernel), ...saved.flatMap((m) => [abs(`${m.path}machine.snap`), abs(`${m.path}machine.state`)])]);
   for (const req of await cache.keys()) if (!want.has(req.url)) await cache.delete(req);
 }
 
 /** Whether this browser already keeps a machine's files (no download before it starts). */
-export async function isKept(index: MachineIndex, arch: Arch): Promise<boolean> {
-  const m = index.machines[arch];
+export async function isKept(index: MachineIndex, arch: Arch, mib?: number): Promise<boolean> {
+  const m = savedMachine(index, arch, mib)?.m;
   const cache = await store();
   if (!m || !cache) return false;
   const abs = (p: string) => new URL(p, location.href).href;
@@ -82,9 +104,11 @@ async function bytes(url: string, onProgress?: (got: number) => void): Promise<U
 const CHUNK = 65536;
 const gunzipText = (b: Uint8Array) => new Response(new Blob([b as BlobPart]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
 
-export async function loadMachine(index: MachineIndex, arch: Arch, onProgress?: (got: number, total: number) => void): Promise<Machine> {
-  const m = index.machines[arch];
-  if (!m) throw new Error(`no ${arch} machine on this server`);
+export async function loadMachine(index: MachineIndex, arch: Arch, mib: number | undefined, onProgress?: (got: number, total: number) => void): Promise<Machine> {
+  const a = index.machines[arch];
+  const s = savedMachine(index, arch, mib);
+  if (!a || !s) throw new Error(`no ${arch} machine on this server`);
+  const m = s.m;
   const abs = (p: string) => new URL(p, location.href).href;
   const [module, snap, state] = await Promise.all([
     kernel(abs(index.kernel)),
@@ -94,9 +118,10 @@ export async function loadMachine(index: MachineIndex, arch: Arch, onProgress?: 
   return {
     arch,
     // The distro by its sha256: the snapshot was taken with it so (vm.ts distroSpec).
-    boot: { kernel: module, distro: { kind: "http", url: abs(`${m.path}distro.img`), sha256: m.distroSha256, chunkSize: CHUNK } },
-    image: m.image,
-    upper: m.upper,
+    boot: { kernel: module, distro: { kind: "http", url: abs(a.distro), sha256: a.distroSha256, chunkSize: CHUNK } },
+    image: a.image,
+    upper: a.upper,
+    memoryMiB: s.mib,
     snap,
     diskState: state.diskState,
     openDisk: () => openHttpDisk(abs(`${m.path}machine.img`), { persist: false, chunkSize: CHUNK }),

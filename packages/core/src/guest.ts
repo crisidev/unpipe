@@ -91,15 +91,30 @@ const MASK = [
 /** Timers off, so nothing fires in the middle of a run. */
 const TIMERS = ["apt-daily.timer", "apt-daily-upgrade.timer", "dpkg-db-backup.timer", "fstrim.timer", "systemd-tmpfiles-clean.timer"];
 
+/**
+ * What a slim image (images/debian.nix) lacks and scripts take for granted,
+ * and systemd. Installed from the .deb files pinned in images/debs-ARCH.json
+ * (packages/dev/src/lock-debs.ts writes them; Nix fetches them), mounted
+ * at DEBS_DIR: the base setup needs no network.
+ */
+export const BASE_PACKAGES = [
+  "sudo", "curl", "wget", "ca-certificates", "procps", "iproute2", "xz-utils", "zstd", "unzip", "less", "libatomic1", "dbus-daemon",
+  "systemd", "systemd-sysv", "kmod",
+];
+export const DEBS_DIR = "/run/unpipe-debs";
+
 /** Guest shell, as root on the base disk: install and switch to systemd. */
 export const BASE_SETUP = `set -e
 export DEBIAN_FRONTEND=noninteractive
-apt-get -qq update
-# What a slim image (images/debian.nix) lacks and scripts take for granted.
-apt-get -qq install -y --no-install-recommends sudo curl wget ca-certificates procps iproute2 xz-utils zstd unzip less libatomic1 dbus-daemon >/dev/null
-grep -l '^Package: systemd-sysv' /etc/apt/preferences.d/* | xargs -r rm -f
-apt-get -qq install -y --no-install-recommends systemd systemd-sysv kmod >/dev/null
-apt-get -qq clean
+# dpkg configures what it unpacked at the end of a pass, so a package that
+# pre-depends on another of the set (systemd on libsystemd-shared,
+# systemd-sysv on systemd) goes in on a later pass.
+ok=
+for pass in 1 2 3 4 5; do
+  if dpkg -i --skip-same-version --force-confnew ${DEBS_DIR}/*.deb >/tmp/dpkg.log 2>&1; then ok=1; break; fi
+done
+[ -n "$ok" ] || { cat /tmp/dpkg.log >&2; exit 1; }
+rm -f /tmp/dpkg.log
 cp -p /usr/local/sbin/kw-init /usr/local/sbin/kw-init.sysv
 install -m 755 /run/unpipe-base/kw-init /usr/local/sbin/kw-init
 install -m 644 /run/unpipe-base/kw-net.service /run/unpipe-base/kwtty.service /etc/systemd/system/

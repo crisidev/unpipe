@@ -13,7 +13,9 @@
   "arch": "aarch64",
   "image": "debian-13.7-f690ed220a14dcec",
   "user": "user",
-  "network": "host"
+  "network": "host",
+  "cpus": 1,
+  "memoryMiB": 2048
  },
  "run": {
   "durationMs": 12914,

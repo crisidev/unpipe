@@ -2,6 +2,13 @@
 members = ["crates/*"]
 resolver = "3"
 
+# One version for the whole project (package.json says the same; a release
+# tag vX.Y.Z must match both).
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
 [profile.release]
 lto = true
 strip = true

@@ -4,6 +4,18 @@
   inputs = {
     flake-utils.url = "github:numtide/flake-utils";
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+    naersk = {
+      url = "github:nix-community/naersk";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    fenix = {
+      url = "github:nix-community/fenix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    nix2container = {
+      url = "github:nlewo/nix2container";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -11,13 +23,20 @@
       self,
       flake-utils,
       nixpkgs,
+      naersk,
+      fenix,
+      nix2container,
     }:
     flake-utils.lib.eachDefaultSystem (
       system:
       let
         pkgs = import nixpkgs { inherit system; };
+        lib = pkgs.lib;
+        inherit (pkgs.stdenv.hostPlatform) isLinux;
         # unkernel needs Node >= 24.20 (JSPI).
         nodejs = pkgs.nodejs_24;
+        version = (builtins.fromTOML (builtins.readFile ./Cargo.toml)).workspace.package.version;
+
         # unkernel built from its pinned upstream with our kernel patches on
         # top (kernel/unkernel.nix). Only the files git tracks are seen.
         kernelPatches =
@@ -27,42 +46,296 @@
           if builtins.pathExists dir then
             map (n: dir + "/${n}") (
               builtins.sort builtins.lessThan (
-                builtins.filter (pkgs.lib.hasSuffix ".patch") (builtins.attrNames (builtins.readDir dir))
+                builtins.filter (lib.hasSuffix ".patch") (builtins.attrNames (builtins.readDir dir))
               )
             )
           else
             [ ];
         unkernel = pkgs.callPackage ./kernel/unkernel.nix { patches = kernelPatches; };
         # The distro images createKernel({ distro }) boots, one per architecture.
-        image-amd64 = pkgs.callPackage ./images/debian.nix { unkernelSrc = unkernel.src; arch = "amd64"; };
-        image-arm64 = pkgs.callPackage ./images/debian.nix { unkernelSrc = unkernel.src; arch = "arm64"; };
+        image-amd64 = pkgs.callPackage ./images/debian.nix {
+          unkernelSrc = unkernel.src;
+          arch = "amd64";
+        };
+        image-arm64 = pkgs.callPackage ./images/debian.nix {
+          unkernelSrc = unkernel.src;
+          arch = "arm64";
+        };
+        # The packages the base setup installs in each, pinned (images/debs-ARCH.json).
+        debs-amd64 = pkgs.callPackage ./images/debs.nix { arch = "amd64"; };
+        debs-arm64 = pkgs.callPackage ./images/debs.nix { arch = "arm64"; };
+
+        # The Rust workspace (crates/): static musl binaries on Linux, so the
+        # CLI runs on any distribution and the server's image holds one file.
+        # The compiler is fenix's stable toolchain with the musl target added
+        # (pkgsStatic would build LLVM and rustc from source); ring's C and the
+        # link go through nixpkgs' musl gcc, which the binary cache has.
+        muslTarget = "${pkgs.stdenv.hostPlatform.parsed.cpu.name}-unknown-linux-musl";
+        muslCc = pkgs.pkgsStatic.stdenv.cc;
+        fenixPkgs = fenix.packages.${system};
+        toolchain = fenixPkgs.combine (
+          [
+            fenixPkgs.stable.cargo
+            fenixPkgs.stable.rustc
+            fenixPkgs.stable.clippy
+          ]
+          ++ lib.optional isLinux fenixPkgs.targets.${muslTarget}.stable.rust-std
+        );
+        naersk' = pkgs.callPackage naersk {
+          cargo = toolchain;
+          rustc = toolchain;
+          clippy = toolchain;
+        };
+        targetEnv = lib.optionalAttrs isLinux (
+          let
+            t = lib.toUpper (builtins.replaceStrings [ "-" ] [ "_" ] muslTarget);
+            cc = "${muslCc}/bin/${muslCc.targetPrefix}cc";
+          in
+          {
+            CARGO_BUILD_TARGET = muslTarget;
+            "CARGO_TARGET_${t}_LINKER" = cc;
+            "CC_${builtins.replaceStrings [ "-" ] [ "_" ] muslTarget}" = cc;
+            CARGO_BUILD_RUSTFLAGS = "-C target-feature=+crt-static";
+          }
+        );
+        rustPackage =
+          args:
+          naersk'.buildPackage (
+            targetEnv
+            // {
+              inherit version;
+              src = rustSrc;
+            }
+            // args
+          );
+        rustSrc = lib.fileset.toSource {
+          root = ./.;
+          fileset = lib.fileset.unions [
+            ./Cargo.toml
+            ./Cargo.lock
+            ./crates
+          ];
+        };
+        crate =
+          name: bin:
+          rustPackage {
+            inherit name;
+            pname = name;
+            cargoBuildOptions =
+              o:
+              o
+              ++ [
+                "-p"
+                name
+              ];
+            meta.mainProgram = bin;
+          };
+        # `curl x | unpipe`: the client, with its local Wisp proxy. macOS has
+        # no static linking (libSystem is always dynamic): a library Nix
+        # linked from the store (libiconv) is pointed at the copy macOS ships
+        # in /usr/lib, and the build fails if the binary still names the store.
+        cli = (crate "unpipe" "unpipe").overrideAttrs (
+          old:
+          lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
+            postFixup = (old.postFixup or "") + ''
+              bin=$out/bin/unpipe
+              for lib in $(otool -L "$bin" | awk 'NR > 1 && $1 ~ "^/nix/store/" { print $1 }'); do
+                install_name_tool -change "$lib" "/usr/lib/$(basename "$lib")" "$bin"
+              done
+              # The change voids the ad-hoc signature arm64 macOS requires.
+              ${pkgs.darwin.sigtool}/bin/codesign -f -s - "$bin"
+              if otool -L "$bin" | tail -n +2 | grep -v -E '^\s+(/usr/lib/|/System/)'; then
+                echo "unpipe links libraries outside /usr/lib and /System" >&2
+                exit 1
+              fi
+            '';
+          }
+        );
+        # unpipe.crisidev.org: the page, its files, shared reports, the proxy (off by default).
+        server = crate "unpipe-server" "unpipe-server";
+
+        # The npm workspace (packages/), its dependencies from package-lock.json.
+        npmSrc = lib.fileset.toSource {
+          root = ./.;
+          fileset = lib.fileset.unions [
+            ./package.json
+            ./package-lock.json
+            ./tsconfig.json
+            ./packages
+            ./testdata
+          ];
+        };
+        npmDeps = pkgs.importNpmLock { npmRoot = npmSrc; };
+        npmPackage =
+          args:
+          pkgs.buildNpmPackage (
+            {
+              inherit version nodejs npmDeps;
+              src = npmSrc;
+              npmConfigHook = pkgs.importNpmLock.npmConfigHook;
+              dontNpmBuild = true;
+            }
+            // args
+          );
+        # The page, bundled, with the unkernel SDK under /sdk/ (no machines:
+        # those need the network to set up, outside the sandbox).
+        site = npmPackage {
+          pname = "unpipe-site";
+          # Files for a browser: no shebangs to patch (the SDK's cli.mjs would
+          # pull Node into the server's image), and nothing may refer to Node.
+          dontFixup = true;
+          disallowedReferences = [ nodejs ];
+          buildPhase = ''
+            runHook preBuild
+            UNPIPE_WEB_OUT=$PWD/out node packages/web/build.ts --site
+            runHook postBuild
+          '';
+          installPhase = ''
+            runHook preInstall
+            cp -r out/site $out
+            runHook postInstall
+          '';
+        };
+
+        # What the page boots, under /files/: our kernel and, per
+        # architecture, the saved machine (packages/web/build.ts): our image
+        # made from the pinned Debian packages, booted, set up and saved, all
+        # without the network. The disk is stored without its holes
+        # (crates/server/src/sparse.rs serves it).
+        files = npmPackage {
+          pname = "unpipe-files";
+          nativeBuildInputs = [ pkgs.erofs-utils ];
+          UNPIPE_KERNEL = "${unkernel.bundle}/unkernel.wasm";
+          UNPIPE_IMAGE_AMD64 = "${image-amd64}/debianamd64.erofs";
+          UNPIPE_IMAGE_ARM64 = "${image-arm64}/debianarm64.erofs";
+          UNPIPE_DEBS_AMD64 = debs-amd64;
+          UNPIPE_DEBS_ARM64 = debs-arm64;
+          buildPhase = ''
+            runHook preBuild
+            export HOME=$TMPDIR XDG_CACHE_HOME=$TMPDIR/cache
+            UNPIPE_WEB_OUT=$PWD/out node packages/web/build.ts
+            runHook postBuild
+          '';
+          installPhase = ''
+            runHook preInstall
+            cp -r out/files $out
+            runHook postInstall
+          '';
+          dontFixup = true;
+          disallowedReferences = [ nodejs ];
+        };
+
+        # The server's image, built for the system it is built on (CI builds
+        # amd64 and arm64 natively and joins them in one tag). The machines
+        # are a layer of their own: a new server leaves it as it was. Shared
+        # reports live under /data (a volume).
+        n2c = nix2container.packages.${system}.nix2container;
+        container = n2c.buildImage {
+          name = "docker.io/crisidev/unpipe";
+          tag = version;
+          # The machines first: they change least, and are most of the image.
+          layers = [ (n2c.buildLayer { deps = [ files ]; }) ];
+          config = {
+            entrypoint = [ (lib.getExe server) ];
+            env = [
+              "UNPIPE_LISTEN=0.0.0.0:8080"
+              "UNPIPE_SITE=${site}"
+              "UNPIPE_FILES=${files}"
+              "UNPIPE_REPORTS=/data/reports"
+            ];
+            exposedPorts."8080/tcp" = { };
+            user = "65534:65534";
+          };
+        };
       in
       {
         packages = {
+          default = cli;
+          inherit
+            cli
+            server
+            site
+            files
+            ;
           # What we boot: our patched kernel bundled with unkernel's
           # initramfs and data disk template (createKernel({ kernel })). Its
           # build steps: .#kernel.vmlinux, .#kernel.kwemu, .#kernel.lld.
           kernel = unkernel.bundle;
           # The same with the SMP kernel (more than one CPU).
           kernel-smp = unkernel.bundleSmp;
-          inherit image-amd64 image-arm64;
+          inherit
+            image-amd64
+            image-arm64
+            debs-amd64
+            debs-arm64
+            ;
+        }
+        // lib.optionalAttrs isLinux { inherit container; };
+
+        apps.default = flake-utils.lib.mkApp { drv = cli; };
+
+        # `nix flake check`: what CI runs. No kernel, no machines.
+        checks = {
+          inherit cli server site;
+          # The workspace's tests, run with cargo-nextest.
+          rust-tests = rustPackage {
+            pname = "unpipe-rs-tests";
+            nativeBuildInputs = [ pkgs.cargo-nextest ];
+            doCheck = true;
+            cargoTestCommands = _: [
+              "cargo nextest run --workspace --all-features --cargo-profile release --no-fail-fast --no-tests=pass"
+            ];
+          };
+          # naersk passes -D warnings already.
+          rust-clippy = rustPackage {
+            pname = "unpipe-rs-clippy";
+            mode = "clippy";
+            cargoBuildOptions =
+              o:
+              o
+              ++ [
+                "--workspace"
+                "--all-targets"
+                "--all-features"
+              ];
+          };
+          ts-test = npmPackage {
+            pname = "unpipe-ts-tests";
+            buildPhase = ''
+              runHook preBuild
+              npm run check
+              npm test
+              runHook postBuild
+            '';
+            installPhase = "touch $out";
+          };
         };
 
-        # `nix develop` / direnv. packages.default (buildNpmPackage, for
-        # `nix run github:crisidev/unpipe`) comes once the CLI has a build.
-        devShells.default = pkgs.mkShell {
-          # The kernel and the x86-64 image the dev CLI and the page's build
-          # use, straight from the store (packages/dev/src/vm.ts).
-          UNPIPE_KERNEL = "${unkernel.bundle}/unkernel.wasm";
-          UNPIPE_IMAGE_AMD64 = "${image-amd64}/debianamd64.erofs";
-          UNPIPE_IMAGE_ARM64 = "${image-arm64}/debianarm64.erofs";
-          packages = [
-            nodejs
-            pkgs.typescript-language-server
-            # mkfs.erofs: our image (packages/dev/src/vm.ts ensureImage).
-            pkgs.erofs-utils
-          ];
-        };
+        # `nix develop` / direnv.
+        devShells.default = pkgs.mkShell (
+          {
+            # The kernel and the distro images the dev CLI and the page's build
+            # use, straight from the store (packages/dev/src/vm.ts).
+            UNPIPE_KERNEL = "${unkernel.bundle}/unkernel.wasm";
+            UNPIPE_IMAGE_AMD64 = "${image-amd64}/debianamd64.erofs";
+            UNPIPE_IMAGE_ARM64 = "${image-arm64}/debianarm64.erofs";
+          }
+          # Once packages/dev/src/lock-debs.ts has pinned them.
+          // lib.optionalAttrs (builtins.pathExists ./images/debs-amd64.json) {
+            UNPIPE_DEBS_AMD64 = debs-amd64;
+          }
+          // lib.optionalAttrs (builtins.pathExists ./images/debs-arm64.json) {
+            UNPIPE_DEBS_ARM64 = debs-arm64;
+          }
+          // {
+            packages = [
+              nodejs
+              pkgs.typescript-language-server
+              # mkfs.erofs: our image (packages/dev/src/vm.ts ensureImage).
+              pkgs.erofs-utils
+            ];
+          }
+        );
       }
     );
 }

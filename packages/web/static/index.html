@@ -13,6 +13,7 @@
 <textarea id="script" rows="14" spellcheck="false" placeholder="#!/bin/sh&#10;paste a script here"></textarea>
 <div class="row">
   <label>machine <select id="arch"><option value="x86_64">x86_64</option><option value="arm64">arm64</option></select></label>
+  <label>memory <select id="memory"><option value="1024">1 GiB</option><option value="2048" selected>2 GiB</option><option value="4096">4 GiB</option></select></label>
   <label>timeout <input id="timeout" type="number" value="600" min="10" max="1800"> s</label>
   <label>grace <input id="grace" type="number" value="10" min="0" max="120"> s</label>
   <button id="run">run</button>

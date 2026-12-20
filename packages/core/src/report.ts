@@ -6,7 +6,7 @@ import type { Finding } from "./findings/types.ts";
 import { type Change, runNoise } from "./fsdiff.ts";
 import type { Connection, Lookup } from "./net.ts";
 import { type Isa, procExe } from "./trace.ts";
-import type { RunResult } from "./engine.ts";
+import { MEMORY_MIB, type RunResult } from "./engine.ts";
 
 export { esc };
 export type { Finding, Severity } from "./findings/types.ts";
@@ -38,7 +38,7 @@ export interface Report {
   unpipe: string;
   schema: number;
   script: { source: string; url?: string; sha256: string; size: number; shell: string; args: string[] };
-  environment: { arch: string; image: string; user: string; network: NetworkKind };
+  environment: { arch: string; image: string; user: string; network: NetworkKind; cpus: number; memoryMiB: number };
   run: {
     durationMs: number;
     exitCode?: number;
@@ -172,7 +172,15 @@ export function buildReport(r: RunResult, meta: ReportMeta): Report {
     unpipe: meta.version,
     schema: SCHEMA,
     script: { source: meta.source, url: meta.url, sha256: meta.sha256, size: meta.size, shell: meta.shell, args: meta.args },
-    environment: { arch: r.arch === "x86_64" ? "x86_64" : "aarch64", image: r.image, user: "user", network: meta.network ?? "host" },
+    environment: {
+      arch: r.arch === "x86_64" ? "x86_64" : "aarch64",
+      image: r.image,
+      user: "user",
+      network: meta.network ?? "host",
+      // Recordings from before presets ran on the one machine there was.
+      cpus: r.cpus ?? 1,
+      memoryMiB: r.memoryMiB ?? MEMORY_MIB,
+    },
     run: { durationMs: r.durationMs, exitCode: r.exitCode, signal: r.signal, timedOut: r.timedOut, stopped: r.stopped, leftovers, integrity: r.integrity },
     processes,
     files: { created, modified, deleted, transient },
@@ -215,7 +223,8 @@ export function renderReport(rep: Report, opts: { color?: boolean } = {}): strin
   const out: string[] = [];
   const s = rep.script;
   out.push(bold(`unpipe report`) + dim(`  ${esc(s.url ?? s.source)}`));
-  out.push(dim(`  sha256 ${s.sha256}  ${s.size} bytes  ${s.shell}  ${rep.environment.arch} ${rep.environment.image}`));
+  const e = rep.environment;
+  out.push(dim(`  sha256 ${s.sha256}  ${s.size} bytes  ${s.shell}  ${e.arch} ${e.cpus} CPU ${e.memoryMiB / 1024} GiB ${e.image}`));
   const r = rep.run;
   const status = r.stopped ? red(`machine ${r.stopped}`) : r.timedOut ? yellow("timed out") : r.signal ? red(`killed by ${r.signal}`) : r.exitCode === 0 ? green("exit 0") : red(`exit ${r.exitCode ?? "?"}`);
   out.push(`  ${status} after ${(r.durationMs / 1000).toFixed(1)} s, ${rep.processes.reduce((n, p) => n + p.execs.length, 0)} programs run`);

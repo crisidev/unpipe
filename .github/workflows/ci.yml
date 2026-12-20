@@ -1,0 +1,76 @@
+name: ci
+
+# Pull requests and pushes to main, on amd64 and arm64: `nix flake check`
+# (the CLI, the server and the page built; Rust tests and clippy; the TS type
+# checks and tests), then the server's image. Pushes to main also publish
+# docker.io/crisidev/unpipe:main (both architectures). Everything is built
+# with Nix: the runners get Nix and nothing else.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: docker.io/crisidev/unpipe
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: cachix/install-nix-action@v31
+
+      - uses: nix-community/cache-nix-action@v6
+        with:
+          primary-key: nix-${{ matrix.arch }}-${{ hashFiles('flake.lock', 'Cargo.lock', 'package-lock.json') }}
+          restore-prefixes-first-match: nix-${{ matrix.arch }}-
+
+      - name: Checks (builds, Rust tests and clippy, TS checks and tests)
+        run: nix flake check -L
+
+      - name: The server's image
+        run: nix build -L .#container
+
+      # Only pushes to this repository's main reach the secrets: pull requests
+      # (forks included) build and test, and never publish.
+      - name: Push the image (:main-${{ matrix.arch }})
+        if: github.event_name == 'push' && github.repository == 'crisidev/unpipe'
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: nix run .#container.copyTo -- --dest-creds "${DOCKERHUB_USERNAME}:${DOCKERHUB_TOKEN}" "docker://${IMAGE}:main-${{ matrix.arch }}"
+
+  main-image:
+    needs: check
+    if: github.event_name == 'push' && github.repository == 'crisidev/unpipe'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: cachix/install-nix-action@v31
+
+      # One tag for both architectures: the runtime picks the host's.
+      - name: Join :main-amd64 and :main-arm64 as :main
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          regctl() { nix shell nixpkgs#regclient.regctl -c regctl "$@"; }
+          echo "${DOCKERHUB_TOKEN}" | regctl registry login docker.io -u "${DOCKERHUB_USERNAME}" --pass-stdin
+          regctl index create "${IMAGE}:main" --ref "${IMAGE}:main-amd64" --ref "${IMAGE}:main-arm64"

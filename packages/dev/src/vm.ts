@@ -8,7 +8,7 @@
 // script that became root cannot lie to the collection tools.
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -16,7 +16,7 @@ import { promisify } from "node:util";
 import { zstdDecompressSync } from "node:zlib";
 import { bundledBoot, createImageFromKwsparse, createKernel, encodeSnapshot, openDisk } from "unkernel";
 import type { BlockDevice, DiskSnapshotState } from "unkernel";
-import { MEMORY_MIB, TRACE_CMDLINE, quiet, root, runOn } from "../../core/src/engine.ts";
+import { MEMORY_MIB, MEMORY_PRESETS, TRACE_CMDLINE, quiet, root, runOn } from "../../core/src/engine.ts";
 import type { Arch, Machine, RunOptions, RunResult } from "../../core/src/engine.ts";
 import {
   DATA_SHM,
@@ -32,7 +32,7 @@ import {
   upperDir,
 } from "../../core/src/fsdiff.ts";
 import type { KernelState, Listing } from "../../core/src/fsdiff.ts";
-import { BASE_FILES, BASE_SETUP, UNITS_SCRIPT, parseUnits } from "../../core/src/guest.ts";
+import { BASE_FILES, BASE_PACKAGES, BASE_SETUP, DEBS_DIR, UNITS_SCRIPT, parseUnits } from "../../core/src/guest.ts";
 import type { Units } from "../../core/src/guest.ts";
 import { createHostNet } from "./hostnet.ts";
 import { packJson, unpackJson } from "./record.ts";
@@ -67,6 +67,17 @@ async function stockDistro(arch: Arch): Promise<{ name: string; image: string; u
 }
 
 /** How long systemd may take to finish booting. */
+/** The .deb files the base setup installs (images/debs.nix, from images/debs-ARCH.json), as a directory. */
+const debsDir = (arch: Arch): string =>
+  arch === "arm64" ? fromShell("UNPIPE_DEBS_ARM64", "arm64 packages", "debs-arm64") : fromShell("UNPIPE_DEBS_AMD64", "x86-64 packages", "debs-amd64");
+
+/** A directory of .deb files as a tree to mount, read when the guest opens them. */
+function debsTree(dir: string): Record<string, () => Uint8Array> {
+  const tree: Record<string, () => Uint8Array> = {};
+  for (const f of readdirSync(dir)) if (f.endsWith(".deb")) tree[f] = () => readFileSync(join(dir, f));
+  return tree;
+}
+
 const BOOT_TIMEOUT_MS = 120_000;
 
 const execFileP = promisify(execFile);
@@ -95,7 +106,8 @@ const MKFS_EROFS = ["--quiet", "-zlz4hc,12", "-C65536", "-L", "kwroot", "-T", "1
 
 async function ensureImage(arch: Arch, progress: (m: string) => void): Promise<{ name: string; id: string; image: string; upper: string }> {
   const stock = await stockDistro(arch);
-  const key = keyOf(arch, stock.image, (await stat(stock.image)).mtimeMs, IMAGE_FORMAT, BASE_SETUP, BASE_FILES, PACK_SCRIPT, MKFS_EROFS);
+  const debs = debsDir(arch);
+  const key = keyOf(arch, stock.image, (await stat(stock.image)).mtimeMs, IMAGE_FORMAT, BASE_SETUP, BASE_FILES, debs, PACK_SCRIPT, MKFS_EROFS);
   const image = join(cacheDir(), `image-${arch}-${key}.erofs`);
   // Its id (/usr/lib/kw-image): what a report names it by.
   const id = `${IMAGE_NAME}-${arch}-${key}`;
@@ -118,6 +130,7 @@ async function ensureImage(arch: Arch, progress: (m: string) => void): Promise<{
   const vm = await createKernel({ ...kernel(), distro: stock.image, net: net.backend, memoryMiB: MEMORY_MIB, log: quiet, disks: [{ kind: "file", path: disk }] });
   try {
     await vm.mount("/run/unpipe-base", BASE_FILES, { readOnly: true });
+    await vm.mount(DEBS_DIR, debsTree(debs), { readOnly: true });
     const marks = `printf '%s\\n' ${IMAGE_NAME} > /usr/lib/kw-distro\nprintf '%s\\n' ${id} > /usr/lib/kw-image`;
     const r = await root(vm, `${BASE_SETUP}\n${marks}\nsync`);
     if (r.exitCode !== 0) throw new Error(`base setup failed:\n${r.stdout}${r.stderr}`);
@@ -251,9 +264,10 @@ interface Template {
 }
 const templates = new Map<string, Template>();
 
-async function ensureTemplate(base: Base, progress: (m: string) => void): Promise<Template> {
+async function ensureTemplate(base: Base, progress: (m: string) => void, memoryMiB: number = MEMORY_MIB): Promise<Template> {
+  if (!(MEMORY_PRESETS as readonly number[]).includes(memoryMiB)) throw new Error(`memory must be one of ${MEMORY_PRESETS.join(", ")} MiB`);
   const kernelHash = createHash("sha256").update(await readFile(kernel().kernel)).digest("hex");
-  const key = keyOf(base.img, kernelHash, TEMPLATE_FORMAT, TRACE_CMDLINE, MEMORY_MIB, DATA_TMP, DATA_SHM, listScript(base.upper), RUN_LIST_SCRIPT, KERNEL_STATE_SCRIPT, UNITS_SCRIPT);
+  const key = keyOf(base.img, kernelHash, TEMPLATE_FORMAT, TRACE_CMDLINE, memoryMiB, DATA_TMP, DATA_SHM, listScript(base.upper), RUN_LIST_SCRIPT, KERNEL_STATE_SCRIPT, UNITS_SCRIPT);
   const cached = templates.get(key);
   if (cached) return cached;
   const img = join(cacheDir(), `machine-${base.arch}-${key}.img`);
@@ -268,7 +282,7 @@ async function ensureTemplate(base: Base, progress: (m: string) => void): Promis
     }
   }
 
-  progress(`preparing the ${base.arch} machine (once)`);
+  progress(`preparing the ${base.arch} machine with ${memoryMiB} MiB (once)`);
   // The boot writes this copy of the base disk in place (a CoW copy where the
   // file system can); the snapshot is taken with it, and runs then resume
   // the machine over it, each with its own overlay.
@@ -277,7 +291,7 @@ async function ensureTemplate(base: Base, progress: (m: string) => void): Promis
   await execFileP("cp", ["--sparse=always", "--reflink=auto", base.img, tmp]);
   const net = createHostNet();
   const disk: BlockDevice = await openDisk(tmp);
-  const vm = await createKernel({ ...kernel(), cmdline: TRACE_CMDLINE, distro: base.distroSpec, disks: [disk], net: net.backend, memoryMiB: MEMORY_MIB, log: quiet });
+  const vm = await createKernel({ ...kernel(), cmdline: TRACE_CMDLINE, distro: base.distroSpec, disks: [disk], net: net.backend, memoryMiB, log: quiet });
   try {
     const problems: string[] = [];
     // Let systemd finish booting, so its own start-up is not in the diff.
@@ -347,9 +361,73 @@ const diskStamp = async (path: string) => {
  * boots (packages/web/build.ts copies them): its disk, snapshot and baseline,
  * the distro image and our kernel.
  */
-export async function machineFiles(arch: Arch, progress: (m: string) => void) {
+/**
+ * The .deb files BASE_PACKAGES needs on the stock image, from Debian's
+ * archive as it was at `snapshot` (snapshot.debian.org, YYYYMMDDTHHMMSSZ):
+ * apt in the guest resolves them, with the network. What
+ * images/debs-ARCH.json holds (packages/dev/src/lock-debs.ts).
+ */
+export async function lockDebs(arch: Arch, snapshot: string): Promise<{ name: string; url: string; sha256: string; size: number }[]> {
+  const stock = await stockDistro(arch);
+  const disk = join(cacheDir(), `lock-${arch}.disk.tmp`);
+  await mkdir(cacheDir(), { recursive: true });
+  await rm(disk, { force: true });
+  const probe = await createKernel({ ...kernel(), log: quiet });
+  const template = bundledBoot(probe.module).datadisk;
+  probe.stop();
+  if (!template) throw new Error("this unkernel build has no bundled data disk");
+  await createImageFromKwsparse(disk, template);
+  const net = createHostNet();
+  const vm = await createKernel({ ...kernel(), distro: stock.image, net: net.backend, memoryMiB: MEMORY_MIB, log: quiet, disks: [{ kind: "file", path: disk }] });
+  try {
+    const archive = (a: string) => `http://snapshot.debian.org/archive/${a}/${snapshot}/`;
+    const sources = [
+      `deb [check-valid-until=no] ${archive("debian")} trixie main`,
+      `deb [check-valid-until=no] ${archive("debian")} trixie-updates main`,
+      `deb [check-valid-until=no] ${archive("debian-security")} trixie-security main`,
+    ];
+    const r = await root(
+      vm,
+      [
+        "set -e",
+        "rm -f /etc/apt/sources.list.d/*",
+        `printf '%s\\n' ${sources.map((l) => `'${l}'`).join(" ")} > /etc/apt/sources.list`,
+        "apt-get -qq -o Acquire::Retries=3 update",
+        `apt-get -qq install -y --no-install-recommends --print-uris ${BASE_PACKAGES.join(" ")}`,
+      ].join("\n"),
+    );
+    if (r.exitCode !== 0) throw new Error(`resolving the packages failed:\n${r.stdout}${r.stderr}`);
+    // 'URL' FILE SIZE [HASH]: apt leaves the hash out, so it comes from the
+    // signed index (apt-cache show), each record matched by its Filename.
+    const uris = [...r.stdout.matchAll(/^'(\S+)' (\S+\.deb) (\d+)/gm)].map((m) => ({ url: m[1], name: m[2], size: Number(m[3]) }));
+    const pkgs = [...new Set(uris.map((u) => u.name.split("_")[0]))];
+    const show = await root(vm, `apt-cache show ${pkgs.join(" ")}`);
+    if (show.exitCode !== 0) throw new Error(`apt-cache show failed:\n${show.stderr}`);
+    const sha = new Map<string, string>();
+    for (const rec of show.stdout.split(/\n\n+/)) {
+      const file = /^Filename: (\S+)$/m.exec(rec)?.[1];
+      const hash = /^SHA256: ([0-9a-f]{64})$/m.exec(rec)?.[1];
+      if (file && hash) sha.set(file, hash);
+    }
+    const debs = uris.map((u) => {
+      const file = decodeURIComponent(u.url.replace(/^https?:\/\/[^/]+\/archive\/[^/]+\/[^/]+\//, ""));
+      const sha256 = sha.get(file);
+      if (!sha256) throw new Error(`no sha256 in apt's index for ${file}`);
+      return { name: u.name, url: u.url.replace(/^http:/, "https:"), size: u.size, sha256 };
+    });
+    if (!debs.length) throw new Error(`apt named no packages:\n${r.stdout}`);
+    return debs.sort((a, b) => a.name.localeCompare(b.name));
+  } finally {
+    vm.stop();
+    await vm.exited.catch(() => {});
+    net.close();
+    await rm(disk, { force: true });
+  }
+}
+
+export async function machineFiles(arch: Arch, progress: (m: string) => void, memoryMiB: number = MEMORY_MIB) {
   const base = await ensureBase(arch, progress);
-  const tpl = await ensureTemplate(base, progress);
+  const tpl = await ensureTemplate(base, progress, memoryMiB);
   return {
     arch,
     /** The template's cache key: names the files, so a new machine is a new URL. */
@@ -378,12 +456,14 @@ export async function run(opts: RunOptions): Promise<RunResult> {
   };
   const base = await ensureBase(opts.arch, progress);
   mark("base disk");
-  const tpl = await ensureTemplate(base, progress);
+  const memoryMiB = opts.memoryMiB ?? MEMORY_MIB;
+  const tpl = await ensureTemplate(base, progress, memoryMiB);
   mark("template");
   const machine: Machine = {
     arch: base.arch,
     boot: { ...kernel(), distro: base.distroSpec },
     image: base.imageId,
+    memoryMiB,
     upper: base.upper,
     snap: tpl.snap,
     diskState: tpl.diskState,

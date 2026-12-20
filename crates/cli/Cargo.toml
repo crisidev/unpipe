@@ -1,9 +1,9 @@
 [package]
 name = "unpipe"
-version = "0.1.0"
-edition = "2024"
+version.workspace = true
+edition.workspace = true
 description = "curl x | unpipe: see what an install script does, in your browser, before you pipe it to sh"
-license = "MIT"
+license.workspace = true
 publish = false
 
 [[bin]]

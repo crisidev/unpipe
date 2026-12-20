@@ -1,0 +1,126 @@
+name: release
+
+# vX.Y.Z tags (tag main only after its ci run is green): build with Nix, on
+# native runners, the CLI for Linux (static) and macOS, each on x86_64 and arm64,
+# and the server's image for amd64 and arm64; push the images to Docker Hub
+# as crisidev/unpipe:X.Y.Z-amd64 and -arm64, join them as :X.Y.Z and
+# :latest, and create the GitHub release with the binaries, SHA256SUMS and
+# the image pinned by digest. Needs the DOCKERHUB_USERNAME and
+# DOCKERHUB_TOKEN secrets (a Docker Hub access token with Read & Write only).
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+env:
+  IMAGE: docker.io/crisidev/unpipe
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      # A tag that disagrees with Cargo.toml or package.json is a mistake.
+      - id: version
+        run: |
+          version="${GITHUB_REF#refs/tags/v}"
+          cargo="$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)"
+          npm="$(jq -r .version package.json)"
+          [[ "${version%%-*}" == "${cargo}" && "${cargo}" == "${npm}" ]] || { echo "tag v${version}, Cargo.toml ${cargo}, package.json ${npm}" >&2; exit 1; }
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+  cli:
+    needs: version
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            target: linux-x86_64
+          - runner: ubuntu-24.04-arm
+            target: linux-arm64
+          - runner: macos-15
+            target: macos-arm64
+          - runner: macos-15-intel
+            target: macos-x86_64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v31
+      - name: Checks and the CLI
+        run: |
+          nix flake check -L
+          nix build -L .#cli
+          mkdir -p dist
+          cp result/bin/unpipe "dist/unpipe-${{ needs.version.outputs.version }}-${{ matrix.target }}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cli-${{ matrix.target }}
+          path: dist/
+
+  image:
+    needs: version
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v31
+      - name: Build and push :${{ needs.version.outputs.version }}-${{ matrix.arch }}
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          nix build -L .#container
+          nix run .#container.copyTo -- --dest-creds "${DOCKERHUB_USERNAME}:${DOCKERHUB_TOKEN}" \
+            "docker://${IMAGE}:${{ needs.version.outputs.version }}-${{ matrix.arch }}"
+
+  release:
+    needs: [version, cli, image]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: cachix/install-nix-action@v31
+
+      - name: Join the images as :${{ needs.version.outputs.version }} and :latest
+        id: image
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          V: ${{ needs.version.outputs.version }}
+        run: |
+          regctl() { nix shell nixpkgs#regclient.regctl -c regctl "$@"; }
+          echo "${DOCKERHUB_TOKEN}" | regctl registry login docker.io -u "${DOCKERHUB_USERNAME}" --pass-stdin
+          regctl index create "${IMAGE}:${V}" --ref "${IMAGE}:${V}-amd64" --ref "${IMAGE}:${V}-arm64"
+          case "${V}" in *-*) ;; *) regctl image copy "${IMAGE}:${V}" "${IMAGE}:latest" ;; esac
+          # A tag can be overwritten, a digest cannot: the release notes pin it.
+          echo "digest=$(regctl image digest "${IMAGE}:${V}")" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: cli-*
+          path: dist
+          merge-multiple: true
+
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          V: ${{ needs.version.outputs.version }}
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          cd dist
+          chmod +x unpipe-*
+          sha256sum unpipe-* > SHA256SUMS
+          notes="Server image: \`${IMAGE#docker.io/}:${V}@${DIGEST}\` (amd64, arm64)"
+          prerelease=""
+          case "${V}" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "v${V}" --title "v${V}" --notes "${notes}" --generate-notes ${prerelease} unpipe-* SHA256SUMS

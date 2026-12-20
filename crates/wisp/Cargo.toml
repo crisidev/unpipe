@@ -1,9 +1,9 @@
 [package]
 name = "unpipe-wisp"
-version = "0.1.0"
-edition = "2024"
+version.workspace = true
+edition.workspace = true
 description = "unpipe's Wisp v1 proxy and its rules for where a guest may connect: shared by the server and the CLI"
-license = "MIT"
+license.workspace = true
 publish = false
 
 [features]

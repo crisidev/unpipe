@@ -24,6 +24,12 @@ import type { Connection, Lookup } from "./net.ts";
 import { procExe, type Trace } from "./trace.ts";
 
 export const MEMORY_MIB = 2048;
+/**
+ * The memory a reader can choose (MiB), MEMORY_MIB the default: a snapshot
+ * keeps the memory it was taken with, so each is a saved machine of its own
+ * (vm.ts ensureTemplate, packages/web/build.ts). One CPU for now.
+ */
+export const MEMORY_PRESETS = [1024, 2048, 4096] as const;
 const HASH_LIMIT = 64 * 1024 * 1024;
 const GUEST_USER = "user";
 const GUEST_HOME = "/home/user";
@@ -68,6 +74,8 @@ export interface Machine {
   boot: Pick<CreateKernelOptions, "kernel" | "distro">;
   /** The distro image's name, for the report when the SDK does not say. */
   image: string;
+  /** Its memory (MiB), as the snapshot was taken (MEMORY_PRESETS). */
+  memoryMiB: number;
   /** Where the distro's upper layer is, on the data disk (fsdiff.ts upperDir). */
   upper: string;
   /** encodeSnapshot() of the machine. */
@@ -156,6 +164,8 @@ function stopReason(x: ExitResult): string {
 
 export interface RunOptions {
   script: Uint8Array;
+  /** The machine's memory (MiB), one of MEMORY_PRESETS (Node: which saved machine; default MEMORY_MIB). */
+  memoryMiB?: number;
   shell: "sh" | "bash";
   args: string[];
   /** Kill the run after this long (the script and anything it left). */
@@ -199,6 +209,9 @@ export interface RunResult {
   netBytes?: { rx: number; tx: number };
   image: string;
   arch: Arch;
+  /** The machine's memory (MiB) and CPUs (absent in recordings from before presets). */
+  memoryMiB?: number;
+  cpus?: number;
   /** Wall time of each phase of the run, in order (ms). */
   timings?: [string, number][];
   /**
@@ -229,7 +242,7 @@ export async function runOn(machine: Machine, net: NetLog, opts: RunOptions, mar
       ...machine.boot,
       disks: [disk],
       net: net.backend,
-      memoryMiB: MEMORY_MIB,
+      memoryMiB: machine.memoryMiB,
       log: quiet,
       restore: decodeSnapshot(tpl.snap),
     });
@@ -273,6 +286,8 @@ export async function runOn(machine: Machine, net: NetLog, opts: RunOptions, mar
       netBytes: net.bytes ? { ...net.bytes } : undefined,
       image: vm.distro?.image ?? machine.image,
       arch: machine.arch,
+      memoryMiB: machine.memoryMiB,
+      cpus: 1,
       runtime: w.kAfter ? { ...diffKernelState(kBefore, w.kAfter), units: w.uAfter ? diffUnits(tpl.uBefore, w.uAfter) : [], logs: w.logs } : undefined,
       integrity: { complete: problems.length === 0, problems },
     };

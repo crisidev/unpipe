@@ -13,7 +13,9 @@
   "arch": "x86_64",
   "image": "/home/bigo/github/unpipe/dist/debianamd64.erofs",
   "user": "user",
-  "network": "host"
+  "network": "host",
+  "cpus": 1,
+  "memoryMiB": 2048
  },
  "run": {
   "durationMs": 23610,

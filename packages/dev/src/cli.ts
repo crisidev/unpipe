@@ -27,6 +27,8 @@ resolve to.
 options:
   --arch x86_64|arm64 the machine to run it on (default x86_64): what uname -m
                       says, and so which downloads and packages it picks
+  --memory MIB        the machine's memory: 1024, 2048 or 4096 (default 2048;
+                      each is a saved machine of its own, made once)
   --shell sh|bash     shell to run it with (default: bash if its #! says so, else sh)
   --timeout SECONDS   stop after this long (default 600)
   --grace SECONDS     keep watching after the script exits (default 10)
@@ -58,6 +60,7 @@ async function main(): Promise<number> {
     allowPositionals: true,
     options: {
       arch: { type: "string", default: "x86_64" },
+      memory: { type: "string", default: "2048" },
       shell: { type: "string" },
       timeout: { type: "string", default: "600" },
       grace: { type: "string", default: "10" },
@@ -109,9 +112,11 @@ async function main(): Promise<number> {
   const arch = values.arch === "amd64" ? "x86_64" : values.arch === "aarch64" ? "arm64" : values.arch;
   if (!ARCHES.includes(arch as Arch)) throw new Error(`--arch must be one of ${ARCHES.join(", ")}`);
 
+  const memoryMiB = Number(values.memory);
   const result = await run({
     script,
     arch: arch as Arch,
+    memoryMiB,
     shell,
     args,
     timeoutMs,

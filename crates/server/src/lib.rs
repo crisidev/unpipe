@@ -28,6 +28,8 @@ use tower_http::services::{ServeDir, ServeFile};
 use tower_http::set_header::SetResponseHeaderLayer;
 
 use reports::Reports;
+
+pub mod sparse;
 use unpipe_wisp::policy::{Cidr, Policy, Resolver};
 use unpipe_wisp::{Limits, Wisp};
 
@@ -218,7 +220,13 @@ pub fn router(cfg: Config) -> Router {
             .route("/api/reports", post(share).layer(DefaultBodyLimit::max(reports::MAX_SHARE)))
             .route("/api/reports/{id}", get(shared))
             .route_service("/r/{id}", ServeFile::new(cfg.site_dir.join("shared.html")))
-            .nest_service("/files", Router::new().fallback_service(ServeDir::new(cfg.files_dir).precompressed_gzip()).layer(middleware::from_fn(files_cache)))
+            .nest_service(
+                "/files",
+                Router::new()
+                    .fallback_service(ServeDir::new(&cfg.files_dir).precompressed_gzip())
+                    .layer(middleware::from_fn_with_state(Arc::new(cfg.files_dir), sparse::serve))
+                    .layer(middleware::from_fn(files_cache)),
+            )
             .fallback_service(Router::new().fallback_service(ServeDir::new(cfg.site_dir).append_index_html_on_directories(true)).layer(middleware::from_fn(site_cache)));
     }
     hardened(router.with_state(app))

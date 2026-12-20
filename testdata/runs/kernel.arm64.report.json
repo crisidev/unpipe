@@ -12,7 +12,9 @@
   "arch": "aarch64",
   "image": "unpipe-arm64-bd30c7e35037261b",
   "user": "user",
-  "network": "host"
+  "network": "host",
+  "cpus": 1,
+  "memoryMiB": 2048
  },
  "run": {
   "durationMs": 4609,

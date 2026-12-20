@@ -1,9 +1,9 @@
 [package]
 name = "unpipe-server"
-version = "0.1.0"
-edition = "2024"
+version.workspace = true
+edition.workspace = true
 description = "unpipe.crisidev.org: the page, its machine files, shared reports, and the Wisp proxy the guest's network goes through"
-license = "MIT"
+license.workspace = true
 publish = false
 
 [dependencies]
