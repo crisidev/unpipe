@@ -1,0 +1,94 @@
+//! A session over in-memory channels, no WebSocket: what the server and the
+//! CLI both hand it. Allowed connections go to a local echo server
+//! (dev_target), so nothing leaves this machine.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use bytes::Bytes;
+use futures_channel::mpsc;
+use futures_util::{SinkExt, StreamExt};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpListener;
+use unpipe_wisp::policy::Policy;
+use unpipe_wisp::{Limits, Wisp};
+
+const T_CONNECT: u8 = 0x01;
+const T_DATA: u8 = 0x02;
+const T_CONTINUE: u8 = 0x03;
+const T_CLOSE: u8 = 0x04;
+const R_BLOCKED: u8 = 0x48;
+
+fn frame(t: u8, id: u32, payload: &[u8]) -> Bytes {
+    let mut b = vec![t];
+    b.extend_from_slice(&id.to_le_bytes());
+    b.extend_from_slice(payload);
+    b.into()
+}
+
+fn connect(id: u32, kind: u8, host: &str, port: u16) -> Bytes {
+    let mut p = vec![kind];
+    p.extend_from_slice(&port.to_le_bytes());
+    p.extend_from_slice(host.as_bytes());
+    frame(T_CONNECT, id, &p)
+}
+
+async fn echo_server() -> std::net::SocketAddr {
+    let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = l.local_addr().unwrap();
+    tokio::spawn(async move {
+        while let Ok((mut s, _)) = l.accept().await {
+            tokio::spawn(async move {
+                let mut buf = [0u8; 1024];
+                while let Ok(n) = s.read(&mut buf).await {
+                    if n == 0 || s.write_all(&buf[..n]).await.is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+    });
+    addr
+}
+
+/// The next frame for `id` (CONTINUEs for others are skipped): (type, payload).
+async fn next(rx: &mut mpsc::Receiver<Bytes>, id: u32) -> (u8, Vec<u8>) {
+    loop {
+        let b = tokio::time::timeout(Duration::from_secs(5), rx.next()).await.expect("a frame in time").expect("session open");
+        let fid = u32::from_le_bytes([b[1], b[2], b[3], b[4]]);
+        if fid == id {
+            return (b[0], b[5..].to_vec());
+        }
+    }
+}
+
+#[tokio::test]
+async fn carries_allowed_streams_and_refuses_the_rest() {
+    let wisp = Arc::new(Wisp {
+        policy: Policy { refuse: vec![] },
+        limits: Limits { streams: 4, connects: 10, bytes: 1 << 20, session: Duration::from_secs(30), connect_timeout: Duration::from_secs(5) },
+        dev_target: Some(echo_server().await),
+    });
+    let (mut to_session, source) = mpsc::channel::<Bytes>(16);
+    let (sink, mut from_session) = mpsc::channel::<Bytes>(16);
+    let session = tokio::spawn(wisp.session(source, sink, "test".into()));
+
+    // The session opens with credit for new streams.
+    assert_eq!(next(&mut from_session, 0).await, (T_CONTINUE, 32u32.to_le_bytes().to_vec()));
+
+    to_session.send(connect(1, 0x01, "1.1.1.1", 80)).await.unwrap();
+    to_session.send(frame(T_DATA, 1, b"hello")).await.unwrap();
+    assert_eq!(next(&mut from_session, 1).await, (T_DATA, b"hello".to_vec()));
+
+    // A private address, SMTP, and UDP: refused before anything is dialled.
+    to_session.send(connect(2, 0x01, "10.0.0.1", 80)).await.unwrap();
+    assert_eq!(next(&mut from_session, 2).await, (T_CLOSE, vec![R_BLOCKED]));
+    to_session.send(connect(3, 0x01, "1.1.1.1", 25)).await.unwrap();
+    assert_eq!(next(&mut from_session, 3).await, (T_CLOSE, vec![R_BLOCKED]));
+    to_session.send(connect(4, 0x02, "1.1.1.1", 53)).await.unwrap();
+    assert_eq!(next(&mut from_session, 4).await, (T_CLOSE, vec![R_BLOCKED]));
+
+    // The socket closing ends the session.
+    drop(to_session);
+    tokio::time::timeout(Duration::from_secs(5), session).await.expect("session ends").unwrap();
+}

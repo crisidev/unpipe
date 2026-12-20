@@ -11,8 +11,8 @@ use futures_util::{SinkExt, StreamExt};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio_tungstenite::tungstenite::Message;
-use unpipe_server::policy::Cidr;
-use unpipe_server::wisp::Limits;
+use unpipe_wisp::Limits;
+use unpipe_wisp::policy::Cidr;
 use unpipe_server::{Config, router};
 
 async fn echo() -> SocketAddr {

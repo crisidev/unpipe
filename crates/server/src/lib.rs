@@ -7,9 +7,7 @@
 //!
 //! UNPIPE_ROLE=all serves both (development).
 
-pub mod policy;
 pub mod reports;
-pub mod wisp;
 
 use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
@@ -27,9 +25,11 @@ use serde::Deserialize;
 use tower_http::services::{ServeDir, ServeFile};
 use tower_http::set_header::SetResponseHeaderLayer;
 
-use policy::{Cidr, Policy};
+use axum::extract::ws::{Message, WebSocket};
+use futures_util::{SinkExt, StreamExt, future};
 use reports::Reports;
-use wisp::{Limits, Wisp};
+use unpipe_wisp::policy::{Cidr, Policy};
+use unpipe_wisp::{Limits, Wisp};
 
 /// Wisp sessions one client may hold at once, and all clients together.
 const SESSIONS_PER_ADDRESS: usize = 2;
@@ -98,9 +98,23 @@ async fn wisp_ws(State(app): State<Arc<App>>, ConnectInfo(peer): ConnectInfo<Soc
     }
     let slot = Slot(app.clone(), ip);
     ws.max_message_size(80 << 10).on_upgrade(move |socket| async move {
-        app.wisp.clone().session(socket, ip.to_string()).await;
+        let (sink, source) = wisp_messages(socket);
+        app.wisp.clone().session(source, sink, ip.to_string()).await;
         drop(slot);
     })
+}
+
+/// A socket as the session takes it: its binary messages until it closes or
+/// fails (pings and text dropped), and a sink of binary messages.
+fn wisp_messages(socket: WebSocket) -> (impl futures_util::Sink<axum::body::Bytes> + Send + 'static, impl futures_util::Stream<Item = axum::body::Bytes> + Send) {
+    let (sink, source) = socket.split();
+    let source = source
+        .take_while(|m| future::ready(matches!(m, Ok(m) if !matches!(m, Message::Close(_)))))
+        .filter_map(|m| future::ready(match m {
+            Ok(Message::Binary(b)) => Some(b),
+            _ => None,
+        }));
+    (sink.with(|b| future::ready(Ok::<_, axum::Error>(Message::Binary(b)))), source)
 }
 
 #[derive(Deserialize)]
@@ -109,7 +123,7 @@ struct DnsQuery {
 }
 
 async fn dns(Query(q): Query<DnsQuery>) -> Response {
-    ([(header::CACHE_CONTROL, "no-store")], Json(wisp::lookup(&q.name).await)).into_response()
+    ([(header::CACHE_CONTROL, "no-store")], Json(unpipe_wisp::lookup(&q.name).await)).into_response()
 }
 
 async fn share(State(app): State<Arc<App>>, ConnectInfo(peer): ConnectInfo<SocketAddr>, headers: HeaderMap, body: axum::body::Bytes) -> Response {

@@ -5,8 +5,8 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use tracing::{info, warn};
-use unpipe_server::policy::Cidr;
-use unpipe_server::wisp::Limits;
+use unpipe_wisp::Limits;
+use unpipe_wisp::policy::Cidr;
 use unpipe_server::{Config, router};
 
 fn env(name: &str) -> Option<String> {

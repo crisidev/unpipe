@@ -215,6 +215,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "futures-channel"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b1f9e3d69d39e4862ffed03ed071a76f9a13ba1d9109d355b0f0aa6b15e393c4"
+dependencies = [
+ "futures-core",
+ "futures-sink",
+]
+
+[[package]]
 name = "futures-core"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1027,6 +1037,18 @@ dependencies = [
  "tower-http",
  "tracing",
  "tracing-subscriber",
+ "unpipe-wisp",
+]
+
+[[package]]
+name = "unpipe-wisp"
+version = "0.1.0"
+dependencies = [
+ "bytes",
+ "futures-channel",
+ "futures-util",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]

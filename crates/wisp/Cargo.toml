@@ -1,0 +1,17 @@
+[package]
+name = "unpipe-wisp"
+version = "0.1.0"
+edition = "2024"
+description = "unpipe's Wisp v1 proxy and its rules for where a guest may connect: shared by the server and the CLI"
+license = "MIT"
+publish = false
+
+[dependencies]
+bytes = "1"
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+tokio = { version = "1", features = ["rt", "macros", "net", "io-util", "time", "sync"] }
+tracing = "0.1"
+
+[dev-dependencies]
+futures-channel = { version = "0.3", features = ["sink"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "sync"] }

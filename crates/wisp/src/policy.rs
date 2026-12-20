@@ -1,6 +1,7 @@
-//! Where the guest may connect: the rules of the CLI's net.ts (blockedAddress),
-//! enforced here for the page's guest. The page applies them too, for its
-//! report, but only this side is trusted: a page can be edited.
+//! Where the guest may connect: the rules of the dev CLI's net.ts
+//! (blockedAddress), enforced by the proxy for the page's guest. The page
+//! applies them too, for its report, but only the proxy is trusted: a page
+//! can be edited.
 
 use std::net::{IpAddr, Ipv4Addr};
 use std::time::Duration;

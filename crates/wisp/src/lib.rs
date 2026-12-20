@@ -1,9 +1,13 @@
 //! Wisp v1 (https://github.com/MercuryWorkshop/wisp-protocol), the server
 //! side of the SDK's wispBackend: TCP streams multiplexed over one WebSocket.
-//! Every CONNECT goes through the policy first; UDP is not carried.
+//! Every CONNECT goes through the policy first; UDP is not carried. The
+//! server (axum) and the CLI (its local proxy) each hand a session their
+//! socket's binary messages: this crate knows no WebSocket library.
 //!
 //! Frames: type (u8), stream id (u32 LE), payload. The client may send a
 //! stream `BUFFER` DATA frames, then waits for CONTINUE (credit, u32 LE).
+
+pub mod policy;
 
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
@@ -11,15 +15,14 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use axum::extract::ws::{Message, WebSocket};
 use bytes::{BufMut, Bytes, BytesMut};
-use futures_util::{SinkExt, StreamExt};
+use futures_util::{Sink, SinkExt, Stream as MessageStream, StreamExt};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 use tracing::{debug, info};
 
-use crate::policy::{self, Policy};
+use policy::Policy;
 
 const T_CONNECT: u8 = 0x01;
 const T_DATA: u8 = 0x02;
@@ -118,13 +121,21 @@ impl Wisp {
         Ok(self.dev_target.unwrap_or(SocketAddr::new(IpAddr::V4(ip), port)))
     }
 
-    /// One WebSocket: until the client goes, the session's time is up, or its quota is spent.
-    pub async fn session(self: Arc<Self>, ws: WebSocket, peer: String) {
-        let (mut sink, mut source) = ws.split();
+    /// One WebSocket: until the client goes, the session's time is up, or its
+    /// quota is spent. `source` is the socket's binary messages, ending when
+    /// the socket closes or fails (the caller drops every other kind);
+    /// `sink` sends binary messages back.
+    pub async fn session<S, K>(self: Arc<Self>, source: S, sink: K, peer: String)
+    where
+        S: MessageStream<Item = Bytes> + Send,
+        K: Sink<Bytes> + Send + 'static,
+    {
+        let mut source = std::pin::pin!(source);
         let (out, mut out_rx) = mpsc::channel::<Bytes>(256);
         let writer = tokio::spawn(async move {
+            let mut sink = std::pin::pin!(sink);
             while let Some(b) = out_rx.recv().await {
-                if sink.send(Message::Binary(b)).await.is_err() {
+                if sink.send(b).await.is_err() {
                     break;
                 }
             }
@@ -145,11 +156,7 @@ impl Wisp {
                 // reused while their entry lives: a CONNECT for one is ignored).
                 Some(id) = done_rx.recv() => { streams.remove(&id); }
                 msg = source.next() => {
-                    let b = match msg {
-                        Some(Ok(Message::Binary(b))) => b,
-                        Some(Ok(Message::Close(_))) | None | Some(Err(_)) => break "closed",
-                        Some(Ok(_)) => continue,
-                    };
+                    let Some(b) = msg else { break "closed" };
                     if b.len() < 5 {
                         continue;
                     }
