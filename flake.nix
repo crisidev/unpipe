@@ -19,7 +19,7 @@
         # unkernel needs Node >= 24.20 (JSPI).
         nodejs = pkgs.nodejs_24;
         # unkernel built from its pinned upstream with our kernel patches on
-        # top (nix/unkernel.nix). Only the files git tracks are seen.
+        # top (kernel/unkernel.nix). Only the files git tracks are seen.
         kernelPatches =
           let
             dir = ./kernel/patches;
@@ -32,7 +32,9 @@
             )
           else
             [ ];
-        unkernel = pkgs.callPackage ./nix/unkernel.nix { patches = kernelPatches; };
+        unkernel = pkgs.callPackage ./kernel/unkernel.nix { patches = kernelPatches; };
+        # The x86-64 distro image (createKernel({ distro })).
+        debianamd64 = pkgs.callPackage ./images/debianamd64.nix { unkernelSrc = unkernel.src; };
       in
       {
         packages = {
@@ -42,17 +44,20 @@
           unkernel-smp = unkernel.bundleSmp;
           unkernel-kwemu = unkernel.kwemu;
           unkernel-lld = unkernel.lld;
-          # The x86-64 distro image (createKernel({ distro })).
-          debianamd64 = pkgs.callPackage ./nix/debianamd64.nix { unkernelSrc = unkernel.src; };
+          inherit debianamd64;
         };
 
         # `nix develop` / direnv. packages.default (buildNpmPackage, for
         # `nix run github:crisidev/unpipe`) comes once the CLI has a build.
         devShells.default = pkgs.mkShell {
+          # The kernel and the x86-64 image the dev CLI and the page's build
+          # use, straight from the store (packages/dev/src/vm.ts).
+          UNPIPE_KERNEL = "${unkernel.bundle}/unkernel.wasm";
+          UNPIPE_DEBIANAMD64 = "${debianamd64}/debianamd64.erofs";
           packages = [
             nodejs
             pkgs.typescript-language-server
-            # mkfs.erofs: our image (src/vm.ts ensureImage).
+            # mkfs.erofs: our image (packages/dev/src/vm.ts ensureImage).
             pkgs.erofs-utils
           ];
         };

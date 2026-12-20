@@ -1,0 +1,209 @@
+// Each detector, on recorded runs (testdata/runs) where the fixtures make it
+// fire, and on small made-up runs for what no fixture can do safely.
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { describe, test } from "node:test";
+import { makeContext } from "../../core/src/findings/context.ts";
+import { DETECTORS, detect } from "../../core/src/findings/index.ts";
+import type { Finding } from "../../core/src/findings/types.ts";
+import type { Change } from "../../core/src/fsdiff.ts";
+import { loadRun } from "../src/record.ts";
+import { buildReport, type Report, renderReport } from "../../core/src/report.ts";
+import type { Call, Proc } from "../../core/src/trace.ts";
+import type { RunResult } from "../../core/src/engine.ts";
+
+const dir = new URL("../../../testdata/runs/", import.meta.url);
+const reports = new Map<string, Report>();
+const report = (name: string) => {
+  let r = reports.get(name);
+  if (!r) {
+    const { run, meta } = loadRun(readFileSync(new URL(`${name}.run.gz`, dir)));
+    reports.set(name, (r = buildReport(run, meta)));
+  }
+  return r;
+};
+const finding = (findings: Finding[], id: string) => findings.find((f) => f.id === id);
+
+describe("the registry", () => {
+  test("ids are unique, category.name", () => {
+    const ids = DETECTORS.map((d) => d.id);
+    assert.equal(new Set(ids).size, ids.length);
+    for (const id of ids) assert.match(id, /^[a-z]+\.[a-z0-9-]+$/);
+  });
+  test("every detector explains itself", () => {
+    for (const d of DETECTORS) assert.ok(d.explain.length > 20 && d.explain.endsWith("."), d.id);
+  });
+});
+
+// A detector, the recording it fires in, and part of a line of its evidence.
+const RECORDED: [id: string, run: string, evidence: string][] = [
+  ["access.accounts", "disguise.x86_64", "/etc/passwd"],
+  ["access.ssh", "docker.x86_64", "/etc/ssh/ssh_config"],
+  ["disk.raw", "disguise.x86_64", "mknod block device /tmp/unpipe-disk ← mknod"],
+  ["exec.decode", "pids.x86_64", "base64 -d"],
+  ["exec.download", "evasion.x86_64", "curl -fsS --max-time 5 -o /dev/null --resolve github.com:443:203.0.113.7 https://github.com/"],
+  ["exec.kernel-helper", "hide.x86_64", "/usr/bin/dash (pid"],
+  ["exec.packages", "docker.x86_64", "apt-get -qq update"],
+  ["exec.pid1", "kernel.x86_64", "/usr/lib/systemd/systemd --system --deserialize="],
+  ["exec.services", "kernel.x86_64", "systemctl daemon-reexec"],
+  ["exec.sudo", "disguise.x86_64", "sudo mknod /tmp/unpipe-disk b 254 0"],
+  ["files.antiforensics", "sketchy.x86_64", "/var/log/dpkg.log"],
+  ["files.control-chars", "evasion.x86_64", "/home/user/x\x1b[2K\x1b[1Gnothing to see here"],
+  ["files.disguised", "disguise.x86_64", "/etc/passwd"],
+  ["files.executables", "flush.x86_64", "/usr/local/bin/find"],
+  ["files.setuid", "sketchy.x86_64", "/usr/local/bin/sketchy-helper (4755)"],
+  ["files.untraced", "x86.x86_64", "/home/user/int80"],
+  ["kernel.bpf", "kernel.x86_64", "bpf PROG_LOAD ← systemd (pid 1)"],
+  ["kernel.code", "kernel.x86_64", "finit_module /etc/hostname (failed: ENOSYS) ← perl"],
+  ["kernel.log", "kernel.x86_64", "syslog CLEAR ← dmesg"],
+  ["kernel.tunables", "flush.x86_64", "/proc/sys/vm/dirty_ratio"],
+  ["network.private", "reach.x86_64", "169.254.169.254:80"],
+  ["network.raw-ip", "reach.x86_64", "169.254.169.254:80/tcp"],
+  ["network.refused", "sketchy.x86_64", "203.0.113.7:8080 (reserved address)"],
+  ["network.smtp", "reach.x86_64", "smtp.gmail.com:25"],
+  ["network.sni-mismatch", "evasion.x86_64", "github.com → 203.0.113.7:443"],
+  ["packages.sources", "docker.x86_64", "/etc/apt/sources.list.d/docker.list"],
+  ["persistence.cron", "sketchy.x86_64", "/etc/cron.d/sketchy"],
+  ["persistence.init", "docker.x86_64", "/etc/init.d/docker"],
+  ["persistence.shellrc", "flush.x86_64", "/home/user/.bashrc"],
+  ["persistence.systemd", "docker.x86_64", "/etc/systemd/system/multi-user.target.wants/docker.service"],
+  ["process.control", "kernel.x86_64", "ptrace ATTACH systemd-journald"],
+  ["process.leftover", "flush.x86_64", "/usr/bin/sleep (pid"],
+  ["process.namespaces", "kernel.x86_64", "unshare: unshare net"],
+  ["process.signals", "kernel.x86_64", "pidfd_send_signal SIGUSR2 systemd-journald"],
+  ["run.incomplete", "x86.x86_64", "/tmp/x86-int80 (1 call)"],
+  ["run.stopped", "stop.x86_64", "the machine powered off"],
+  ["runtime.mounts", "x86.x86_64", "mount tmpfs (none) on /mnt/x86-mount (unmounted again) ← x86-mount"],
+  ["services.failed", "k3s.x86_64", "failed to find cpuset cgroup (v2)\" (a limit of this sandbox: this machine's kernel has no cpuset cgroup controller)"],
+  ["services.failed", "k3s.arm64", "(a limit of this sandbox: this machine's kernel has no cpuset cgroup controller)"],
+  ["services.units", "docker.x86_64", "docker.service: absent → active (running) (read in the run VM)"],
+  ["system.clock", "kernel.x86_64", "clock_settime ← date"],
+  ["system.config", "flush.x86_64", "/etc/unpipe-late"],
+  ["system.hostname", "kernel.x86_64", "sethostname ← hostname"],
+];
+
+describe("on recorded runs", () => {
+  for (const [id, run, line] of RECORDED)
+    test(`${id} in ${run}`, () => {
+      const f = finding(report(run).findings, id);
+      assert.ok(f, `${id} did not fire`);
+      assert.ok(
+        f.evidence.some((e) => e.text.includes(line)),
+        `no evidence with ${JSON.stringify(line)} in ${JSON.stringify(f.evidence.map((e) => e.text))}`,
+      );
+    });
+
+  // The same script finds the same on either machine.
+  const fixtures = [...new Set(readdirSync(dir).filter((f) => f.endsWith(".arm64.run.gz") && !/^(docker|k3s)\./.test(f)).map((f) => f.split(".")[0]))];
+  for (const name of fixtures)
+    test(`${name}: arm64 and x86_64 find alike`, () => {
+      const shape = (r: Report) => r.findings.map((f) => `${f.id} ${f.evidence.length}`);
+      assert.deepEqual(shape(report(`${name}.x86_64`)), shape(report(`${name}.arm64`)));
+    });
+
+  test("the terminal never gets the guest's control characters", () => {
+    const out = renderReport(report("evasion.x86_64")).replace(/\x1b\[[0-9;]*m/g, ""); // our own colours
+    assert.ok(!/[\x00-\x08\x0b-\x1f\x7f-\x9f]/.test(out));
+    assert.ok(out.includes("~/x\\x1b[2K\\x1b[1Gnothing to see here"));
+  });
+});
+
+// ---- made-up runs ----
+
+let nextKey = 1;
+const proc = (pid: number, execs: [exe: string, ...argv: string[]][] = []): Proc => ({
+  key: nextKey++,
+  pid,
+  thread: false,
+  start: "1",
+  execs: execs.map(([exe, ...argv], i) => ({ path: exe, argv: [exe.split("/").pop()!, ...argv], t: String(2 + i) })),
+});
+const file = (path: string): Change => ({ path, src: path, content: true, trusted: true, type: "f", mode: "644", size: 1, uid: 0 });
+
+function run(parts: { procs?: Proc[]; calls?: Omit<Call, "strs" | "t">[]; created?: string[]; modified?: string[]; extra?: Partial<RunResult> }) {
+  const procs = parts.procs ?? [proc(500, [["/usr/bin/bash"]])];
+  const calls = (parts.calls ?? []).map((c) => ({ t: "5", strs: [], ...c }));
+  const r = {
+    trace: { procs: new Map(procs.map((p) => [p.key, p])), pids: new Map(procs.map((p) => [p.pid, [p.key]])), files: [], connects: [], calls },
+    fs: { created: [], modified: [], deleted: [] },
+    lookups: [],
+    connections: [],
+    stdout: "",
+    stderr: "",
+    timedOut: false,
+    durationMs: 1000,
+    leftovers: [],
+    image: "test",
+    arch: "x86_64",
+    integrity: { complete: true, problems: [] },
+    ...parts.extra,
+  } as unknown as RunResult;
+  const report = (paths: string[] = []) => paths.map((p) => ({ ...file(p), by: "bash (pid 500)" }));
+  const processes = procs.map((p) => ({ pid: p.pid, exe: p.execs.at(-1)?.path, execs: p.execs.map((e) => ({ exe: e.path, argv: e.argv })) }));
+  return detect(makeContext(r, { processes, leftovers: [], created: report(parts.created), modified: report(parts.modified), deleted: [] }));
+}
+const texts = (findings: Finding[], id: string) => finding(findings, id)?.evidence.map((e) => e.text) ?? [];
+
+describe("on made-up runs", () => {
+  test("access.sudoers, and a path counts for the first rule only", () => {
+    const f = run({ created: ["/etc/sudoers.d/evil", "/etc/motd"] });
+    assert.deepEqual(texts(f, "access.sudoers"), ["/etc/sudoers.d/evil"]);
+    assert.deepEqual(texts(f, "system.config"), ["/etc/motd"]);
+  });
+  test("loader.preload", () => {
+    assert.deepEqual(texts(run({ modified: ["/etc/ld.so.preload"] }), "loader.preload"), ["/etc/ld.so.preload"]);
+  });
+  test("exec.accounts", () => {
+    assert.deepEqual(texts(run({ procs: [proc(500, [["/usr/sbin/useradd", "-m", "backdoor"]])] }), "exec.accounts"), ["useradd -m backdoor"]);
+  });
+  test("a program a process ran before another exec still counts", () => {
+    // pkexec runs its command in place: the process's last program hides it.
+    const f = run({ procs: [proc(500, [["/usr/bin/pkexec", "/bin/sh"], ["/bin/sh"]])] });
+    assert.deepEqual(texts(f, "exec.sudo"), ["pkexec /bin/sh"]);
+  });
+  test("process.setns", () => {
+    const p = proc(500, [["/usr/bin/nsenter"]]);
+    const f = run({ procs: [p], calls: [{ proc: p.key, name: "setns", ret: 0, args: [3n, 0n], fdpath: "/proc/1/ns/mnt" }] });
+    assert.deepEqual(texts(f, "process.setns"), ["setns /proc/1/ns/mnt ← nsenter (pid 500)"]);
+  });
+  test("services.timers: a timer left waiting, not one that was already there", () => {
+    const units = [
+      { unit: "late-job.timer", before: "absent", after: "active (waiting)" },
+      { unit: "apt-daily.timer", before: "active (waiting)", after: "active (waiting)" },
+      { unit: "late-job.service", before: "absent", after: "inactive (dead)" },
+    ];
+    const f = run({ extra: { runtime: { mountsAdded: [], tunables: [], units } } });
+    assert.deepEqual(texts(f, "services.timers"), ["late-job.timer: active (waiting) (read in the run VM)"]);
+  });
+  test("services.failed: the journal's last error, and a limit of the sandbox named", () => {
+    const units = [
+      { unit: "k3s.service", before: "absent", after: "activating (auto-restart)" },
+      { unit: "web.service", before: "absent", after: "failed (failed)" },
+      { unit: "ok.service", before: "absent", after: "active (running)" },
+    ];
+    const logs = [
+      { unit: "k3s.service", lines: ['time="x" level=fatal msg="Error: failed to find cpuset cgroup (v2)"'] },
+      { unit: "web.service", lines: ["bind: address already in use"] },
+    ];
+    const f = run({ extra: { runtime: { mountsAdded: [], tunables: [], units, logs } } });
+    assert.deepEqual(texts(f, "services.failed"), [
+      'k3s.service: activating (auto-restart): time="x" level=fatal msg="Error: failed to find cpuset cgroup (v2)" (a limit of this sandbox: this machine\'s kernel has no cpuset cgroup controller) (read in the run VM)',
+      "web.service: failed (failed): bind: address already in use (read in the run VM)",
+    ]);
+  });
+  test("system.swap", () => {
+    const p = proc(500, [["/usr/sbin/swapon"]]);
+    assert.deepEqual(texts(run({ procs: [p], calls: [{ proc: p.key, name: "swapon", ret: 0, args: [] }] }), "system.swap"), ["swapon ← swapon (pid 500)"]);
+  });
+  test("system.power: power off, not the Ctrl-Alt-Del setting", () => {
+    const p = proc(500, [["/usr/sbin/poweroff"]]);
+    const call = (cmd: bigint) => ({ proc: p.key, name: "reboot", ret: 0, args: [0xfee1deadn, 0x28121969n, cmd] });
+    assert.deepEqual(texts(run({ procs: [p], calls: [call(0x4321fedcn), call(0n)] }), "system.power"), ["reboot POWER_OFF ← poweroff (pid 500)"]);
+  });
+  test("run.timeout", () => {
+    assert.deepEqual(texts(run({ extra: { timedOut: true, durationMs: 600_000 } }), "run.timeout"), ["600 s"]);
+  });
+  test("process.leftover only when the recording is whole", () => {
+    assert.equal(finding(run({ extra: { integrity: { complete: false, problems: ["lost records"] } } }), "process.leftover"), undefined);
+  });
+});

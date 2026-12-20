@@ -1,4 +1,7 @@
 {
+  // Everything that runs on Node: the dev CLI, the tests, the page's build
+  // (and, through them, the engine). packages/core and packages/web check
+  // themselves on their own (no Node types there).
   "compilerOptions": {
     "target": "es2024",
     "module": "nodenext",
@@ -13,5 +16,5 @@
     "skipLibCheck": true,
     "resolveJsonModule": true
   },
-  "include": ["src", "test", "scripts", "package.json"]
+  "include": ["packages/dev", "packages/core/test", "packages/web/build.ts", "package.json"]
 }

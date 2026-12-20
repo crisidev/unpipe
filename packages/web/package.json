@@ -1,0 +1,7 @@
+{
+  "name": "@unpipe/web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The page: the engine in a browser tab, and its build (the files the server serves).",
+  "type": "module"
+}

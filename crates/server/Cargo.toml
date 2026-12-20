@@ -1,0 +1,23 @@
+[package]
+name = "unpipe-server"
+version = "0.1.0"
+edition = "2024"
+description = "unpipe.crisidev.org: the page, its machine files, shared reports, and the Wisp proxy the guest's network goes through"
+license = "MIT"
+publish = false
+
+[dependencies]
+axum = { version = "0.8", features = ["ws"] }
+bytes = "1"
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+hex = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "sync", "fs", "signal"] }
+tower-http = { version = "0.7", features = ["fs", "set-header"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[dev-dependencies]
+tokio-tungstenite = "0.30"

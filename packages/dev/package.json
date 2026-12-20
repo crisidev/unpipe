@@ -1,0 +1,7 @@
+{
+  "name": "@unpipe/dev",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The development CLI on Node: machines from local images, recordings, the fixture runs.",
+  "type": "module"
+}
