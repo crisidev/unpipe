@@ -19,7 +19,7 @@ import {
 import type { FsDiff, KernelState, Listing, Mount } from "./fsdiff.ts";
 import { UNITS_SCRIPT, diffUnits, failing, parseUnits, pickLogLines, unitLogScript } from "./guest.ts";
 import type { Units } from "./guest.ts";
-import { CALLS_PER_NAME, KernelTrace } from "./ktrace.ts";
+import { CALLS_PER_NAME, KernelTrace, type Sample } from "./ktrace.ts";
 import type { Connection, Lookup } from "./net.ts";
 import { procExe, type Trace } from "./trace.ts";
 
@@ -92,6 +92,15 @@ export interface NetLog {
   reset(): void;
   lookups: Iterable<Lookup>;
   connections: Iterable<Connection>;
+  /** TCP payload bytes received and sent since the last reset. */
+  bytes?: { rx: number; tx: number };
+}
+
+/** The host's own counters at a sample (cumulative bytes): disk reads, and the guest's network. */
+export interface HostCounters {
+  read: number;
+  rx: number;
+  tx: number;
 }
 
 /**
@@ -162,6 +171,11 @@ export interface RunOptions {
    */
   settleMs?: number;
   progress: (m: string) => void;
+  /**
+   * Each of the kernel's samples (CPU, memory, processes) as it is read,
+   * with the host's own counters at that moment (disk and network bytes).
+   */
+  onSample?: (s: Sample, host: HostCounters) => void;
 }
 
 export interface RunResult {
@@ -179,6 +193,8 @@ export interface RunResult {
   durationMs: number;
   /** Processes still alive when unpipe stopped watching. */
   leftovers: number[];
+  /** The kernel's samples while it recorded (ktrace.ts Sample): absent in older recordings. */
+  samples?: Sample[];
   image: string;
   arch: Arch;
   /** Wall time of each phase of the run, in order (ms). */
@@ -251,6 +267,7 @@ export async function runOn(machine: Machine, net: NetLog, opts: RunOptions, mar
       stopped: w.stopped,
       durationMs: w.durationMs,
       leftovers: kt.alive(),
+      samples: kt.samples,
       image: vm.distro?.image ?? machine.image,
       arch: machine.arch,
       runtime: w.kAfter ? { ...diffKernelState(kBefore, w.kAfter), units: w.uAfter ? diffUnits(tpl.uBefore, w.uAfter) : [], logs: w.logs } : undefined,
@@ -313,6 +330,13 @@ async function watch(vm: KernelInstance, net: NetLog, upper: string, uBefore: Un
     const marker = `unpipe-${hex(8)}`;
     kt = new KernelTrace(vm.kernel, marker);
     const trace = kt;
+    if (opts.onSample) {
+      const onSample = opts.onSample;
+      kt.onSample = (s) => {
+        const st = vm.stats();
+        onSample(s, { read: st.block.bytesRead, rx: net.bytes?.rx ?? st.net?.rx ?? 0, tx: net.bytes?.tx ?? st.net?.tx ?? 0 });
+      };
+    }
     await vm.mount("/run/unpipe", { "script.sh": opts.script }, { readOnly: true });
     net.reset();
     mark("baseline");

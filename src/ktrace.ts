@@ -6,13 +6,16 @@
 import { type Isa, type Proc, SIGNALS, type Trace } from "./trace.ts";
 
 // struct kw_trace (asm/kwtrace.h)
-const VERSION = 3;
-const T_VERSION = 0, T_ENABLED = 4, T_SIZE = 8, T_DATA = 16, T_HEAD = 24, T_TAIL = 32, T_LOST = 40, T_RECORDS = 48, T_FLUSH = 56, T_FLUSHED = 60;
+const VERSION = 4;
+const T_VERSION = 0, T_ENABLED = 4, T_SIZE = 8, T_DATA = 16, T_HEAD = 24, T_TAIL = 32, T_LOST = 40, T_RECORDS = 48, T_FLUSH = 56, T_FLUSHED = 60, T_SAMPLE_MS = 64;
 // struct kw_trace_hdr, kw_trace_sys, kw_trace_exit
 const H_LEN = 0, H_TYPE = 2, H_FLAGS = 3, H_TID = 4, H_TGID = 8, H_UID = 12, H_NS = 16, H_START = 24;
 const S_NR = 32, S_NFIELDS = 36, S_RET = 48, S_ARGS = 56, S_FIELDS = 104;
 const E_CODE = 32, E_GROUP_DEAD = 36;
-const TYPE_PAD = 0, TYPE_SYSCALL = 1, TYPE_EXIT = 2, TYPE_EXEC = 3;
+const TYPE_PAD = 0, TYPE_SYSCALL = 1, TYPE_EXIT = 2, TYPE_EXEC = 3, TYPE_SAMPLE = 4;
+// struct kw_trace_sample (after the header), kw_trace_proc
+const SA_CPU = 32, SA_MEM = 96, SA_CPUS = 144, SA_RUNNING = 148, SA_TASKS = 152, SA_NPROCS = 156, SA_PROCS = 160;
+const PR_SIZE = 64, PR_TGID = 0, PR_PPID = 4, PR_START = 8, PR_UTIME = 16, PR_STIME = 24, PR_RSS = 32, PR_THREADS = 40, PR_UID = 44, PR_COMM = 48;
 const FLAG_TRUNC = 1;
 /** On an exec record: the new program is x86-64 (or i386) code. On a call: an x86-64 task's, translated to arm64's. */
 const FLAG_X86 = 2, FLAG_IA32 = 4;
@@ -124,7 +127,51 @@ export const CALLS_PER_NAME = 10_000;
 /** clone(2) flags that make namespaces. */
 const CLONE_NEW = 0x80n | 0x20000n | 0x02000000n | 0x04000000n | 0x08000000n | 0x10000000n | 0x20000000n | 0x40000000n;
 
+/**
+ * What top would show, taken by the kernel's own thread (KW_TRACE_SAMPLE):
+ * nothing in the guest runs to take it, so the script can neither hide from
+ * it nor fake it. CPU times are cumulative nanoseconds (all CPUs together).
+ */
+export interface Sample {
+  /** CLOCK_MONOTONIC, seconds (as the trace's t). */
+  t: number;
+  cpu: { user: number; nice: number; system: number; idle: number; iowait: number; irq: number; softirq: number; steal: number };
+  /** Bytes, as /proc/meminfo. */
+  mem: { total: number; free: number; available: number; buffers: number; cached: number; shmem: number };
+  cpus: number;
+  running: number;
+  /** User processes alive; procs has fewer when they did not all fit (truncated). */
+  tasks: number;
+  truncated: boolean;
+  procs: SampleProc[];
+}
+
+export interface SampleProc {
+  pid: number;
+  ppid: number;
+  /** Its key in the trace, when the trace knows it (made or named while it ran). */
+  key?: number;
+  /** Its start time (CLOCK_MONOTONIC, seconds). */
+  born: number;
+  /** The trace saw it made (its clone) while it recorded: the run's, not the machine's. */
+  made: boolean;
+  /** User and system CPU time, ns, all its threads. */
+  utime: number;
+  stime: number;
+  rss: number;
+  threads: number;
+  uid: number;
+  comm: string;
+}
+
+/** Samples a second by default: enough for a chart and a top, a small share of the ring. */
+export const SAMPLE_MS = 1000;
+
 export class KernelTrace {
+  /** Every sample, in order. */
+  readonly samples: Sample[] = [];
+  /** Called with each sample as the drain reads it. */
+  onSample?: (s: Sample) => void;
   readonly trace: Trace = {
     procs: new Map(),
     pids: new Map(),
@@ -181,8 +228,11 @@ export class KernelTrace {
     return addr;
   }
 
-  enable(on: boolean): void {
-    new DataView(this.#k.memory.buffer).setUint32(this.#addr + T_ENABLED, on ? 1 : 0, true);
+  /** Start or stop recording; sampleMs: a sample every that many ms while it records (0: none). */
+  enable(on: boolean, sampleMs = SAMPLE_MS): void {
+    const dv = new DataView(this.#k.memory.buffer);
+    dv.setUint32(this.#addr + T_SAMPLE_MS, on ? sampleMs : 0, true);
+    dv.setUint32(this.#addr + T_ENABLED, on ? 1 : 0, true);
   }
 
   /**
@@ -218,7 +268,8 @@ export class KernelTrace {
       const len = dv.getUint16(at + H_LEN, true);
       if (len === 0) throw new Error("kwtrace: a record of length 0 (corrupt ring)");
       const type = dv.getUint8(at + H_TYPE);
-      if (type !== TYPE_PAD) this.#record(dv, buf, at, type);
+      if (type === TYPE_SAMPLE) this.#sample(dv, buf, at);
+      else if (type !== TYPE_PAD) this.#record(dv, buf, at, type);
       tail += BigInt(len);
     }
     dv.setBigUint64(a + T_TAIL, tail, true);
@@ -304,6 +355,48 @@ export class KernelTrace {
     p.born = Number(start) / 1e9;
     this.#ids.set(id, p.key);
     return p;
+  }
+
+  #sample(dv: DataView, buf: ArrayBufferLike, at: number): void {
+    const u64 = (o: number) => Number(dv.getBigUint64(at + o, true));
+    const c = (i: number) => u64(SA_CPU + 8 * i);
+    const m = (i: number) => u64(SA_MEM + 8 * i);
+    const n = dv.getUint32(at + SA_NPROCS, true);
+    const len = dv.getUint16(at + H_LEN, true);
+    const procs: SampleProc[] = [];
+    for (let i = 0; i < n && SA_PROCS + (i + 1) * PR_SIZE <= len; i++) {
+      const o = at + SA_PROCS + i * PR_SIZE;
+      const pid = dv.getUint32(o + PR_TGID, true);
+      const start = dv.getBigUint64(o + PR_START, true);
+      const key = this.#ids.get(`${pid}:${start}`);
+      const comm = new Uint8Array(buf, o + PR_COMM, 16);
+      const end = comm.indexOf(0);
+      procs.push({
+        pid,
+        ppid: dv.getUint32(o + PR_PPID, true),
+        key,
+        born: Number(start) / 1e9,
+        made: key !== undefined && this.trace.procs.get(key)?.start !== undefined,
+        utime: Number(dv.getBigUint64(o + PR_UTIME, true)),
+        stime: Number(dv.getBigUint64(o + PR_STIME, true)),
+        rss: Number(dv.getBigUint64(o + PR_RSS, true)),
+        threads: dv.getUint32(o + PR_THREADS, true),
+        uid: dv.getUint32(o + PR_UID, true),
+        comm: dec.decode(comm.subarray(0, end < 0 ? 16 : end)),
+      });
+    }
+    const s: Sample = {
+      t: u64(H_NS) / 1e9,
+      cpu: { user: c(0), nice: c(1), system: c(2), idle: c(3), iowait: c(4), irq: c(5), softirq: c(6), steal: c(7) },
+      mem: { total: m(0), free: m(1), available: m(2), buffers: m(3), cached: m(4), shmem: m(5) },
+      cpus: dv.getUint32(at + SA_CPUS, true),
+      running: dv.getUint32(at + SA_RUNNING, true),
+      tasks: dv.getUint32(at + SA_TASKS, true),
+      truncated: (dv.getUint8(at + H_FLAGS) & FLAG_TRUNC) !== 0,
+      procs,
+    };
+    this.samples.push(s);
+    this.onSample?.(s);
   }
 
   #record(dv: DataView, buf: ArrayBufferLike, at: number, type: number): void {

@@ -75,6 +75,8 @@ export interface Net {
   backend: NetBackend;
   lookups: Lookup[];
   connections: Connection[];
+  /** TCP payload bytes the guest received and sent (since the last reset). */
+  bytes: { rx: number; tx: number };
   /** Stop recording (setup traffic before the script runs is not the script's). */
   reset(): void;
   close(): void;
@@ -87,9 +89,28 @@ export interface Net {
 export function createNet(inner: NetBackend, refusedAddress: (ip: string) => Refusal | undefined = blockedAddress): Net {
   const lookups: Lookup[] = [];
   const connections: Connection[] = [];
+  const bytes = { rx: 0, tx: 0 };
 
   const logged: NetBackend = {
-    connect: (addr, ev) => inner.connect(addr, ev),
+    connect(addr, ev) {
+      const conn = inner.connect(addr, {
+        ...ev,
+        onConnect: () => ev.onConnect(),
+        onData: (d) => {
+          bytes.rx += d.length;
+          ev.onData(d);
+        },
+        onEnd: () => ev.onEnd(),
+        onDrain: () => ev.onDrain(),
+        onClose: (e) => ev.onClose(e),
+      });
+      const write = conn.write.bind(conn);
+      conn.write = (d) => {
+        bytes.tx += d.length;
+        write(d);
+      };
+      return conn;
+    },
     udp: inner.udp ? (addr, ev) => inner.udp!(addr, ev) : undefined,
     async lookup(name) {
       const addresses = await inner.lookup(name).catch((e: unknown) => {
@@ -146,9 +167,11 @@ export function createNet(inner: NetBackend, refusedAddress: (ip: string) => Ref
     backend,
     lookups,
     connections,
+    bytes,
     reset() {
       lookups.length = 0;
       connections.length = 0;
+      bytes.rx = bytes.tx = 0;
     },
     close: () => backend.close(),
   };

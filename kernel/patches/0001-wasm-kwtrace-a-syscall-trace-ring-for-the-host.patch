@@ -10,7 +10,10 @@ or sockets (built at entry, finished at exit: absolute paths, argv, the
 returned fd's file, the new executable and cgroup, the child of a
 clone), one for every exec (arch_setup_new_exec, so also the programs
 the kernel starts itself: core_pattern, modprobe, usermode helpers) and
-one for every task that exits. The host reads the ring from the kernel's
+one for every task that exits; and, while the host sets kw_trace.sample_ms,
+a sample of what top would show (CPU and memory totals, every user
+process's CPU time and RSS), taken by the kernel's own thread so that no
+sampler runs in the guest. The host reads the ring from the kernel's
 memory by the exported symbol kw_trace. Guest user space cannot see,
 stop or forge it; kw_defconfig turns /dev/mem off so that root cannot
 reach it either.
@@ -33,13 +36,13 @@ arguments as passed, flagged KW_TRACE_IA32.
  arch/wasm/Kconfig               |   13 +
  arch/wasm/Makefile              |    1 +
  arch/wasm/configs/kw_defconfig  |    2 +
- arch/wasm/include/asm/kwtrace.h |  139 ++++
+ arch/wasm/include/asm/kwtrace.h |  174 ++++
  arch/wasm/kernel/Makefile       |    1 +
- arch/wasm/kernel/kwtrace.c      | 1313 +++++++++++++++++++++++++++++++
+ arch/wasm/kernel/kwtrace.c      | 1430 +++++++++++++++++++++++++++++++
  arch/wasm/kernel/process.c      |    3 +
  arch/wasm/kernel/setup.c        |    2 +
  arch/wasm/kernel/traps.c        |   17 +-
- 9 files changed, 1490 insertions(+), 1 deletion(-)
+ 9 files changed, 1642 insertions(+), 1 deletion(-)
  create mode 100644 arch/wasm/include/asm/kwtrace.h
  create mode 100644 arch/wasm/kernel/kwtrace.c
 
@@ -91,10 +94,10 @@ index 5829553f3..dc8b45378 100644
 +# CONFIG_DEVMEM is not set
 diff --git a/arch/wasm/include/asm/kwtrace.h b/arch/wasm/include/asm/kwtrace.h
 new file mode 100644
-index 000000000..6738cdc98
+index 000000000..46babc180
 --- /dev/null
 +++ b/arch/wasm/include/asm/kwtrace.h
-@@ -0,0 +1,139 @@
+@@ -0,0 +1,174 @@
 +/* SPDX-License-Identifier: GPL-2.0-only */
 +/*
 + * Syscall trace for the host (kwtrace.c). With kwtrace=<MiB> on the command
@@ -117,7 +120,7 @@ index 000000000..6738cdc98
 +#include <linux/types.h>
 +
 +/* The layout below; the host refuses another. */
-+#define KW_TRACE_VERSION	3
++#define KW_TRACE_VERSION	4
 +
 +/* kw_trace_hdr.type */
 +#define KW_TRACE_PAD		0	/* skip to the start of the ring */
@@ -130,6 +133,16 @@ index 000000000..6738cdc98
 + * An exec syscall's own record follows it (with argv) when there is one.
 + */
 +#define KW_TRACE_EXEC		3
++/*
++ * While the host sets kw_trace.sample_ms, every that many milliseconds:
++ * struct kw_trace_sample, then nprocs struct kw_trace_proc (every user
++ * process, as /proc/stat, /proc/meminfo and /proc/<pid>/stat would say;
++ * KW_TRACE_TRUNC if they did not all fit). Written by the kernel's own
++ * thread (kwsample): nothing in the guest runs to take it, so nothing there
++ * can see it run, stop it or change what it says. The header's tid, tgid,
++ * uid and start are 0.
++ */
++#define KW_TRACE_SAMPLE		4
 +
 +/* kw_trace_hdr.flags */
 +#define KW_TRACE_TRUNC		1	/* a field was cut short or left out (no room) */
@@ -199,6 +212,30 @@ index 000000000..6738cdc98
 +	u32 group_dead;	/* the last thread of its process */
 +};
 +
++struct kw_trace_sample {
++	struct kw_trace_hdr h;
++	/* ns, all CPUs: user, nice, system, idle, iowait, irq, softirq, steal */
++	u64 cpu[8];
++	/* bytes: MemTotal, MemFree, MemAvailable, Buffers, Cached, Shmem */
++	u64 mem[6];
++	u32 cpus;	/* online */
++	u32 running;	/* runnable tasks (nr_running) */
++	u32 tasks;	/* user processes alive */
++	u32 nprocs;	/* entries that follow (fewer than tasks: KW_TRACE_TRUNC) */
++};
++
++struct kw_trace_proc {
++	u32 tgid;
++	u32 ppid;
++	u64 start;	/* the leader's start time: with tgid, the trace's identity */
++	u64 utime;	/* ns, all its threads */
++	u64 stime;
++	u64 rss;	/* bytes */
++	u32 threads;
++	u32 uid;	/* effective */
++	char comm[16];
++};
++
 +struct kw_trace {
 +	u32 version;
 +	u32 enabled;	/* host: 1 records, 0 does not */
@@ -211,7 +248,8 @@ index 000000000..6738cdc98
 +	u64 records;	/* records written */
 +	u32 flush;	/* host: 1 asks to stop user space and flush the disks */
 +	u32 flushed;	/* kernel: 1 flushed, 2 flushed but user space would not stop */
-+	u32 _pad1[2];
++	u32 sample_ms;	/* host: a KW_TRACE_SAMPLE every this many ms while enabled; 0: none */
++	u32 _pad1;
 +};
 +
 +extern struct kw_trace kw_trace;
@@ -248,10 +286,10 @@ index ced8df53c..55bda7d89 100644
  obj-y += reboot.o
 diff --git a/arch/wasm/kernel/kwtrace.c b/arch/wasm/kernel/kwtrace.c
 new file mode 100644
-index 000000000..77c5cb55d
+index 000000000..f40a1f22d
 --- /dev/null
 +++ b/arch/wasm/kernel/kwtrace.c
-@@ -0,0 +1,1313 @@
+@@ -0,0 +1,1430 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Syscall trace for the host (asm/kwtrace.h): one record per syscall of
@@ -296,6 +334,7 @@ index 000000000..77c5cb55d
 +#include <linux/fs_struct.h>
 +#include <linux/freezer.h>
 +#include <linux/init.h>
++#include <linux/kernel_stat.h>
 +#include <linux/kthread.h>
 +#include <linux/kw_park.h>
 +#include <linux/log2.h>
@@ -306,12 +345,15 @@ index 000000000..77c5cb55d
 +#include <linux/namei.h>
 +#include <linux/pid.h>
 +#include <linux/sched.h>
++#include <linux/sched/cputime.h>
 +#include <linux/sched/signal.h>
++#include <linux/sched/stat.h>
 +#include <linux/sched/task.h>
 +#include <linux/slab.h>
 +#include <linux/socket.h>
 +#include <linux/spinlock.h>
 +#include <linux/string.h>
++#include <linux/swap.h>
 +#include <linux/syscalls.h>
 +#include <linux/timekeeping.h>
 +#include <linux/uio.h>
@@ -1564,6 +1606,119 @@ index 000000000..77c5cb55d
 +	return 0;
 +}
 +late_initcall(kwt_flusher_init);
++
++/*
++ * The host's samples (KW_TRACE_SAMPLE): what top would show, taken by the
++ * kernel's own thread. A sampler in the guest (a shell reading /proc) would
++ * be in the trace like the script's own programs, and the script could stop
++ * it, or hide from it under a bind mount over /proc/<pid>.
++ */
++#define KWT_SAMPLE_MAX	(64 * 1024 - 8)	/* a record's len is a u16 */
++static struct kw_trace_sample *kwt_sample_buf;
++
++static void kwt_sample(struct kw_trace_sample *s)
++{
++	struct kw_trace_proc *pr = (struct kw_trace_proc *)(s + 1);
++	u32 max = (KWT_SAMPLE_MAX - sizeof(*s)) / sizeof(*pr);
++	struct task_struct *p;
++	struct sysinfo i;
++	long cached;
++	int cpu;
++
++	memset(s, 0, sizeof(*s));
++	s->h.type = KW_TRACE_SAMPLE;
++	s->h.ns = ktime_get_ns();
++	for_each_possible_cpu(cpu) {
++		static const int which[8] = { CPUTIME_USER, CPUTIME_NICE, CPUTIME_SYSTEM, CPUTIME_IDLE,
++					      CPUTIME_IOWAIT, CPUTIME_IRQ, CPUTIME_SOFTIRQ, CPUTIME_STEAL };
++		struct kernel_cpustat kcs;
++		int k;
++
++		kcpustat_cpu_fetch(&kcs, cpu);
++		for (k = 0; k < 8; k++)
++			s->cpu[k] += kcs.cpustat[which[k]];
++	}
++	s->cpus = num_online_cpus();
++	s->running = nr_running();
++
++	/* As /proc/meminfo. */
++	si_meminfo(&i);
++	cached = global_node_page_state(NR_FILE_PAGES) - total_swapcache_pages() - i.bufferram;
++	s->mem[0] = (u64)i.totalram * i.mem_unit;
++	s->mem[1] = (u64)i.freeram * i.mem_unit;
++	s->mem[2] = (u64)si_mem_available() << PAGE_SHIFT;
++	s->mem[3] = (u64)i.bufferram * i.mem_unit;
++	s->mem[4] = cached > 0 ? (u64)cached << PAGE_SHIFT : 0;
++	s->mem[5] = (u64)i.sharedram * i.mem_unit;
++
++	rcu_read_lock();
++	for_each_process(p) {
++		struct kw_trace_proc *e;
++		u64 ut, st;
++
++		if ((p->flags & PF_KTHREAD) || p->exit_state)
++			continue;
++		s->tasks++;
++		if (s->nprocs == max) {
++			s->h.flags |= KW_TRACE_TRUNC;
++			continue;
++		}
++		e = &pr[s->nprocs++];
++		memset(e, 0, sizeof(*e));
++		e->tgid = task_tgid_nr(p);
++		e->ppid = task_tgid_nr(rcu_dereference(p->real_parent));
++		e->start = p->start_time;
++		thread_group_cputime_adjusted(p, &ut, &st);
++		e->utime = ut;
++		e->stime = st;
++		e->threads = get_nr_threads(p);
++		e->uid = from_kuid_munged(&init_user_ns, __task_cred(p)->euid);
++		task_lock(p);
++		if (p->mm)
++			e->rss = (u64)get_mm_rss(p->mm) << PAGE_SHIFT;
++		memcpy(e->comm, p->comm, sizeof(e->comm) - 1);
++		task_unlock(p);
++	}
++	rcu_read_unlock();
++	s->h.len = sizeof(*s) + s->nprocs * sizeof(*pr);
++	kwt_commit(s, s->h.len, true);
++}
++
++static int kwt_sampler(void *unused)
++{
++	u64 last = 0;
++
++	for (;;) {
++		u32 ms = READ_ONCE(kw_trace.sample_ms);
++
++		/* A snapshot parks it here, as the flusher. */
++		kw_park_point(kwt_sampler, NULL);
++		if (ms && kwt_on()) {
++			u64 now = ktime_get_ns();
++
++			if (!last || now - last >= (u64)ms * NSEC_PER_MSEC) {
++				last = now;
++				kwt_sample(kwt_sample_buf);
++			}
++			schedule_timeout_interruptible(msecs_to_jiffies(min(ms, 250U)));
++		} else {
++			last = 0;
++			schedule_timeout_interruptible(msecs_to_jiffies(250));
++		}
++	}
++	return 0;
++}
++
++static int __init kwt_sampler_init(void)
++{
++	if (!kw_trace.size)
++		return 0;
++	kwt_sample_buf = kmalloc(KWT_SAMPLE_MAX, GFP_KERNEL);
++	if (kwt_sample_buf)
++		kthread_run(kwt_sampler, NULL, "kwsample");
++	return 0;
++}
++late_initcall(kwt_sampler_init);
 +
 diff --git a/arch/wasm/kernel/process.c b/arch/wasm/kernel/process.c
 index 4c50f846b..ba6167e57 100644
