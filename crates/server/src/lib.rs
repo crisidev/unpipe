@@ -28,7 +28,7 @@ use tower_http::set_header::SetResponseHeaderLayer;
 use axum::extract::ws::{Message, WebSocket};
 use futures_util::{SinkExt, StreamExt, future};
 use reports::Reports;
-use unpipe_wisp::policy::{Cidr, Policy};
+use unpipe_wisp::policy::{Cidr, Policy, Resolver};
 use unpipe_wisp::{Limits, Wisp};
 
 /// Wisp sessions one client may hold at once, and all clients together.
@@ -122,8 +122,8 @@ struct DnsQuery {
     name: String,
 }
 
-async fn dns(Query(q): Query<DnsQuery>) -> Response {
-    ([(header::CACHE_CONTROL, "no-store")], Json(unpipe_wisp::lookup(&q.name).await)).into_response()
+async fn dns(State(app): State<Arc<App>>, Query(q): Query<DnsQuery>) -> Response {
+    ([(header::CACHE_CONTROL, "no-store")], Json(app.wisp.lookup(&q.name).await)).into_response()
 }
 
 async fn share(State(app): State<Arc<App>>, ConnectInfo(peer): ConnectInfo<SocketAddr>, headers: HeaderMap, body: axum::body::Bytes) -> Response {
@@ -192,6 +192,8 @@ pub struct Config {
     pub reports_dir: PathBuf,
     pub refuse: Vec<Cidr>,
     pub limits: Limits,
+    /// Where names are looked up (UNPIPE_DNS).
+    pub resolver: Resolver,
     pub proxy_hops: usize,
     pub dev_target: Option<SocketAddr>,
 }
@@ -199,7 +201,7 @@ pub struct Config {
 /// The service; serve it with into_make_service_with_connect_info::<SocketAddr>().
 pub fn router(cfg: Config) -> Router {
     let app = Arc::new(App {
-        wisp: Arc::new(Wisp { policy: Policy { refuse: cfg.refuse }, limits: cfg.limits, dev_target: cfg.dev_target }),
+        wisp: Arc::new(Wisp { policy: Policy { refuse: cfg.refuse }, limits: cfg.limits, resolver: cfg.resolver, dev_target: cfg.dev_target }),
         reports: Reports::new(cfg.reports_dir),
         sessions: Mutex::new(HashMap::new()),
         proxy_hops: cfg.proxy_hops,

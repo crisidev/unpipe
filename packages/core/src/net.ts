@@ -6,7 +6,7 @@
 // ranges, the host's own addresses, and SMTP. Every connection is dialled
 // to an address checked here, so a name that resolves somewhere private
 // (DNS rebinding) is refused too. In the browser, the Wisp proxy enforces
-// the same (crates/server/src/policy.rs): the page cannot be trusted with it, and
+// the same (crates/wisp/src/policy.rs): the page cannot be trusted with it, and
 // applies them only for its report. No Node here: the page runs this too
 // (hostnet.ts adds the host's side for the CLI).
 import { policyBackend } from "unkernel";

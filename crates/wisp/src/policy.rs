@@ -6,6 +6,11 @@
 use std::net::{IpAddr, Ipv4Addr};
 use std::time::Duration;
 
+use hickory_resolver::TokioResolver;
+use hickory_resolver::config::{CLOUDFLARE, QUAD9, ResolveHosts, ResolverConfig, ResolverOpts};
+use hickory_resolver::net::runtime::TokioRuntimeProvider;
+use hickory_resolver::proto::rr::RData;
+
 /// Why a connection is never made.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Refusal {
@@ -113,25 +118,68 @@ pub fn valid_name(name: &str) -> bool {
 
 const RESOLVE_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// A name's IPv4 addresses, from the system resolver (in the cluster: the VPN
-/// sidecar's), asked as an absolute name so no search domain applies.
-pub async fn resolve(name: &str) -> Vec<Ipv4Addr> {
-    if !valid_name(name) {
-        return vec![];
+/// Where the proxy looks names up.
+pub enum Resolver {
+    /// The host's resolver, asked as an absolute name so no search domain
+    /// applies: the server's, whose resolver is its VPN sidecar's.
+    System,
+    /// Cloudflare and Quad9 over HTTPS, and nothing of the host's: no hosts
+    /// file, LAN resolver, MagicDNS or search domain. The CLI's, on someone's
+    /// own machine, whose names must not reach the guest.
+    Public(Box<TokioResolver>),
+}
+
+impl Resolver {
+    pub fn public() -> Result<Resolver, String> {
+        // IPv4 servers only: the guest's network is IPv4, and so may be the host's.
+        let servers = [CLOUDFLARE, QUAD9].iter().flat_map(|g| g.https().collect::<Vec<_>>()).filter(|ns| ns.ip.is_ipv4()).collect();
+        let mut opts = ResolverOpts::default();
+        opts.use_hosts_file = ResolveHosts::Never;
+        opts.ndots = 0;
+        opts.timeout = RESOLVE_TIMEOUT;
+        opts.attempts = 2;
+        let r = TokioResolver::builder_with_config(ResolverConfig::from_name_servers(servers), TokioRuntimeProvider::default())
+            .with_options(opts)
+            .build()
+            .map_err(|e| format!("the public resolver: {e}"))?;
+        Ok(Resolver::Public(Box::new(r)))
     }
-    let fq = format!("{}.", name.strip_suffix('.').unwrap_or(name));
-    let Ok(Ok(addrs)) = tokio::time::timeout(RESOLVE_TIMEOUT, tokio::net::lookup_host((fq.as_str(), 0))).await else {
-        return vec![];
-    };
-    let mut out: Vec<Ipv4Addr> = vec![];
-    for a in addrs {
-        if let IpAddr::V4(v4) = a.ip()
-            && !out.contains(&v4)
-        {
-            out.push(v4);
+
+    /// A name's IPv4 addresses, deduplicated; [] for a name that is not a
+    /// public DNS name (valid_name) or that does not resolve in time.
+    pub async fn resolve(&self, name: &str) -> Vec<Ipv4Addr> {
+        if !valid_name(name) {
+            return vec![];
         }
+        let fq = format!("{}.", name.strip_suffix('.').unwrap_or(name));
+        let found: Vec<Ipv4Addr> = match self {
+            Resolver::System => {
+                let Ok(Ok(addrs)) = tokio::time::timeout(RESOLVE_TIMEOUT, tokio::net::lookup_host((fq.as_str(), 0))).await else {
+                    return vec![];
+                };
+                addrs.filter_map(|a| match a.ip() {
+                    IpAddr::V4(v4) => Some(v4),
+                    IpAddr::V6(_) => None,
+                }).collect()
+            }
+            Resolver::Public(r) => {
+                let Ok(Ok(lookup)) = tokio::time::timeout(2 * RESOLVE_TIMEOUT, r.ipv4_lookup(fq.as_str())).await else {
+                    return vec![];
+                };
+                lookup.answers().iter().filter_map(|rec| match &rec.data {
+                    RData::A(a) => Some(a.0),
+                    _ => None,
+                }).collect()
+            }
+        };
+        let mut out: Vec<Ipv4Addr> = vec![];
+        for v4 in found {
+            if !out.contains(&v4) {
+                out.push(v4);
+            }
+        }
+        out
     }
-    out
 }
 
 #[cfg(test)]

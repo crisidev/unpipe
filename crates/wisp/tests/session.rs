@@ -10,7 +10,7 @@ use futures_channel::mpsc;
 use futures_util::{SinkExt, StreamExt};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
-use unpipe_wisp::policy::Policy;
+use unpipe_wisp::policy::{Policy, Resolver};
 use unpipe_wisp::{Limits, Wisp};
 
 const T_CONNECT: u8 = 0x01;
@@ -67,6 +67,7 @@ async fn carries_allowed_streams_and_refuses_the_rest() {
     let wisp = Arc::new(Wisp {
         policy: Policy { refuse: vec![] },
         limits: Limits { streams: 4, connects: 10, bytes: 1 << 20, session: Duration::from_secs(30), connect_timeout: Duration::from_secs(5) },
+        resolver: Resolver::System,
         dev_target: Some(echo_server().await),
     });
     let (mut to_session, source) = mpsc::channel::<Bytes>(16);
@@ -91,4 +92,16 @@ async fn carries_allowed_streams_and_refuses_the_rest() {
     // The socket closing ends the session.
     drop(to_session);
     tokio::time::timeout(Duration::from_secs(5), session).await.expect("session ends").unwrap();
+}
+
+#[test]
+fn refused_answers_never_reach_the_guest() {
+    let wisp = Wisp {
+        policy: Policy { refuse: vec![unpipe_wisp::policy::Cidr::parse("81.2.3.4").unwrap()] },
+        limits: Limits { streams: 1, connects: 1, bytes: 1, session: Duration::from_secs(1), connect_timeout: Duration::from_secs(1) },
+        resolver: Resolver::System,
+        dev_target: None,
+    };
+    let ips = ["10.0.1.5", "140.82.121.3", "100.64.0.10", "81.2.3.4", "127.0.0.1", "1.1.1.1"].map(|s| s.parse().unwrap());
+    assert_eq!(wisp.answers(ips.to_vec()), ["140.82.121.3", "1.1.1.1"]);
 }

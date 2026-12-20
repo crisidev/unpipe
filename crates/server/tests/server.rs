@@ -12,7 +12,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio_tungstenite::tungstenite::Message;
 use unpipe_wisp::Limits;
-use unpipe_wisp::policy::Cidr;
+use unpipe_wisp::policy::{Cidr, Resolver};
 use unpipe_server::{Config, router};
 
 async fn echo() -> SocketAddr {
@@ -53,6 +53,7 @@ async fn server(bytes: u64) -> (SocketAddr, PathBuf) {
         refuse: vec![Cidr::parse("81.2.3.4/32").unwrap()],
         limits: Limits { streams: 8, connects: 100, bytes, session: Duration::from_secs(60), connect_timeout: Duration::from_secs(2) },
         proxy_hops: 0,
+        resolver: Resolver::System,
         dev_target: Some(echo().await),
     };
     let l = TcpListener::bind("127.0.0.1:0").await.unwrap();

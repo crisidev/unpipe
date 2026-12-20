@@ -22,7 +22,7 @@ use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 use tracing::{debug, info};
 
-use policy::Policy;
+use policy::{Policy, Resolver};
 
 const T_CONNECT: u8 = 0x01;
 const T_DATA: u8 = 0x02;
@@ -61,6 +61,8 @@ pub struct Limits {
 pub struct Wisp {
     pub policy: Policy,
     pub limits: Limits,
+    /// Where names are looked up: lookups, and CONNECTs by name.
+    pub resolver: Resolver,
     /// Development only: every allowed connection goes here instead (a local
     /// test server), so tests never reach the internet from where they run.
     pub dev_target: Option<SocketAddr>,
@@ -109,7 +111,7 @@ impl Wisp {
         } else {
             // A name (the SDK sends one when the page did not resolve it):
             // the first address that passes, so no name reaches a private one.
-            let ips = policy::resolve(host).await;
+            let ips = self.resolver.resolve(host).await;
             if ips.is_empty() {
                 return Err(R_UNREACHABLE);
             }
@@ -292,10 +294,19 @@ impl Wisp {
     }
 }
 
-/// The page's lookups (wispBackend's `lookup`): the name's IPv4 addresses,
-/// all of them (the report shows where a name points; connecting is what the
-/// policy refuses), [] for a name that is not public.
-pub async fn lookup(name: &str) -> Vec<String> {
-    policy::resolve(name).await.iter().map(Ipv4Addr::to_string).collect()
+impl Wisp {
+    /// The page's lookups (wispBackend's `lookup`): the name's IPv4
+    /// addresses the policy would let it connect to; [] for a name that is
+    /// not public. A refused answer never reaches the guest, which could
+    /// send it on: a name that points only somewhere private reads as one
+    /// that does not resolve.
+    pub async fn lookup(&self, name: &str) -> Vec<String> {
+        self.answers(self.resolver.resolve(name).await)
+    }
+
+    /// The answers the guest may see.
+    pub fn answers(&self, ips: Vec<Ipv4Addr>) -> Vec<String> {
+        ips.into_iter().filter(|ip| self.policy.refused(IpAddr::V4(*ip)).is_none()).map(|ip| ip.to_string()).collect()
+    }
 }
 

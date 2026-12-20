@@ -1,5 +1,5 @@
 // The guest's network in the page: Wisp to our server, which resolves names
-// (/api/dns) and refuses what the CLI refuses (crates/server/src/policy.rs). The
+// (/api/dns) and refuses what the CLI refuses (crates/wisp/src/policy.rs). The
 // same rules run here too, only so the report says what was refused and why.
 import { wispBackend } from "unkernel";
 import { blockedAddress, createNet, type Net } from "../../core/src/net.ts";

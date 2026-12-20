@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use tracing::{info, warn};
 use unpipe_wisp::Limits;
-use unpipe_wisp::policy::Cidr;
+use unpipe_wisp::policy::{Cidr, Resolver};
 use unpipe_server::{Config, router};
 
 fn env(name: &str) -> Option<String> {
@@ -41,6 +41,13 @@ async fn main() {
     if wisp_role && refuse.is_empty() && dev_target.is_none() {
         warn!("UNPIPE_REFUSE is empty: set it to the addresses this proxy must never reach (the home public address)");
     }
+    // system: the host's resolver (in the cluster, the VPN sidecar's); public:
+    // Cloudflare and Quad9 over HTTPS, nothing of the host's.
+    let resolver = match env("UNPIPE_DNS").as_deref().unwrap_or("system") {
+        "system" => Resolver::System,
+        "public" => Resolver::public().unwrap_or_else(|e| panic!("UNPIPE_DNS=public: {e}")),
+        other => panic!("UNPIPE_DNS: system or public, not {other}"),
+    };
     let cfg = Config {
         site: site_role,
         wisp: wisp_role,
@@ -56,6 +63,7 @@ async fn main() {
             connect_timeout: Duration::from_secs(10),
         },
         proxy_hops: env_num("UNPIPE_PROXY_HOPS", 0) as usize,
+        resolver,
         dev_target,
     };
     let router = router(cfg);
