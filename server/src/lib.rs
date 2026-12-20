@@ -29,8 +29,9 @@ use policy::{Cidr, Policy};
 use reports::Reports;
 use wisp::{Limits, Wisp};
 
-/// Wisp sessions one address may hold at once.
+/// Wisp sessions one client may hold at once, and all clients together.
 const SESSIONS_PER_ADDRESS: usize = 2;
+const SESSIONS: usize = 64;
 
 struct App {
     wisp: Arc<Wisp>,
@@ -45,11 +46,23 @@ struct App {
 impl App {
     fn client(&self, peer: SocketAddr, headers: &HeaderMap) -> IpAddr {
         if self.proxy_hops == 0 {
-            return peer.ip();
+            return client_key(peer.ip());
         }
         let xff: Vec<&str> = headers.get_all("x-forwarded-for").iter().filter_map(|v| v.to_str().ok()).flat_map(|v| v.split(',')).collect();
         // Fewer entries than proxies: something skipped one; the peer then is all we know.
-        xff.len().checked_sub(self.proxy_hops).and_then(|i| xff[i].trim().parse().ok()).unwrap_or(peer.ip())
+        client_key(xff.len().checked_sub(self.proxy_hops).and_then(|i| xff[i].trim().parse().ok()).unwrap_or(peer.ip()))
+    }
+}
+
+/// What limits count a client by: its IPv4 address (also when written as
+/// IPv4-mapped IPv6), or its IPv6 /64, which one subscriber holds whole.
+pub fn client_key(ip: IpAddr) -> IpAddr {
+    match ip {
+        IpAddr::V4(_) => ip,
+        IpAddr::V6(v6) => match v6.to_ipv4_mapped() {
+            Some(v4) => IpAddr::V4(v4),
+            None => IpAddr::V6((u128::from(v6) & !((1u128 << 64) - 1)).into()),
+        },
     }
 }
 
@@ -72,6 +85,9 @@ async fn wisp_ws(State(app): State<Arc<App>>, ConnectInfo(peer): ConnectInfo<Soc
     let ip = app.client(peer, &headers);
     {
         let mut s = app.sessions.lock().unwrap();
+        if s.values().sum::<usize>() >= SESSIONS {
+            return (StatusCode::SERVICE_UNAVAILABLE, "too many sessions, try again later").into_response();
+        }
         let n = s.entry(ip).or_default();
         if *n >= SESSIONS_PER_ADDRESS {
             return (StatusCode::TOO_MANY_REQUESTS, "too many sessions from this address").into_response();
@@ -153,4 +169,18 @@ pub fn router(cfg: Config) -> Router {
             .fallback_service(ServeDir::new(cfg.site_dir).append_index_html_on_directories(true));
     }
     hardened(router.with_state(app))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::client_key;
+
+    #[test]
+    fn clients_are_counted_by_v4_or_v6_64() {
+        let k = |s: &str| client_key(s.parse().unwrap()).to_string();
+        assert_eq!(k("1.2.3.4"), "1.2.3.4");
+        assert_eq!(k("::ffff:1.2.3.4"), "1.2.3.4");
+        assert_eq!(k("2001:db8:1:2:aaaa:bbbb:cccc:dddd"), "2001:db8:1:2::");
+        assert_eq!(k("2001:db8:1:2::1"), k("2001:db8:1:2:ffff::9"));
+    }
 }

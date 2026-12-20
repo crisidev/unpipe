@@ -12,6 +12,7 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const w = window as unknown as { __done?: string; __report?: Report };
 
 function log(m: string) {
+  console.log(m);
   const el = $("log");
   el.append(document.createTextNode(m + "\n"));
   el.scrollTop = el.scrollHeight;
@@ -98,18 +99,20 @@ async function main() {
   const params = new URLSearchParams(location.search);
   const want = params.get("arch");
   if (want && index?.machines[want as Arch]) $<HTMLSelectElement>("arch").value = want;
+  // A script from the terminal stays "stdin" while the box still holds it as it came.
+  let piped: Uint8Array | null = null;
   $("run").addEventListener("click", () => {
     const text = $<HTMLTextAreaElement>("script").value;
-    if (text.trim()) void run(new TextEncoder().encode(text), "pasted");
+    if (piped && text === new TextDecoder().decode(piped)) void run(piped, "stdin");
+    else if (text.trim()) void run(new TextEncoder().encode(text), "pasted");
   });
   $("download").addEventListener("click", download);
   $("share").addEventListener("click", () => void share());
-  const piped = await fromFragment(location.hash).catch(() => null);
+  piped = await fromFragment(location.hash).catch(() => null);
   if (piped) {
-    // Shown, not run: the reader starts it.
+    // Shown, never run on its own: a link can carry any script, so the reader starts it.
     $<HTMLTextAreaElement>("script").value = new TextDecoder().decode(piped);
-    log(`a script from your terminal (${piped.length} bytes, never sent to a server)`);
-    if (params.has("autorun")) void run(piped, "stdin");
+    log(`a script from your terminal (${piped.length} bytes, never sent to a server): read it, then run`);
   }
 }
 

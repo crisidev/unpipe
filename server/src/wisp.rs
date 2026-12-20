@@ -40,6 +40,8 @@ const R_THROTTLED: u8 = 0x49;
 const BUFFER: u32 = 32;
 /// What one read from the remote side sends at most (under the SDK's 64 KiB packet).
 const READ_CHUNK: usize = 32 * 1024;
+/// How long a stream the client closed may take to write what it sent.
+const DRAIN: Duration = Duration::from_secs(30);
 
 pub struct Limits {
     /// Open streams at once.
@@ -69,8 +71,10 @@ fn frame(t: u8, id: u32, payload: &[u8]) -> Bytes {
     b.freeze()
 }
 
+/// A stream counts toward the limit until its task ends, closed by the client or not.
 struct Stream {
-    tx: mpsc::Sender<Bytes>,
+    /// None once the client closed it: what it sent is still being written.
+    tx: Option<mpsc::Sender<Bytes>>,
     task: tokio::task::AbortHandle,
 }
 
@@ -137,6 +141,8 @@ impl Wisp {
         let why = loop {
             tokio::select! {
                 _ = &mut deadline => break "time is up",
+                // Every live stream task is in `streams` until it reports here (ids are not
+                // reused while their entry lives: a CONNECT for one is ignored).
                 Some(id) = done_rx.recv() => { streams.remove(&id); }
                 msg = source.next() => {
                     let b = match msg {
@@ -173,22 +179,32 @@ impl Wisp {
                             };
                             let (tx, rx) = mpsc::channel(2 * BUFFER as usize);
                             let task = tokio::spawn(self.clone().stream(id, host, port, rx, out.clone(), usage.clone(), done_tx.clone()));
-                            streams.insert(id, Stream { tx, task: task.abort_handle() });
+                            streams.insert(id, Stream { tx: Some(tx), task: task.abort_handle() });
                         }
                         T_DATA => {
-                            let Some(s) = streams.get(&id) else { continue };
+                            let Some(tx) = streams.get(&id).and_then(|s| s.tx.as_ref()) else { continue };
                             if !usage.add(payload.len()) {
                                 break "quota spent";
                             }
-                            if let Err(mpsc::error::TrySendError::Full(_)) = s.tx.try_send(payload) {
+                            if let Err(mpsc::error::TrySendError::Full(_)) = tx.try_send(payload) {
+                                let s = &streams[&id];
                                 // Past its credit: the client ignored CONTINUE.
                                 s.task.abort();
                                 streams.remove(&id);
                                 let _ = out.send(frame(T_CLOSE, id, &[R_THROTTLED])).await;
                             }
                         }
-                        // The client is done with it: what it sent is still written, then the stream ends.
-                        T_CLOSE => { streams.remove(&id); }
+                        // The client is done with it: what it sent is still written (for a
+                        // while), then the stream ends; it counts until then.
+                        T_CLOSE => {
+                            if let Some(s) = streams.get_mut(&id) && s.tx.take().is_some() {
+                                let task = s.task.clone();
+                                tokio::spawn(async move {
+                                    tokio::time::sleep(DRAIN).await;
+                                    task.abort();
+                                });
+                            }
+                        }
                         _ => {}
                     }
                 }
