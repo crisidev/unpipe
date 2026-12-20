@@ -27,8 +27,6 @@ use serde::Deserialize;
 use tower_http::services::{ServeDir, ServeFile};
 use tower_http::set_header::SetResponseHeaderLayer;
 
-use axum::extract::ws::{Message, WebSocket};
-use futures_util::{SinkExt, StreamExt, future};
 use reports::Reports;
 use unpipe_wisp::policy::{Cidr, Policy, Resolver};
 use unpipe_wisp::{Limits, Wisp};
@@ -102,23 +100,10 @@ async fn wisp_ws(State(app): State<Arc<App>>, ConnectInfo(peer): ConnectInfo<Soc
     }
     let slot = Slot(app.clone(), ip);
     ws.max_message_size(80 << 10).on_upgrade(move |socket| async move {
-        let (sink, source) = wisp_messages(socket);
+        let (sink, source) = unpipe_wisp::axum::messages(socket);
         app.wisp.clone().session(source, sink, ip.to_string()).await;
         drop(slot);
     })
-}
-
-/// A socket as the session takes it: its binary messages until it closes or
-/// fails (pings and text dropped), and a sink of binary messages.
-fn wisp_messages(socket: WebSocket) -> (impl futures_util::Sink<axum::body::Bytes> + Send + 'static, impl futures_util::Stream<Item = axum::body::Bytes> + Send) {
-    let (sink, source) = socket.split();
-    let source = source
-        .take_while(|m| future::ready(matches!(m, Ok(m) if !matches!(m, Message::Close(_)))))
-        .filter_map(|m| future::ready(match m {
-            Ok(Message::Binary(b)) => Some(b),
-            _ => None,
-        }));
-    (sink.with(|b| future::ready(Ok::<_, axum::Error>(Message::Binary(b)))), source)
 }
 
 /// What the page needs to know of this deployment: whether /wisp/ carries
@@ -178,10 +163,11 @@ async fn site_cache(req: Request, next: Next) -> Response {
 }
 
 /// Headers on every response: cross-origin isolation (SharedArrayBuffer, which
-/// the kernel needs), and a page that loads nothing from anywhere else.
+/// the kernel needs), and a page that loads nothing from anywhere else and
+/// connects only here and to the CLI's proxy on 127.0.0.1.
 fn hardened(router: Router) -> Router {
     let csp = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; \
-               connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
+               connect-src 'self' ws://127.0.0.1:* http://127.0.0.1:*; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
     let set = |name: &'static str, value: &'static str| SetResponseHeaderLayer::overriding(HeaderName::from_static(name), HeaderValue::from_static(value));
     router
         .layer(set("cross-origin-opener-policy", "same-origin"))

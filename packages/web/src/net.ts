@@ -1,15 +1,23 @@
-// The guest's network in the page: Wisp to our server, which resolves names
-// (/api/dns) and refuses what the CLI refuses (crates/wisp/src/policy.rs). The
-// same rules run here too, only so the report says what was refused and why.
+// The guest's network in the page: Wisp to the CLI's proxy on 127.0.0.1 or
+// to our server, either of which resolves names and refuses what the dev CLI
+// refuses (crates/wisp/src/policy.rs). The same rules run here too, only so
+// the report says what was refused and why.
 import { wispBackend } from "unkernel";
 import { blockedAddress, createNet, offlineBackend, type Net } from "../../core/src/net.ts";
 
-async function lookup(name: string): Promise<string[]> {
-  const r = await fetch(`/api/dns?name=${encodeURIComponent(name)}`, { cache: "no-store" });
-  const a: unknown = r.ok ? await r.json() : [];
-  const ok = Array.isArray(a) ? a.filter((x): x is string => typeof x === "string") : [];
-  if (!ok.length) throw Object.assign(new Error(`${name}: not found`), { code: "ENOTFOUND" });
-  return ok;
+/** The guest's way out: the CLI's proxy (the user's own connection), this server's, or none. */
+export type Network = { kind: "local"; port: number; token: string } | { kind: "server" } | { kind: "none" };
+
+/** Lookups through /api/dns, or the CLI's /dns. */
+function lookupVia(n: Network) {
+  const base = n.kind === "local" ? `http://127.0.0.1:${n.port}/dns?k=${n.token}&` : "/api/dns?";
+  return async (name: string): Promise<string[]> => {
+    const r = await fetch(`${base}name=${encodeURIComponent(name)}`, { cache: "no-store" });
+    const a: unknown = r.ok ? await r.json() : [];
+    const ok = Array.isArray(a) ? a.filter((x): x is string => typeof x === "string") : [];
+    if (!ok.length) throw Object.assign(new Error(`${name}: not found`), { code: "ENOTFOUND" });
+    return ok;
+  };
 }
 
 /** What this deployment offers the guest (/api/config): Wisp at /wisp/, or nothing. */
@@ -19,9 +27,8 @@ export async function serverHasNetwork(): Promise<boolean> {
   return typeof c === "object" && c !== null && (c as { wisp?: unknown }).wisp === true;
 }
 
-/** The guest's network: Wisp to this server when it has one, else none. */
-export function pageNet(network: boolean, log: (m: string) => void): Net {
-  if (!network) return createNet(offlineBackend(), blockedAddress, { offline: true });
-  const url = new URL("/wisp/", location.href).href.replace(/^http/, "ws");
-  return createNet(wispBackend(url, { lookup, log }), blockedAddress);
+export function pageNet(n: Network, log: (m: string) => void): Net {
+  if (n.kind === "none") return createNet(offlineBackend(), blockedAddress, { offline: true });
+  const url = n.kind === "local" ? `ws://127.0.0.1:${n.port}/wisp?k=${n.token}` : new URL("/wisp/", location.href).href.replace(/^http/, "ws");
+  return createNet(wispBackend(url, { lookup: lookupVia(n), log }), blockedAddress);
 }

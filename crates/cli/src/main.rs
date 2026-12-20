@@ -1,0 +1,242 @@
+//! unpipe: hand an install script to the page, and the page's guest your
+//! connection.
+//!
+//!   curl -fsSL https://get.example.sh | unpipe
+//!   unpipe install.sh
+//!
+//! The script goes to the page in the URL's fragment (gzipped, base64url),
+//! which the browser never sends to a server. The page runs it in a machine
+//! in the tab; its network goes through the proxy this command runs on
+//! 127.0.0.1 (lib.rs) until the page is done with it.
+
+use std::io::Read;
+use std::process::ExitCode;
+use std::time::Duration;
+
+use base64::Engine;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use flate2::Compression;
+use flate2::write::GzEncoder;
+use unpipe::Proxy;
+use unpipe_wisp::policy::{Cidr, Policy, Resolver};
+use unpipe_wisp::{Limits, Wisp};
+
+const SITE: &str = "https://unpipe.crisidev.org";
+/// The biggest script read: an install script, not an installer.
+const MAX_SCRIPT: usize = 4 << 20;
+/// The biggest fragment: browsers take URLs of a few MB, and opening one goes
+/// through a command line.
+const MAX_FRAGMENT: usize = 1 << 20;
+/// How long the proxy waits for the page, and stays once a run is over.
+const IDLE: Duration = Duration::from_secs(10 * 60);
+
+const USAGE: &str = "usage: curl -fsSL URL | unpipe [options]
+       unpipe [options] SCRIPT
+
+Opens unpipe in your browser with the script, and gives the run your
+connection through a proxy on 127.0.0.1 (one page, this launch only). The
+script never reaches a server: it travels in the URL's fragment.
+
+options:
+  --arch x86_64|arm64   the machine to run it on (the page's default: x86_64)
+  --no-open             print the URL instead of opening a browser
+  --site URL            the page (default https://unpipe.crisidev.org)
+  -h, --help            this
+  -V, --version         the version";
+
+struct Args {
+    arch: Option<String>,
+    open: bool,
+    site: String,
+    file: Option<String>,
+}
+
+fn parse() -> Result<Args, String> {
+    let mut a = Args { arch: None, open: true, site: SITE.into(), file: None };
+    let mut it = std::env::args().skip(1);
+    while let Some(arg) = it.next() {
+        match arg.as_str() {
+            "-h" | "--help" => {
+                println!("{USAGE}");
+                std::process::exit(0);
+            }
+            "-V" | "--version" => {
+                println!("unpipe {}", env!("CARGO_PKG_VERSION"));
+                std::process::exit(0);
+            }
+            "--arch" => {
+                let v = it.next().ok_or("--arch needs x86_64 or arm64")?;
+                if v != "x86_64" && v != "arm64" {
+                    return Err(format!("--arch: x86_64 or arm64, not {v}"));
+                }
+                a.arch = Some(v);
+            }
+            "--no-open" => a.open = false,
+            "--site" => a.site = it.next().ok_or("--site needs a URL")?,
+            s if s.starts_with('-') && s != "-" => return Err(format!("unknown option {s}")),
+            s => {
+                if a.file.replace(s.into()).is_some() {
+                    return Err("one script at a time".into());
+                }
+            }
+        }
+    }
+    Ok(a)
+}
+
+/// The site's origin as a browser sends it: scheme://host[:port], no path.
+fn origin(site: &str) -> Result<String, String> {
+    let (scheme, rest) = site.split_once("://").ok_or_else(|| format!("--site: not a URL: {site}"))?;
+    if scheme != "https" && scheme != "http" {
+        return Err(format!("--site: http or https, not {scheme}"));
+    }
+    let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    if host.is_empty() {
+        return Err(format!("--site: no host in {site}"));
+    }
+    Ok(format!("{scheme}://{}", host.to_ascii_lowercase()))
+}
+
+fn read_script(file: Option<&str>) -> Result<Vec<u8>, String> {
+    let mut buf = Vec::new();
+    let read = match file {
+        Some(f) if f != "-" => std::fs::File::open(f).map_err(|e| format!("{f}: {e}"))?.take(MAX_SCRIPT as u64 + 1).read_to_end(&mut buf),
+        _ => {
+            if std::io::IsTerminal::is_terminal(&std::io::stdin()) {
+                return Err(format!("no script: pipe one in, or name a file\n\n{USAGE}"));
+            }
+            std::io::stdin().take(MAX_SCRIPT as u64 + 1).read_to_end(&mut buf)
+        }
+    };
+    read.map_err(|e| format!("reading the script: {e}"))?;
+    if buf.is_empty() {
+        return Err("the script is empty (did the download fail?)".into());
+    }
+    if buf.len() > MAX_SCRIPT {
+        return Err(format!("the script is over {} MiB: not an install script unpipe can carry", MAX_SCRIPT >> 20));
+    }
+    Ok(buf)
+}
+
+fn fragment(script: &[u8]) -> Result<String, String> {
+    let mut gz = GzEncoder::new(Vec::new(), Compression::best());
+    std::io::Write::write_all(&mut gz, script).map_err(|e| e.to_string())?;
+    let b64 = URL_SAFE_NO_PAD.encode(gz.finish().map_err(|e| e.to_string())?);
+    if b64.len() > MAX_FRAGMENT {
+        return Err(format!("the script compresses to {} KiB, too big for a URL", b64.len() >> 10));
+    }
+    Ok(b64)
+}
+
+fn token() -> Result<String, String> {
+    let mut b = [0u8; 16];
+    getrandom::fill(&mut b).map_err(|e| format!("no randomness: {e}"))?;
+    Ok(b.iter().map(|x| format!("{x:02x}")).collect())
+}
+
+/// This machine's own IPv4 addresses: never dialled (on a server with a
+/// public address, they are its own services).
+fn own_addresses() -> Vec<Cidr> {
+    if_addrs::get_if_addrs()
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|i| match i.ip() {
+            std::net::IpAddr::V4(v4) => Cidr::parse(&v4.to_string()),
+            std::net::IpAddr::V6(_) => None,
+        })
+        .collect()
+}
+
+fn open_browser(url: &str) -> std::io::Result<()> {
+    use std::process::{Command, Stdio};
+    let mut cmd = if cfg!(target_os = "macos") {
+        let mut c = Command::new("open");
+        c.arg(url);
+        c
+    } else if cfg!(windows) {
+        let mut c = Command::new("rundll32");
+        c.args(["url.dll,FileProtocolHandler", url]);
+        c
+    } else {
+        let mut c = Command::new("xdg-open");
+        c.arg(url);
+        c
+    };
+    cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map(drop)
+}
+
+async fn run() -> Result<(), String> {
+    let args = parse()?;
+    let origin = origin(&args.site)?;
+    let script = read_script(args.file.as_deref())?;
+    let frag = fragment(&script)?;
+    let token = token()?;
+    let wisp = Wisp {
+        policy: Policy { refuse: own_addresses() },
+        limits: Limits { streams: 64, connects: 5000, bytes: 4 << 30, session: Duration::from_secs(30 * 60), connect_timeout: Duration::from_secs(10) },
+        resolver: Resolver::public()?,
+        // Tests only: every allowed connection goes to a local server.
+        dev_target: std::env::var("UNPIPE_DEV_TARGET").ok().filter(|v| !v.is_empty()).map(|t| t.parse()).transpose().map_err(|_| "UNPIPE_DEV_TARGET: not host:port")?,
+    };
+    let proxy = Proxy::new(wisp, token.clone(), origin.clone());
+    let (addr, serve) = unpipe::bind(proxy.clone()).await.map_err(|e| format!("the local proxy: {e}"))?;
+    let query = args.arch.as_deref().map(|a| format!("?arch={a}")).unwrap_or_default();
+    let url = format!("{origin}/{query}#s={frag}&p={}&k={token}", addr.port());
+    eprintln!("unpipe: {} bytes of script, proxy on {addr} for {origin}", script.len());
+    if args.open && open_browser(&url).is_ok() {
+        eprintln!("unpipe: opened your browser; if nothing appeared, open:\n\n{url}\n");
+    } else {
+        eprintln!("unpipe: open this in your browser:\n\n{url}\n");
+    }
+    eprintln!("unpipe: the run's connections go out from this machine. Ctrl-C to stop.");
+    let server = tokio::spawn(serve);
+    loop {
+        let changed = proxy.changed.notified();
+        match proxy.idle() {
+            Some(d) if d >= IDLE => {
+                eprintln!("unpipe: no run for {} minutes: stopping", IDLE.as_secs() / 60);
+                break;
+            }
+            Some(d) => tokio::select! {
+                _ = tokio::time::sleep(IDLE - d) => {}
+                _ = changed => {}
+                _ = tokio::signal::ctrl_c() => break,
+            },
+            None => tokio::select! {
+                _ = changed => {}
+                _ = tokio::signal::ctrl_c() => break,
+            },
+        }
+    }
+    server.abort();
+    Ok(())
+}
+
+#[tokio::main]
+async fn main() -> ExitCode {
+    tracing_subscriber::fmt()
+        .without_time()
+        .with_target(false)
+        .with_writer(std::io::stderr)
+        .with_env_filter(tracing_subscriber::EnvFilter::try_from_env("UNPIPE_LOG").unwrap_or_else(|_| "unpipe_wisp=info".into()))
+        .init();
+    match run().await {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("unpipe: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn origins_as_browsers_send_them() {
+        assert_eq!(super::origin("https://unpipe.crisidev.org").unwrap(), "https://unpipe.crisidev.org");
+        assert_eq!(super::origin("https://Unpipe.Crisidev.org/x?y#z").unwrap(), "https://unpipe.crisidev.org");
+        assert_eq!(super::origin("http://127.0.0.1:8765/").unwrap(), "http://127.0.0.1:8765");
+        assert!(super::origin("ftp://x").is_err());
+        assert!(super::origin("unpipe.crisidev.org").is_err());
+    }
+}

@@ -1,0 +1,27 @@
+[package]
+name = "unpipe"
+version = "0.1.0"
+edition = "2024"
+description = "curl x | unpipe: see what an install script does, in your browser, before you pipe it to sh"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "unpipe"
+path = "src/main.rs"
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "ws", "query", "json"] }
+base64 = "0.22"
+flate2 = "1"
+getrandom = "0.3"
+if-addrs = "0.13"
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync", "signal", "io-std", "io-util"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter", "ansi"] }
+unpipe-wisp = { path = "../wisp", features = ["axum"] }
+
+[dev-dependencies]
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+tokio-tungstenite = "0.30"

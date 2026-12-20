@@ -6,7 +6,13 @@ description = "unpipe's Wisp v1 proxy and its rules for where a guest may connec
 license = "MIT"
 publish = false
 
+[features]
+# An axum WebSocket as a session takes it (axum::messages): the server's and
+# the CLI's.
+axum = ["dep:axum"]
+
 [dependencies]
+axum = { version = "0.8", default-features = false, features = ["ws"], optional = true }
 bytes = "1"
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 hickory-resolver = { version = "0.26", default-features = false, features = ["tokio", "https-ring", "webpki-roots"] }

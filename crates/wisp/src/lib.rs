@@ -8,6 +8,8 @@
 //! stream `BUFFER` DATA frames, then waits for CONTINUE (credit, u32 LE).
 
 pub mod policy;
+#[cfg(feature = "axum")]
+pub mod axum;
 
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};

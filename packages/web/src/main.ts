@@ -6,8 +6,8 @@ import { runOn, type Arch } from "../../core/src/engine.ts";
 import { buildReport, renderReport, type Report } from "../../core/src/report.ts";
 import { forgetOld, isKept, loadMachine, machineIndex } from "./machine.ts";
 import { Monitor } from "./monitor.ts";
-import { pageNet, serverHasNetwork } from "./net.ts";
-import { fromFragment, sha256, shellOf } from "./script.ts";
+import { pageNet, serverHasNetwork, type Network } from "./net.ts";
+import { fromFragment, localProxy, sha256, shellOf } from "./script.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const w = window as unknown as { __done?: string; __report?: Report };
@@ -45,8 +45,10 @@ async function run(script: Uint8Array, source: string) {
       $("progress").textContent = `machine ${(got / 1e6).toFixed(1)} / ${(total / 1e6).toFixed(1)} MB`;
     });
     $("progress").textContent = "";
-    const network = await serverHasNetwork();
-    if (!network) log("· no network: this server gives runs none (connections are recorded and refused)");
+    const local = localProxy(location.hash);
+    const network: Network = local ? { kind: "local", ...local } : (await serverHasNetwork()) ? { kind: "server" } : { kind: "none" };
+    if (network.kind === "local") log(`· network: your own connection, through the unpipe command on 127.0.0.1:${network.port}`);
+    if (network.kind === "none") log("· no network: this server gives runs none (connections are recorded and refused)");
     const net = pageNet(network, (m) => log(m));
     const shell = shellOf(script);
     const timings: [string, number][] = [];
