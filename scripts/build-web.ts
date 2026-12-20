@@ -7,7 +7,7 @@
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { promisify } from "node:util";
 import { gzipSync } from "node:zlib";
 import { build } from "esbuild";
@@ -41,11 +41,13 @@ for (const arch of arches) {
   await writeFile(join(dir, "machine.snap.gz"), gzipSync(snap, { level: 9 }));
   await cp(m.state, join(dir, "machine.state"));
   await cp(m.distro, join(dir, "distro.img"));
-  index.machines[arch] = { key: m.key, path: `/files/${arch}/${m.key}/`, image: basename(m.distro), upper: m.upper, distroSha256: m.distroSha256, snapBytes: snap.length };
+  index.machines[arch] = { key: m.key, path: `/files/${arch}/${m.key}/`, image: m.imageId, upper: m.upper, distroSha256: m.distroSha256, snapBytes: snap.length };
   if (!index.kernel) {
     const k = await readFile(m.kernel);
     const name = `unkernel-${createHash("sha256").update(k).digest("hex").slice(0, 16)}.wasm`;
     await cp(m.kernel, join(FILES, name));
+    // Served in its place to a browser that takes gzip (the server's precompressed files).
+    await writeFile(join(FILES, `${name}.gz`), gzipSync(k, { level: 9 }));
     index.kernel = `/files/${name}`;
   }
   log(`${arch}: machine ${m.key}`);

@@ -14,6 +14,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { zstdDecompressSync } from "node:zlib";
 import { bundledBoot, createImageFromKwsparse, createKernel, encodeSnapshot, fetchDistro, openDisk } from "unkernel";
 import type { BlockDevice, DiskSnapshotState } from "unkernel";
 import { MEMORY_MIB, TRACE_CMDLINE, quiet, root, runOn } from "./engine.ts";
@@ -63,7 +64,8 @@ function kernel(): { kernel: string } {
 /** Where the package keeps the x86-64 distro image (nix build .#debianamd64, copied there by npm run kernel). */
 const SHIPPED_DEBIANAMD64 = fileURLToPath(new URL("../dist/debianamd64.erofs", import.meta.url));
 
-async function distroOf(arch: Arch): Promise<{ name: string; image: string; upper: string }> {
+/** The stock image an architecture's own image is made from (ensureImage). */
+async function stockDistro(arch: Arch): Promise<{ name: string; image: string; upper: string }> {
   if (arch === "arm64") return { name: "debian", image: await fetchDistro("debian"), upper: upperDir("debian") };
   const image = process.env.UNPIPE_DEBIANAMD64 || SHIPPED_DEBIANAMD64;
   if (!existsSync(image))
@@ -83,13 +85,80 @@ function cacheDir(): string {
 }
 
 /**
- * The cached base data disk: the guest's root changes (systemd installed) and
- * the /tmp and /dev/shm stand-ins. Built once (~30 s), then only read: each
- * run writes to an in-memory overlay over it.
+ * Our image, per architecture: the stock one with the base setup (systemd,
+ * sudo, curl, …) baked in, one read-only erofs. The data disk then starts
+ * empty: the clean machine lists only what a run wrote, and the page reads
+ * from the image only the files a run uses. Made once (~1 min) by running the
+ * setup on the stock image and packing the merged root; bump IMAGE_FORMAT
+ * when the packing changes.
+ */
+const IMAGE_FORMAT = "1";
+/** Its name (/usr/lib/kw-distro): where its upper layer lives on the data disk. */
+const IMAGE_NAME = "unpipe";
+/** The merged root as tar on stdout, zstd'd: mounts' contents and apt's lists and caches left out. */
+const PACK_SCRIPT = String.raw`cd / && tar --numeric-owner --xattrs --xattrs-include='*' --acls --one-file-system -cf - \
+  --exclude='./proc/*' --exclude='./sys/*' --exclude='./dev/*' --exclude='./run/*' --exclude='./tmp/*' --exclude='./data/*' \
+  --exclude='./var/lib/apt/lists/*' --exclude='./var/cache/apt/*' --exclude='./var/tmp/*' . | zstd -q -3 -T0 -c`;
+/** The image's file system: LZ4HC clusters (what crosses the network to the page, decompressed in the kernel). */
+const MKFS_EROFS = ["--quiet", "-zlz4hc,12", "-C65536", "-L", "kwroot", "-T", "1765411006"];
+
+async function ensureImage(arch: Arch, progress: (m: string) => void): Promise<{ name: string; id: string; image: string; upper: string }> {
+  const stock = await stockDistro(arch);
+  const key = keyOf(arch, stock.image, (await stat(stock.image)).mtimeMs, IMAGE_FORMAT, BASE_SETUP, BASE_FILES, PACK_SCRIPT, MKFS_EROFS);
+  const image = join(cacheDir(), `image-${arch}-${key}.erofs`);
+  // Its id (/usr/lib/kw-image): what a report names it by.
+  const id = `${IMAGE_NAME}-${arch}-${key}`;
+  const out = { name: IMAGE_NAME, id, image, upper: upperDir(IMAGE_NAME) };
+  if (existsSync(image)) return out;
+
+  progress(`preparing the ${arch} image (once): installing systemd`);
+  await mkdir(cacheDir(), { recursive: true });
+  const disk = `${image}.disk.tmp`;
+  const tar = `${image}.tar.tmp`;
+  await rm(disk, { force: true });
+  // The empty data disk template ships inside the kernel module.
+  const probe = await createKernel({ ...kernel(), log: quiet });
+  const template = bundledBoot(probe.module).datadisk;
+  probe.stop();
+  if (!template) throw new Error("this unkernel build has no bundled data disk");
+  await createImageFromKwsparse(disk, template);
+
+  const net = createHostNet();
+  const vm = await createKernel({ ...kernel(), distro: stock.image, net: net.backend, memoryMiB: MEMORY_MIB, log: quiet, disks: [{ kind: "file", path: disk }] });
+  try {
+    await vm.mount("/run/unpipe-base", BASE_FILES, { readOnly: true });
+    const marks = `printf '%s\\n' ${IMAGE_NAME} > /usr/lib/kw-distro\nprintf '%s\\n' ${id} > /usr/lib/kw-image`;
+    const r = await root(vm, `${BASE_SETUP}\n${marks}\nsync`);
+    if (r.exitCode !== 0) throw new Error(`base setup failed:\n${r.stdout}${r.stderr}`);
+    const packed = await vm.exec("sh", ["-c", PACK_SCRIPT], { user: "root", encoding: "buffer", maxBuffer: 1 << 30, timeout: 600_000 });
+    if (packed.exitCode !== 0) throw new Error(`packing the image failed:\n${new TextDecoder().decode(packed.stderr)}`);
+    await writeFile(tar, zstdDecompressSync(packed.stdout));
+    // One UUID per image, from its key.
+    const uuid = `${key.slice(0, 8)}-${key.slice(8, 12)}-${key.slice(12, 16)}-8000-000000000000`;
+    await execFileP("mkfs.erofs", [...MKFS_EROFS, "-U", uuid, "--tar=f", `${image}.tmp`, tar]).catch((e: Error) => {
+      throw new Error(`mkfs.erofs (erofs-utils, in the dev shell) failed: ${e.message}`);
+    });
+    await rename(`${image}.tmp`, image);
+  } finally {
+    // PID 1 is still unkernel's init: stop the machine.
+    vm.stop();
+    await vm.exited.catch(() => {});
+    net.close();
+    await rm(disk, { force: true });
+    await rm(tar, { force: true });
+  }
+  await prune(`image-${arch}-`, `image-${arch}-${key}.`);
+  return out;
+}
+
+/**
+ * The cached base data disk, for our image (ensureImage): the /tmp and
+ * /dev/shm stand-ins, and what the image's first boot writes. Built once,
+ * then only read: each run writes to an in-memory overlay over it.
  */
 async function ensureBase(arch: Arch, progress: (m: string) => void) {
-  const { image: distro, upper } = await distroOf(arch);
-  const key = keyOf(arch, distro, (await stat(distro)).mtimeMs, BASE_FORMAT, BASE_SETUP, BASE_FILES, manifestScript(upper), listScript(upper), DATA_TMP, DATA_SHM);
+  const { image: distro, id: imageId, upper } = await ensureImage(arch, progress);
+  const key = keyOf(arch, distro, BASE_FORMAT, manifestScript(upper), listScript(upper), DATA_TMP, DATA_SHM);
   const img = join(cacheDir(), `base-${arch}-${key}.img`);
   // The sha256 of every file the base setup wrote (fsdiff.ts MANIFEST_SCRIPT).
   // And its listing: what boot changes before a script runs is hashed again then.
@@ -98,6 +167,7 @@ async function ensureBase(arch: Arch, progress: (m: string) => void) {
   const load = async () => ({
     arch,
     distro,
+    imageId,
     // The distro by its sha256, which a snapshot records in place of the
     // file's stamp: the saved machine restores from any copy (the page's, over HTTP).
     distroSpec: { kind: "file" as const, path: distro, sha256: createHash("sha256").update(await readFile(distro)).digest("hex") },
@@ -108,7 +178,7 @@ async function ensureBase(arch: Arch, progress: (m: string) => void) {
   });
   if ((await stat(img).catch(() => null)) && (await stat(manifest).catch(() => null)) && (await stat(listing).catch(() => null))) return load();
 
-  progress(`preparing the ${arch} base disk (once): installing systemd`);
+  progress(`preparing the ${arch} base disk (once)`);
   await mkdir(cacheDir(), { recursive: true });
   const tmp = `${img}.tmp`;
   await rm(tmp, { force: true });
@@ -121,22 +191,19 @@ async function ensureBase(arch: Arch, progress: (m: string) => void) {
 
   const net = createHostNet();
   const vm = await createKernel({ ...kernel(), distro, net: net.backend, memoryMiB: MEMORY_MIB, log: quiet, disks: [{ kind: "file", path: tmp }] });
-  await vm.mount("/run/unpipe-base", BASE_FILES, { readOnly: true });
-  const r = await root(vm, `${BASE_SETUP}\ninstall -d -m 1777 ${DATA_TMP} ${DATA_SHM}\nsync`);
+  const r = await root(vm, `install -d -m 1777 ${DATA_TMP} ${DATA_SHM}\nsync`);
   if (r.exitCode !== 0) {
     vm.stop();
     throw new Error(`base setup failed:\n${r.stdout}${r.stderr}`);
   }
   const m = await root(vm, manifestScript(upper));
-  if (m.exitCode !== 0 || !parseManifest(m.stdout).size) {
+  if (m.exitCode !== 0) {
     vm.stop();
     throw new Error(`hashing the base disk failed:\n${m.stderr}`);
   }
   await writeFile(`${manifest}.tmp`, m.stdout);
   await writeFile(`${listing}.tmp`, (await root(vm, listScript(upper))).stdout);
-  // PID 1 is still unkernel's init here, which systemd-sysv's poweroff
-  // cannot ask (and the setup took away its own): the disk is synced, so
-  // stop the machine.
+  // The disk is synced: stop the machine.
   vm.stop();
   await vm.exited.catch(() => {});
   net.close();
@@ -301,6 +368,7 @@ export async function machineFiles(arch: Arch, progress: (m: string) => void) {
     /** packJson of the baseline (tagged.ts, gzipped). */
     state: `${tpl.img}.state`,
     distro: base.distro,
+    imageId: base.imageId,
     distroSha256: base.distroSpec.sha256,
     upper: base.upper,
     kernel: kernel().kernel,
@@ -324,7 +392,7 @@ export async function run(opts: RunOptions): Promise<RunResult> {
   const machine: Machine = {
     arch: base.arch,
     boot: { ...kernel(), distro: base.distroSpec },
-    image: base.distro,
+    image: base.imageId,
     upper: base.upper,
     snap: tpl.snap,
     diskState: tpl.diskState,

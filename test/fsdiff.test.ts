@@ -9,17 +9,17 @@ test("lower lookups: one find over each path under each layer, the first layer w
   assert.equal(input.length, paths.length * 2);
   assert.ok(input.every((p) => p.startsWith("/run/kw-lower/kw/")));
   const out = [
-    "/run/kw-lower/kw/layer/etc/passwd\t20\t1.5",
-    "/run/kw-lower/kw/distro/etc/passwd\t10\t1.0",
-    "/run/kw-lower/kw/layer/usr/bin/a\tb\t7\t2.25",
-    "/run/kw-lower/kw/distro/etc/x\ny\t3\t4.0",
+    "/run/kw-lower/kw/layer/etc/passwd\t20\t1.5\t644\t0",
+    "/run/kw-lower/kw/distro/etc/passwd\t10\t1.0\t644\t0",
+    "/run/kw-lower/kw/layer/usr/bin/a\tb\t7\t2.25\t755\t0",
+    "/run/kw-lower/kw/distro/etc/x\ny\t3\t4.0\t600\t1000",
     "",
   ].join("\0");
   assert.deepEqual(parseLower(paths, out), [
-    { size: 10, mtime: "1.0" },
-    { size: 7, mtime: "2.25" },
+    { src: "/run/kw-lower/kw/distro/etc/passwd", size: 10, mtime: "1.0", mode: "644", uid: 0 },
+    { src: "/run/kw-lower/kw/layer/usr/bin/a\tb", size: 7, mtime: "2.25", mode: "755", uid: 0 },
     null,
-    { size: 3, mtime: "4.0" },
+    { src: "/run/kw-lower/kw/distro/etc/x\ny", size: 3, mtime: "4.0", mode: "600", uid: 1000 },
   ]);
 });
 

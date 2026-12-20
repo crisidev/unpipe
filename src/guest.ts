@@ -17,6 +17,9 @@ const KW_INIT = String.raw`#!/bin/bash
 # unpipe: PID 1 of the base disk. unkernel's early setup, then systemd.
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
 [ $$ = 1 ] || { echo "kw-init: not PID 1" >&2; exit 1; }
+# The clean machine that reads a run's disk (kw.root=initramfs) runs no
+# services: unkernel's own init, as the stock image has it.
+case " $(cat /proc/cmdline) " in *" kw.root=initramfs "*) exec /usr/local/sbin/kw-init.sysv ;; esac
 /usr/lib/kw/rc
 # No binfmt_misc entry for x86: the kernel runs x86-64 programs itself
 # (unkernel's x86-exp), on either distro.

@@ -52,6 +52,8 @@
           packages = [
             nodejs
             pkgs.typescript-language-server
+            # mkfs.erofs: our image (src/vm.ts ensureImage).
+            pkgs.erofs-utils
           ];
         };
       }

@@ -34,6 +34,8 @@ async function bytes(url: string, onProgress?: (got: number) => void): Promise<U
   return out;
 }
 
+/** Range requests of 64 KiB (the SDK's default is 256): a run reads small pieces all over the image. */
+const CHUNK = 65536;
 const gunzipText = (b: Uint8Array) => new Response(new Blob([b as BlobPart]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
 
 export async function loadMachine(index: MachineIndex, arch: Arch, onProgress?: (got: number, total: number) => void): Promise<Machine> {
@@ -44,12 +46,12 @@ export async function loadMachine(index: MachineIndex, arch: Arch, onProgress?: 
   return {
     arch,
     // The distro by its sha256: the snapshot was taken with it so (vm.ts distroSpec).
-    boot: { kernel: abs(index.kernel), distro: { kind: "http", url: abs(`${m.path}distro.img`), sha256: m.distroSha256 } },
+    boot: { kernel: abs(index.kernel), distro: { kind: "http", url: abs(`${m.path}distro.img`), sha256: m.distroSha256, chunkSize: CHUNK } },
     image: m.image,
     upper: m.upper,
     snap,
     diskState: state.diskState,
-    openDisk: () => openHttpDisk(abs(`${m.path}machine.img`), { persist: false }),
+    openDisk: () => openHttpDisk(abs(`${m.path}machine.img`), { persist: false, chunkSize: CHUNK }),
     before: state.before,
     hashes: state.hashes,
     kBefore: state.kBefore,

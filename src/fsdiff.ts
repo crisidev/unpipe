@@ -63,18 +63,18 @@ export const RUN_LIST_SCRIPT =
  * read-only image lacks it, else "1\tSIZE\tMTIME" of the image's copy (so a
  * copy-up that only changed metadata can be told from a rewrite).
  */
-export const LOWER_SCRIPT = `xargs -0 -r sh -c 'exec find "$@" -maxdepth 0 -printf "%p\\t%s\\t%T@\\0"' sh 2>/dev/null`;
+export const LOWER_SCRIPT = `xargs -0 -r sh -c 'exec find "$@" -maxdepth 0 -printf "%p\\t%s\\t%T@\\t%m\\t%U\\0"' sh 2>/dev/null`;
 
 /** LOWER_SCRIPT's input: each path under each lower layer (one find, no fork per path). */
 export const lowerInput = (paths: string[]): string => paths.flatMap((p) => LOWERS.map((l) => `${l}${p}\0`)).join("");
 
 /** What LOWER_SCRIPT printed, per path: what the first lower layer that has it holds. */
 export function parseLower(paths: string[], out: string): Lower[] {
-  const found = new Map<string, { size: number; mtime: string }>();
+  const found = new Map<string, NonNullable<Lower>>();
   for (const rec of out.split("\0")) {
-    // path TAB size TAB mtime: the path may hold tabs, the rest cannot.
-    const m = /^([^]*)\t(\d+)\t([^\t]+)$/.exec(rec);
-    if (m) found.set(m[1], { size: Number(m[2]), mtime: m[3] });
+    // path TAB size TAB mtime TAB mode TAB uid: the path may hold tabs, the rest cannot.
+    const m = /^([^]*)\t(\d+)\t([^\t]+)\t([0-7]+)\t(\d+)$/.exec(rec);
+    if (m) found.set(m[1], { src: m[1], size: Number(m[2]), mtime: m[3], mode: m[4], uid: Number(m[5]) });
   }
   return paths.map((p) => {
     for (const l of LOWERS) {
@@ -250,8 +250,8 @@ export interface Baseline {
   hash: (srcs: string[]) => Promise<Map<string, string>>;
 }
 
-/** What the read-only image has at a path: nothing, or its size and mtime. */
-export type Lower = { size: number; mtime: string } | null;
+/** What the read-only image has at a path: nothing, or where (src, in the clean machine), its size, mtime, mode and owner. */
+export type Lower = { src: string; size: number; mtime: string; mode: string; uid: number } | null;
 
 /**
  * Diff two listings. `inLower(paths)` says what the read-only image has at
@@ -294,14 +294,31 @@ export async function diffListings(
   // A tmpfs file gone, or an upper-layer file gone back to the image's.
   for (const [path, b] of before) if (!after.has(path) && !(b.upper && b.type === "c")) deleted.push(path);
 
+  // Copied-up files that look like the image's (size and mtime, which a
+  // script can set back): their hash against the image's decides.
+  const lookalikes: { e: Entry; l: NonNullable<Lower> }[] = [];
   if (newUpper.length) {
     const lower = await inLower(newUpper.map((e) => e.path));
     newUpper.forEach((e, i) => {
       const l = lower[i];
       if (!l) created.push(change(e, true));
+      // A directory is copied up whenever something under it is written: it
+      // changed only if its mode or owner did (as for one already in the upper layer).
+      else if (e.type === "d") {
+        if (e.mode !== l.mode || e.uid !== l.uid) modified.push(change(e, false));
+      } else if (e.type === "f" && e.size === l.size && e.mtime === l.mtime && baseline) lookalikes.push({ e, l });
       // A copy-up keeps the image's mtime: same size and mtime = metadata only.
-      else modified.push(change(e, e.type !== "d" && (e.size !== l.size || e.mtime !== l.mtime)));
+      else modified.push(change(e, e.size !== l.size || e.mtime !== l.mtime));
     });
+  }
+  if (lookalikes.length && baseline) {
+    const now = await baseline.hash(lookalikes.flatMap(({ e, l }) => [e.src, l.src]));
+    for (const { e, l } of lookalikes) {
+      const h = now.get(e.src);
+      // Not hashed (unreadable, gone): a change, not a pass.
+      if (!h || h !== now.get(l.src)) modified.push({ ...change(e, true), sha256: h, disguised: true });
+      else modified.push(change(e, false));
+    }
   }
   if (recheck.length && baseline) {
     const now = await baseline.hash(recheck.map((x) => x.e.src));
