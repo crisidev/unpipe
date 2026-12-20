@@ -21,8 +21,11 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 
 pub const MAGIC: &[u8; 8] = b"UPSPARS1";
-/// The most one range may ask for: the page reads 64 KiB blocks.
-const MAX_RANGE: u64 = 64 << 20;
+/// The most one range may ask for, held in memory while it is answered: the
+/// page reads 64 KiB blocks, the SDK at most 4 MiB at once (its readahead).
+/// Larger asks get 416, so a public server cannot be made to hold much per
+/// request.
+const MAX_RANGE: u64 = 4 << 20;
 /// What a whole-file answer reads at a time.
 const STEP: u64 = 1 << 20;
 

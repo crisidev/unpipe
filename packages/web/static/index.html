@@ -4,33 +4,111 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>unpipe</title>
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<h1>unpipe</h1>
-<p>Don't pipe it, unpipe it: see what an install script does, in a throwaway machine in this tab.</p>
-<p id="unsupported" class="bad" hidden></p>
-<textarea id="script" rows="14" spellcheck="false" placeholder="#!/bin/sh&#10;paste a script here"></textarea>
-<div class="row">
-  <label>machine <select id="arch"><option value="x86_64">x86_64</option><option value="arm64">arm64</option></select></label>
-  <label>memory <select id="memory"><option value="1024">1 GiB</option><option value="2048" selected>2 GiB</option><option value="4096">4 GiB</option></select></label>
-  <label>timeout <input id="timeout" type="number" value="600" min="10" max="1800"> s</label>
-  <label>grace <input id="grace" type="number" value="10" min="0" max="120"> s</label>
-  <button id="run">run</button>
-  <span id="progress"></span>
+<div class="page" id="page">
+
+<header class="head">
+  <img src="/logo.svg" width="64" height="64" alt="" id="logo">
+  <div>
+    <h1><a href="/" id="home">unpipe</a></h1>
+    <p id="tagline">See what an install script does before you pipe it to sh.</p>
+  </div>
+  <a class="where" href="/" id="again" hidden>run another</a>
+</header>
+
+<!-- start: the script, the settings, and the panel for a run without network -->
+<main id="start">
+  <p id="unsupported" class="bad lead-line" hidden></p>
+
+  <p id="read" class="lead-line" hidden>Read it first. Nothing runs until you press run.</p>
+
+  <div class="win">
+    <div class="win-bar">
+      <span class="dots"><i></i><i></i><i></i></span>
+      <span class="win-title dim" id="title">no script yet</span>
+      <span class="win-meta" id="meta"></span>
+    </div>
+    <pre class="script" id="readonly" hidden></pre>
+    <textarea id="script" rows="9" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="script" placeholder="curl -fsSL https://example.com/install.sh | sh
+
+or paste the script itself"></textarea>
+  </div>
+
+  <div class="row">
+    <button class="btn primary" id="run">run</button>
+    <details class="settings" id="settings">
+      <summary id="summary">x86_64 · 1 CPU · 2 GiB · 600 s · 10 s after exit</summary>
+      <div class="fields">
+        <span class="k">machine</span>
+        <span class="seg" role="radiogroup" aria-label="machine">
+          <label><input type="radio" name="arch" value="x86_64" checked><span>x86_64</span></label>
+          <label><input type="radio" name="arch" value="arm64"><span>arm64</span></label>
+        </span>
+        <span class="k">memory</span>
+        <span class="seg" role="radiogroup" aria-label="memory">
+          <label><input type="radio" name="mem" value="1024"><span>1 GiB</span></label>
+          <label><input type="radio" name="mem" value="2048" checked><span>2 GiB</span></label>
+          <label><input type="radio" name="mem" value="4096"><span>4 GiB</span></label>
+        </span>
+        <span class="k">CPUs</span>
+        <span>
+          <span class="seg" role="radiogroup" aria-label="CPUs">
+            <label><input type="radio" name="cpus" value="1" checked><span>1</span></label>
+            <label><input type="radio" name="cpus" value="2" disabled><span>2</span></label>
+            <label><input type="radio" name="cpus" value="4" disabled><span>4</span></label>
+          </span>
+          <span class="hint">2 and 4 soon</span>
+        </span>
+        <span class="k">time limit</span>
+        <span><input id="timeout" type="number" value="600" min="10" max="1800" aria-label="time limit, seconds"> s</span>
+        <span class="k">after exit</span>
+        <span><input id="grace" type="number" value="10" min="0" max="120" aria-label="watch after exit, seconds"> s <span class="hint">how long to keep watching</span></span>
+      </div>
+    </details>
+    <span class="dim small push" id="progress"></span>
+  </div>
+
+  <section class="panel" id="nonet" hidden>
+    <h2>This run would have no network.</h2>
+    <p id="why"></p>
+    <p class="lead" id="how"></p>
+    <div class="cmd"><code id="cmd"></code><button class="btn quiet" id="copy">copy</button></div>
+    <p class="dim small">The run then goes out through your own connection: its traffic comes from your machine.</p>
+    <p class="dim small">Chrome or Firefox only: Safari does not let a page reach the command. To get it: <code>cargo install --git https://github.com/crisidev/unpipe unpipe</code></p>
+    <div class="row panel-row">
+      <button class="btn" id="nonet-run">run without network</button>
+      <span class="dim small">connections are recorded and refused</span>
+    </div>
+  </section>
+</main>
+
+<!-- running: the terminal, and the machine beside it -->
+<main class="run" id="running" hidden>
+  <div>
+    <div class="win">
+      <div class="win-bar">
+        <span class="dots"><i></i><i></i><i></i></span>
+        <span class="win-title" id="run-title"></span>
+        <span class="win-meta" id="run-meta"></span>
+      </div>
+      <div class="term" id="term" role="log" tabindex="0" aria-label="the run"></div>
+    </div>
+    <div class="row" id="next" hidden><button class="btn primary" id="to-report">read the report →</button></div>
+  </div>
+  <aside id="monitor" aria-label="the machine" hidden></aside>
+</main>
+
+<!-- the report -->
+<main id="report-view" hidden>
+  <div id="report"></div>
+  <p class="share-link" id="shared" hidden></p>
+</main>
+
+<footer class="footer" id="footer"><a href="/how-it-works.html">how it works</a><a href="/docs.html">docs</a><a href="https://github.com/crisidev/unpipe">source</a></footer>
 </div>
-<section id="nonet" class="panel" hidden>
-  <p><b>This run would have no network.</b> <span id="nonet-why"></span></p>
-  <p>To give it one, run it from your terminal: the unpipe command opens this page with the script, and the run goes out through your own connection (its traffic comes from your machine).</p>
-  <p id="nonet-save" hidden>Save the script as <code>install.sh</code>, then:</p>
-  <div class="row"><pre id="nonet-cmd"></pre><button id="nonet-copy">copy</button></div>
-  <p class="dim">Get the command: <code>cargo install --git https://github.com/crisidev/unpipe unpipe</code>. In Chrome or Firefox: Safari does not let a page reach it.</p>
-  <div class="row"><button id="nonet-run">run without network</button><span class="dim">its connections are recorded and refused</span></div>
-</section>
-<section id="monitor" hidden></section>
-<pre id="log"></pre>
-<div id="actions" class="row" hidden><button id="download">↓ JSON</button><button id="share">share</button><a id="shared"></a></div>
-<pre id="report"></pre>
 <script type="module" src="/main.js"></script>
 </body>
 </html>

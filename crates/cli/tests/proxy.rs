@@ -132,3 +132,15 @@ async fn lookups_answer_the_page_only() {
     assert!(yes.starts_with("http/1.1 204") && yes.contains("access-control-allow-private-network: true"), "{yes}");
     assert!(http(addr, &pre("https://evil.example")).await.starts_with("http/1.1 403"));
 }
+
+#[tokio::test]
+async fn the_probe_answers_the_page_only() {
+    let addr = proxy().await;
+    let get = |path: &str, origin: &str| format!("GET {path} HTTP/1.1\r\nHost: {addr}\r\nOrigin: {origin}\r\nConnection: close\r\n\r\n");
+    // The dev target (the echo server) stands for the internet.
+    let ok = http(addr, &get(&format!("/probe?k={TOKEN}"), ORIGIN)).await;
+    assert!(ok.starts_with("http/1.1 200") && ok.contains(&format!("access-control-allow-origin: {ORIGIN}")), "{ok}");
+    assert!(ok.contains("\"ok\":true") && ok.contains("\"error\":null"), "{ok}");
+    assert!(http(addr, &get("/probe?k=wrong", ORIGIN)).await.starts_with("http/1.1 403"));
+    assert!(http(addr, &get(&format!("/probe?k={TOKEN}"), "https://evil.example")).await.starts_with("http/1.1 403"));
+}

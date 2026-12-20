@@ -39,6 +39,8 @@ const SESSIONS: usize = 64;
 
 struct App {
     wisp: Arc<Wisp>,
+    /// The last probe and when it ran (probe): one per PROBE_TTL whoever asks.
+    probe: tokio::sync::Mutex<Option<(std::time::Instant, unpipe_wisp::Probe)>>,
     reports: Reports,
     /// Open Wisp sessions by client address.
     sessions: Mutex<HashMap<IpAddr, usize>>,
@@ -112,6 +114,25 @@ async fn wisp_ws(State(app): State<Arc<App>>, ConnectInfo(peer): ConnectInfo<Soc
 /// the guest's network (served here or by a wisp-role server beside it).
 async fn config(State(app): State<Arc<App>>) -> Response {
     ([(header::CACHE_CONTROL, "no-cache")], Json(serde_json::json!({ "wisp": app.network }))).into_response()
+}
+
+/// How long a probe's answer is given again: asking cannot make the server
+/// connect out more often than this.
+const PROBE_TTL: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// Whether this proxy reaches the internet (Wisp::probe), for the page's
+/// network line before a run; the same answer for a minute.
+async fn probe(State(app): State<Arc<App>>) -> Response {
+    let mut last = app.probe.lock().await;
+    let p = match &*last {
+        Some((at, p)) if at.elapsed() < PROBE_TTL => p.clone(),
+        _ => {
+            let p = app.wisp.probe().await;
+            *last = Some((std::time::Instant::now(), p.clone()));
+            p
+        }
+    };
+    ([(header::CACHE_CONTROL, "no-store")], Json(serde_json::json!({ "ok": p.ok, "ms": p.ms, "error": p.error }))).into_response()
 }
 
 #[derive(Deserialize)]
@@ -205,6 +226,7 @@ pub struct Config {
 pub fn router(cfg: Config) -> Router {
     let app = Arc::new(App {
         wisp: Arc::new(Wisp { policy: Policy { refuse: cfg.refuse }, limits: cfg.limits, resolver: cfg.resolver, dev_target: cfg.dev_target }),
+        probe: tokio::sync::Mutex::new(None),
         reports: Reports::new(cfg.reports_dir),
         sessions: Mutex::new(HashMap::new()),
         proxy_hops: cfg.proxy_hops,
@@ -212,7 +234,7 @@ pub fn router(cfg: Config) -> Router {
     });
     let mut router = Router::new().route("/healthz", get(|| async { "ok" }));
     if cfg.wisp {
-        router = router.route("/wisp/", get(wisp_ws)).route("/api/dns", get(dns));
+        router = router.route("/wisp/", get(wisp_ws)).route("/api/dns", get(dns)).route("/api/probe", get(probe));
     }
     if cfg.site {
         router = router

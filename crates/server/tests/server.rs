@@ -246,6 +246,10 @@ async fn the_proxy_is_off_unless_asked_for() {
     let mut status = [0u8; 12];
     s.read_exact(&mut status).await.unwrap();
     assert_ne!(&status[9..12], b"101", "no WebSocket at /wisp/ when the proxy is off");
+    assert_eq!(http(off, get("/api/probe")).await.0, 404);
     let (on, _) = server_with(1 << 20, true).await;
     assert_eq!(http(on, get("/api/config")).await, (200, r#"{"wisp":true}"#.to_string()));
+    // The dev target (the echo server) stands for the internet.
+    let (status, body) = http(on, get("/api/probe")).await;
+    assert!(status == 200 && body.contains(r#""ok":true"#) && body.contains(r#""error":null"#), "{body}");
 }

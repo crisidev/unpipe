@@ -104,9 +104,10 @@ export interface NetLog {
   bytes?: { rx: number; tx: number };
 }
 
-/** The host's own counters at a sample (cumulative bytes): disk reads, and the guest's network. */
+/** The host's own counters at a sample (cumulative bytes): disk reads and writes, and the guest's network. */
 export interface HostCounters {
   read: number;
+  write: number;
   rx: number;
   tx: number;
 }
@@ -186,6 +187,24 @@ export interface RunOptions {
    * with the host's own counters at that moment (disk and network bytes).
    */
   onSample?: (s: Sample, host: HostCounters) => void;
+  /**
+   * What the script prints, as it prints it (decoded as UTF-8; a chunk is
+   * not a line). Only a view for whoever watches: the result holds the same
+   * stdout and stderr with or without it.
+   */
+  onOutput?: (stream: "stdout" | "stderr", text: string) => void;
+  /** How the script's shell ended, as soon as it has (before grace and collection). */
+  onExit?: (end: ScriptEnd) => void;
+}
+
+/** RunOptions.onExit: the shell's exit status or signal number, as the guest gave them. */
+export interface ScriptEnd {
+  exitCode: number | null;
+  signal: number | null;
+  timedOut: boolean;
+  /** The machine went away (RunResult.stopped). */
+  stopped?: string;
+  durationMs: number;
 }
 
 export interface RunResult {
@@ -316,6 +335,67 @@ function scriptCommand(opts: RunOptions, marker: string): string {
 
 type Exec = Awaited<ReturnType<typeof root>>;
 
+/** exec()'s own limit on stdout and stderr, each. */
+const MAX_OUTPUT = 64 * 1024 * 1024;
+
+/**
+ * root(), with what the command prints handed to onOutput as it comes. It
+ * settles as exec() does: the same strings, the program killed and the call
+ * rejected when the signal aborts, the output passes exec()'s limit or the
+ * connection is lost.
+ */
+async function rootStreamed(vm: KernelInstance, cmd: string, signal: AbortSignal, onOutput: NonNullable<RunOptions["onOutput"]>): Promise<Exec> {
+  const p = await vm.spawn("sh", ["-c", cmd], { pty: false, user: "root", signal, timeout: 600_000 });
+  let failure: Error | undefined;
+  const fail = (e: Error) => {
+    if (failure) return;
+    failure = e;
+    p.kill("KILL");
+  };
+  const onAbort = () => fail(new Error("the script was aborted"));
+  signal.addEventListener("abort", onAbort);
+  if (signal.aborted) onAbort();
+  const collect = async (stream: ReadableStream<Uint8Array>, name: "stdout" | "stderr") => {
+    const decoder = new TextDecoder();
+    const reader = stream.getReader();
+    let out = "";
+    let n = 0;
+    const take = (text: string) => {
+      if (!text) return;
+      out += text;
+      // A watcher that throws must not end the run.
+      try {
+        onOutput(name, text);
+      } catch {}
+    };
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (failure) continue;
+      n += value.length;
+      if (n > MAX_OUTPUT) fail(new Error(`${name} went over ${MAX_OUTPUT} bytes`));
+      else take(decoder.decode(value, { stream: true }));
+    }
+    if (!failure) take(decoder.decode());
+    return out;
+  };
+  try {
+    // No input: end of file at once.
+    const stdin = p.stdin.getWriter().close().catch(() => {});
+    const [stdout, stderr] = await Promise.all([collect(p.stdout, "stdout"), collect(p.stderr, "stderr"), stdin]);
+    const end = await p.ended;
+    if (failure) throw failure;
+    if (end.type === "exit") return { stdout, stderr, exitCode: end.code, signal: null };
+    if (end.type === "signal") return { stdout, stderr, exitCode: null, signal: end.signal };
+    throw new Error("the connection to the script was lost");
+  } catch (e) {
+    await p.close().catch(() => {});
+    throw failure ?? e;
+  } finally {
+    signal.removeEventListener("abort", onAbort);
+  }
+}
+
 /**
  * The run VM: the script, traced, then the grace period, what only this VM
  * can read (/run, mounts, kernel settings, units) and the kernel's flush.
@@ -352,7 +432,7 @@ async function watch(vm: KernelInstance, net: NetLog, upper: string, uBefore: Un
       const onSample = opts.onSample;
       kt.onSample = (s) => {
         const st = vm.stats();
-        onSample(s, { read: st.block.bytesRead, rx: net.bytes?.rx ?? st.net?.rx ?? 0, tx: net.bytes?.tx ?? st.net?.tx ?? 0 });
+        onSample(s, { read: st.block.bytesRead, write: st.block.bytesWritten, rx: net.bytes?.rx ?? st.net?.rx ?? 0, tx: net.bytes?.tx ?? st.net?.tx ?? 0 });
       };
     }
     await vm.mount("/run/unpipe", { "script.sh": opts.script }, { readOnly: true });
@@ -374,7 +454,8 @@ async function watch(vm: KernelInstance, net: NetLog, upper: string, uBefore: Un
       timedOut = true;
       ac.abort();
     }, opts.timeoutMs);
-    r = await root(vm, scriptCommand(opts, marker), undefined, ac.signal).catch(async (e: unknown) => {
+    const command = scriptCommand(opts, marker);
+    r = await (opts.onOutput ? rootStreamed(vm, command, ac.signal, opts.onOutput) : root(vm, command, undefined, ac.signal)).catch(async (e: unknown) => {
       if (!timedOut) {
         // Did the machine go? Its exit may settle a moment after the command fails.
         await Promise.race([vm.exited.catch(() => {}), new Promise((ok) => setTimeout(ok, 2000))]);
@@ -384,6 +465,7 @@ async function watch(vm: KernelInstance, net: NetLog, upper: string, uBefore: Un
     });
     clearTimeout(timer);
     durationMs = Date.now() - t0;
+    opts.onExit?.({ exitCode: r.exitCode, signal: r.signal, timedOut, stopped, durationMs });
     mark("script");
     // Daemons it started go on: keep recording for the grace period, or
     // until nothing made during the run has been alive for a while.

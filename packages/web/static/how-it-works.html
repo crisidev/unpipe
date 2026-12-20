@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>unpipe: how it works</title>
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="page compact prose">
+
+<header class="head">
+  <img src="/logo.svg" width="32" height="32" alt="">
+  <h1><a href="/">unpipe</a></h1>
+  <nav><a class="here" href="/how-it-works.html">how it works</a><a href="/docs.html">docs</a><a href="https://github.com/crisidev/unpipe">source</a></nav>
+</header>
+
+<main>
+  <p class="lede">unpipe runs an install script in a Linux machine inside your browser tab, watches what it does, and shows you a report. This page says how, and where it stops being useful.</p>
+
+  <section class="topic">
+    <h2>The machine</h2>
+    <div>
+      <p>The script runs in a real Linux system: a Linux kernel compiled to WebAssembly (<a href="https://unkernel.dev">unkernel</a>), booting Debian 13 with systemd. You pick x86_64 or arm64. It has one CPU and 2 GiB of memory, or 1 or 4 GiB if you choose so.</p>
+      <p>It does not boot each time. The page restores a saved machine, so it is ready in about a second. The first visit downloads that machine, about 18 MB; after that it comes from your browser's cache.</p>
+      <p>Every run starts from the same saved machine and is thrown away when you close the tab.</p>
+<pre class="diagram">
+<b>script</b> ──▶ <b>this tab</b> ──▶ <b>Linux machine</b> ──▶ <b>report</b>
+                         │
+                         │ its network, one of:
+                         ├── the unpipe command on 127.0.0.1 ──▶ your connection
+                         ├── the site's proxy ──▶ a VPN
+                         └── none
+</pre>
+    </div>
+  </section>
+
+  <section class="topic">
+    <h2>Where the script goes</h2>
+    <div>
+      <p>Nowhere but your browser. A pasted script stays in the page. A script sent by the <code>unpipe</code> command travels in the part of the URL after <code>#</code>, which browsers never send to a server.</p>
+      <p>A script that came from the command is shown first and never starts on its own: a link can carry any script, so you press run.</p>
+    </div>
+  </section>
+
+  <section class="topic">
+    <h2>What is watched</h2>
+    <div>
+      <ul>
+        <li>Files created, modified and deleted, found by comparing the disk with the machine before the run.</li>
+        <li>Every process and every program it ran, with its arguments. The record comes from the kernel itself, not from a program inside the machine that a script could stop or fool.</li>
+        <li>Name lookups and connections, allowed or refused.</li>
+        <li>Services and timers the script started or changed, and what was still running after it ended.</li>
+        <li>Kernel-level actions: mounts, kernel settings, eBPF, signals and debugging aimed at other processes, the clock, the host name.</li>
+        <li>CPU and memory, sampled every second by the kernel.</li>
+        <li>What the script printed.</li>
+      </ul>
+      <p>After the script exits, the machine is watched for a grace time (10 seconds unless you change it) to catch what it left behind.</p>
+    </div>
+  </section>
+
+  <section class="topic">
+    <h2>Findings</h2>
+    <div>
+      <p>The report starts with findings: about fifty fixed rules over what was recorded. Each says what the script did, why it matters, and shows the evidence. Three levels:</p>
+      <ul>
+        <li><span class="warn">warn</span>: read this before you run the script for real. A cron job, a change to shell startup files, SSH keys or sudo rules, a new setuid file, a connection to a bare IP address, processes left running.</li>
+        <li><span class="notice">notice</span>: common in installers, worth knowing. Commands run as root, a new package source, deleted logs, data decoded at run time.</li>
+        <li><span class="info">info</span>: context. Packages installed, files downloaded, programs added to the PATH.</li>
+      </ul>
+      <p>A rule matches a fact, not an intent. Docker's installer raises several warnings, all expected; a short script with one warning may be the one to worry about.</p>
+    </div>
+  </section>
+
+  <section class="topic">
+    <h2>Network</h2>
+    <div>
+      <p>The machine reaches the internet in one of three ways, and the report says which.</p>
+      <ul>
+        <li>Through the <code>unpipe</code> command on your own machine. It runs a proxy on 127.0.0.1 for that one run, so the script's traffic leaves from your connection, as it would if you ran it.</li>
+        <li>Through the site's proxy, if the server has it turned on. Its traffic leaves through a VPN.</li>
+        <li>None. Connections are still recorded, and refused.</li>
+      </ul>
+      <p>In every case: TCP over IPv4 only, carried over a WebSocket. Private and local addresses (your LAN, loopback, cloud metadata, tailnets) are refused, and so is outgoing mail on port 25. A refused attempt is a finding.</p>
+    </div>
+  </section>
+
+  <section class="topic">
+    <h2>Limits</h2>
+    <div>
+      <ul>
+        <li>A script can tell it is in a sandbox and behave. unpipe shows what a script did here, not what it would do on your machine.</li>
+        <li>Only the run is seen: until the script exits or the time limit ends, plus the grace time. A job scheduled for later is reported as scheduled; what it would run is not watched.</li>
+        <li>The machine is Debian 13 with one CPU and at most 4 GiB. A script that branches on the distribution, needs a GPU or real hardware, or loads kernel modules takes another path here, or fails.</li>
+        <li>No UDP and no IPv6.</li>
+        <li>The rules are fixed. Something harmful that matches none of them shows up only in the lists of files, programs and connections.</li>
+      </ul>
+      <p>A clean report is not a guarantee. It is a faster and more complete first read than the script's source alone.</p>
+    </div>
+  </section>
+
+  <section class="topic">
+    <h2>Shared reports</h2>
+    <div>
+      <p>A report stays in your tab unless you press share. Sharing uploads the report (not the script) and gives you a link.</p>
+      <p>A shared report is marked Unverified. It was made in someone's browser, and anyone can edit one before sharing it, to hide a finding or invent one. To be sure, run the script yourself.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="footer"><a href="/">run a script</a><a href="/docs.html">docs</a><a href="https://github.com/crisidev/unpipe">source</a></footer>
+</div>
+</body>
+</html>

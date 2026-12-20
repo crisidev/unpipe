@@ -15,13 +15,33 @@ export function cliCommand(text: string, arch: Arch): { command: string; fromUrl
   return m ? { command: `curl -fsSL '${m[1]}' | unpipe${flag}`, fromUrl: true } : { command: `unpipe${flag} install.sh`, fromUrl: false };
 }
 
-/** Shows the panel for `text`, saying why there is no network. */
-export function showPanel(el: HTMLElement, text: string, arch: Arch, why: string): void {
+/** Why a run would have no network: this server gives none, or the unpipe command that opened the page did not answer. */
+export type NoNetwork = { kind: "server" } | { kind: "command"; port: number };
+
+/** The panel's words for `text`: why there is no network, what to do, and the command. */
+export function panelText(text: string, arch: Arch, reason: NoNetwork): { why: string; how: string; command: string } {
   const { command, fromUrl } = cliCommand(text, arch);
+  if (reason.kind === "command")
+    return {
+      why: `The unpipe command on 127.0.0.1:${reason.port} did not answer: it has stopped, or the browser was not allowed to reach it.`,
+      how: "To give it one, run it again from your terminal:",
+      command,
+    };
+  return {
+    why: "This server gives runs none." + (fromUrl ? " What you pasted downloads the script as it runs: without a network, that download fails." : ""),
+    how: fromUrl ? "To give it one, run this in your terminal:" : "To give it one, save the script as install.sh and run this in your terminal:",
+    command,
+  };
+}
+
+/** Shows the panel for `text`, saying why there is no network. */
+export function showPanel(el: HTMLElement, text: string, arch: Arch, reason: NoNetwork): void {
+  const t = panelText(text, arch, reason);
   const q = <T extends HTMLElement>(sel: string) => el.querySelector(sel) as T;
-  q("#nonet-why").textContent = why + (fromUrl ? " What you pasted downloads the script as it runs: without a network, that download fails." : "");
-  q("#nonet-save").hidden = fromUrl;
-  q("#nonet-cmd").textContent = command;
+  q("#why").textContent = t.why;
+  q("#how").textContent = t.how;
+  q("#cmd").textContent = t.command;
+  q("#copy").textContent = "copy";
   el.hidden = false;
   el.scrollIntoView({ block: "nearest" });
 }

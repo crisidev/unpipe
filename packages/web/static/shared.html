@@ -4,13 +4,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>unpipe: shared report</title>
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<h1><a href="/">unpipe</a>: a shared report</h1>
-<p class="bad">Unverified: this report was made in someone's browser, and anyone can edit it, to hide a finding or invent one. Run the script yourself to be sure.</p>
-<p id="facts"></p>
-<pre id="report">loading…</pre>
+<div class="page compact">
+
+<header class="head">
+  <img src="/logo.svg" width="32" height="32" alt="">
+  <h1><a href="/">unpipe</a></h1>
+  <span class="where">shared report</span>
+</header>
+
+<main>
+  <section class="panel red top" id="unverified" hidden>
+    <h2>Unverified.</h2>
+    <p>This report was made in someone's browser. Anyone can edit it, to hide a finding or invent one.</p>
+    <p><a href="/">Run the script yourself</a> to be sure.</p>
+  </section>
+  <div id="report" class="dim">loading…</div>
+</main>
+
+</div>
 <script type="module" src="/shared.js"></script>
 </body>
 </html>

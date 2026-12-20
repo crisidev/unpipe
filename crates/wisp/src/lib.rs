@@ -15,7 +15,7 @@ use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use bytes::{BufMut, Bytes, BytesMut};
 use futures_util::{Sink, SinkExt, Stream as MessageStream, StreamExt};
@@ -293,6 +293,43 @@ impl Wisp {
             None
         };
         tokio::select! { r = reader => r, r = writer => r }
+    }
+}
+
+/// What `Wisp::probe` reaches: Debian's mirror over HTTPS, a public name
+/// that install scripts reach anyway.
+pub const PROBE: (&str, u16) = ("deb.debian.org", 443);
+
+/// Whether a proxy reaches the internet, and how long finding out took.
+#[derive(Debug, Clone)]
+pub struct Probe {
+    pub ok: bool,
+    pub ms: u64,
+    /// Why not, in words for the page.
+    pub error: Option<String>,
+}
+
+impl Wisp {
+    /// Whether this proxy reaches the internet: PROBE looked up and connected
+    /// to as a guest's CONNECT would be (resolver, policy, dev target), then
+    /// closed at once, nothing sent.
+    pub async fn probe(&self) -> Probe {
+        let t = Instant::now();
+        // Development: no lookup either, the local target stands for the internet.
+        let target = match self.dev_target {
+            Some(t) => Ok(t),
+            None => self.target(PROBE.0, PROBE.1).await,
+        };
+        let error = match target {
+            Err(R_UNREACHABLE) => Some(format!("could not look up {}", PROBE.0)),
+            Err(_) => Some(format!("{} has no address this proxy may reach", PROBE.0)),
+            Ok(addr) => match tokio::time::timeout(self.limits.connect_timeout, TcpStream::connect(addr)).await {
+                Ok(Ok(_)) => None,
+                Ok(Err(e)) => Some(format!("could not connect to {}: {e}", PROBE.0)),
+                Err(_) => Some(format!("connecting to {} timed out", PROBE.0)),
+            },
+        };
+        Probe { ok: error.is_none(), ms: t.elapsed().as_millis() as u64, error }
     }
 }
 

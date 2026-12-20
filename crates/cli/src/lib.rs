@@ -6,7 +6,7 @@
 //! reaches a server), come from the site's exact Origin, and name this
 //! listener as its Host (no DNS rebinding). /wisp carries the guest's TCP
 //! under the same policy as the server's proxy; /hello tells the page this
-//! is its proxy; /dns answers the page's lookups through this machine's
+//! is its proxy, /probe whether it reaches the internet; /dns answers the page's lookups through this machine's
 //! resolver, public names only, and only with addresses the policy allows
 //! (its LAN names and private answers stay out of the guest).
 
@@ -104,6 +104,16 @@ async fn hello(State(app): State<Arc<App>>, headers: HeaderMap, Query(q): Query<
     (cors(&app.proxy.origin), [(header::CACHE_CONTROL, "no-store")], axum::Json(serde_json::json!({ "unpipe": env!("CARGO_PKG_VERSION") }))).into_response()
 }
 
+/// Whether this machine's connection reaches the internet (Wisp::probe),
+/// for the page's network line before a run.
+async fn probe(State(app): State<Arc<App>>, headers: HeaderMap, Query(q): Query<WispQuery>) -> Response {
+    if !app.proxy.allowed(&headers, &app.host, q.k.as_deref()) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let p = app.proxy.wisp.probe().await;
+    (cors(&app.proxy.origin), [(header::CACHE_CONTROL, "no-store")], axum::Json(serde_json::json!({ "ok": p.ok, "ms": p.ms, "error": p.error }))).into_response()
+}
+
 #[derive(Deserialize)]
 struct DnsQuery {
     k: Option<String>,
@@ -153,7 +163,9 @@ pub async fn bind(proxy: Arc<Proxy>) -> std::io::Result<(SocketAddr, impl std::f
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
     let addr = listener.local_addr()?;
     let app = Arc::new(App { proxy, host: addr.to_string() });
-    let router = Router::new().route("/wisp", get(wisp)).route("/dns", get(dns).options(preflight)).route("/hello", get(hello).options(preflight)).with_state(app);
+    let router = Router::new().route("/wisp", get(wisp)).route("/dns", get(dns).options(preflight)).route("/hello", get(hello).options(preflight))
+        .route("/probe", get(probe).options(preflight))
+        .with_state(app);
     Ok((addr, async move { axum::serve(listener, router).await }))
 }
 

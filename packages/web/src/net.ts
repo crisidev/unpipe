@@ -4,6 +4,7 @@
 // the report says what was refused and why.
 import { wispBackend } from "unkernel";
 import { blockedAddress, createNet, offlineBackend, type Net } from "../../core/src/net.ts";
+import { parseProbe, type Probe } from "./text.ts";
 
 /** The guest's way out: the CLI's proxy (the user's own connection), this server's, or none. */
 export type Network = { kind: "local"; port: number; token: string } | { kind: "server" } | { kind: "none" };
@@ -36,6 +37,23 @@ export async function serverHasNetwork(): Promise<boolean> {
   const r = await fetch("/api/config", { cache: "no-cache" }).catch(() => undefined);
   const c: unknown = r?.ok ? await r.json().catch(() => undefined) : undefined;
   return typeof c === "object" && c !== null && (c as { wisp?: unknown }).wisp === true;
+}
+
+/**
+ * Whether the chosen network reaches the internet, asked of whoever carries
+ * it: the unpipe command's /probe, or this server's /api/probe (a lookup and
+ * a connection, as a guest's would go). Undefined when the answer is not one
+ * (an older command or server without the probe): then nothing is claimed.
+ */
+export async function probeNetwork(n: Network): Promise<Probe | undefined> {
+  if (n.kind === "none") return undefined;
+  const url = n.kind === "local" ? `http://127.0.0.1:${n.port}/probe?k=${n.token}` : "/api/probe";
+  try {
+    const r = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(20_000) });
+    return r.ok ? parseProbe(await r.json()) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export function pageNet(n: Network, log: (m: string) => void): Net {

@@ -1,5 +1,5 @@
 // Builds what the server serves (crates/server: UNPIPE_SITE, UNPIPE_FILES):
-//   build/web/site   the page (src/, static/), bundled, and the unkernel SDK under /sdk/
+//   build/web/site   the page and its prose pages (src/, static/), bundled, and the unkernel SDK under /sdk/
 //   build/web/files  our kernel and, per architecture, the distro and one saved
 //                    machine per memory preset (vm.ts machineFiles, made first
 //                    if needed): its disk (without holes), gzipped snapshot
@@ -134,7 +134,7 @@ if (!siteOnly) await writeFile(join(FILES, "machines.json"), JSON.stringify(inde
 
 // The page: the SDK stays a module of its own (its workers and chunks load relative to it).
 await build({
-  entryPoints: { main: join(HERE, "src/main.ts"), shared: join(HERE, "src/shared.ts") },
+  entryPoints: { main: join(HERE, "src/main.ts"), shared: join(HERE, "src/shared.ts"), docs: join(HERE, "src/docs.ts") },
   outdir: SITE,
   bundle: true,
   format: "esm",
@@ -145,7 +145,7 @@ await build({
   logLevel: "warning",
   plugins: [{ name: "sdk", setup: (b) => b.onResolve({ filter: /^unkernel$/ }, () => ({ path: "/sdk/web.mjs", external: true })) }],
 });
-for (const f of ["index.html", "shared.html", "style.css"]) await copyFile(join(HERE, "static", f), join(SITE, f));
+for (const f of ["index.html", "shared.html", "how-it-works.html", "docs.html", "style.css", "logo.svg"]) await copyFile(join(HERE, "static", f), join(SITE, f));
 const sdk = join(ROOT, "node_modules/unkernel/dist");
 await mkdir(join(SITE, "sdk/_chunks"), { recursive: true });
 // cli.mjs is the SDK's command line (Node), not for a browser.

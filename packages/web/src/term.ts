@@ -1,0 +1,151 @@
+// The running terminal: unpipe's own steps as boot lines, the machine's
+// ready block, the command at a prompt, what the script prints as it prints
+// it, and the closing status lines. What the script prints reaches the DOM
+// as text, with control and invisible characters shown (text.ts esc).
+import { esc, TAGS, type StatusLine, type Tag } from "./text.ts";
+
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+};
+
+const TAG_CLASS: Record<Tag, string> = { ok: "okb", wait: "wait", none: "off", err: "errb" };
+/** Output lines kept in the terminal; a longer run drops its oldest. */
+const MAX_OUTPUT_LINES = 5000;
+
+/** One status line in the terminal: set() rewrites it in place as its step goes on. */
+export class Step {
+  readonly row = el("div");
+  /** When the step began (performance.now()). */
+  readonly since = performance.now();
+
+  constructor(line: StatusLine, cursor?: HTMLElement) {
+    this.set(line, cursor);
+  }
+
+  set(line: StatusLine, cursor?: HTMLElement): void {
+    this.row.replaceChildren(el("span", TAG_CLASS[line.tag], TAGS[line.tag]), ` ${line.text}`);
+    if (line.took) this.row.append(el("span", "t", ` (${line.took})`));
+    if (cursor) this.row.append(" ", cursor);
+  }
+
+  /** Milliseconds since the step began. */
+  get elapsed(): number {
+    return performance.now() - this.since;
+  }
+}
+
+export class Term {
+  readonly #root: HTMLElement;
+  readonly #cursor = el("span", "cursor");
+  /** The output line being written, and every output line still shown. */
+  #line?: HTMLDivElement;
+  #lines: HTMLDivElement[] = [];
+  #dropped = 0;
+  #note?: HTMLDivElement;
+
+  /** The reader is at the end: new lines, and a resize, keep them there. */
+  #follow = true;
+
+  constructor(root: HTMLElement) {
+    this.#root = root;
+    root.addEventListener("scroll", () => (this.#follow = root.scrollHeight - root.scrollTop - root.clientHeight < 40));
+    new ResizeObserver(() => {
+      if (this.#follow) root.scrollTop = root.scrollHeight;
+    }).observe(root);
+  }
+
+  reset(): void {
+    this.#root.replaceChildren();
+    this.#line = undefined;
+    this.#lines = [];
+    this.#dropped = 0;
+    this.#note = undefined;
+    this.#follow = true;
+  }
+
+  #append(...nodes: Node[]): void {
+    const follow = this.#follow;
+    this.#root.append(...nodes);
+    if (follow) this.#root.scrollTop = this.#root.scrollHeight;
+  }
+
+  /** A status line; with wait, the cursor sits at its end (unpipe is waiting on it). */
+  step(line: StatusLine, wait = false): Step {
+    const s = new Step(line, wait ? this.#cursor : undefined);
+    this.#append(s.row);
+    return s;
+  }
+
+  blank(): void {
+    this.#append(el("div"));
+  }
+
+  /** The logo beside "Ready in N s" and the machine. */
+  ready(logo: string, first: string, second: string): void {
+    const box = el("div", "ready");
+    const img = el("img");
+    img.src = logo;
+    img.width = 48;
+    img.height = 48;
+    img.alt = "";
+    const text = el("div");
+    text.append(first, el("br"), el("span", undefined, second));
+    box.append(img, text);
+    this.#append(box);
+  }
+
+  /** The command at the prompt; the cursor waits on the next line for what it prints. */
+  prompt(command: string): void {
+    const d = el("div");
+    d.append(el("span", "prompt", "user@unkernel:~$ "), command);
+    this.#append(d);
+    this.#newLine();
+  }
+
+  #newLine(): void {
+    const d = el("div");
+    d.append(this.#cursor);
+    this.#line = d;
+    this.#lines.push(d);
+    this.#append(d);
+    if (this.#lines.length > MAX_OUTPUT_LINES) {
+      const old = this.#lines.shift()!;
+      this.#dropped++;
+      if (!this.#note) {
+        this.#note = el("div", "t");
+        old.before(this.#note);
+      }
+      this.#note.textContent = `… ${this.#dropped.toLocaleString("en")} earlier lines not shown here`;
+      old.remove();
+    }
+  }
+
+  /** What the script printed, as it came: a chunk may end mid-line, and the two streams share lines as on a terminal. */
+  write(stream: "stdout" | "stderr", text: string): void {
+    if (!this.#line) this.#newLine();
+    const follow = this.#follow;
+    text.split("\n").forEach((part, i) => {
+      if (i > 0) this.#newLine();
+      if (part) this.#cursor.before(stream === "stderr" ? el("span", "err", esc(part, true)) : esc(part, true));
+    });
+    if (follow) this.#root.scrollTop = this.#root.scrollHeight;
+  }
+
+  /** The script is over: no cursor, and no empty last line. */
+  endOutput(): void {
+    this.#cursor.remove();
+    if (this.#line && !this.#line.hasChildNodes()) {
+      this.#line.remove();
+      this.#lines.pop();
+    }
+    this.#line = undefined;
+  }
+
+  /** Takes the cursor away (the step that waited on it has ended). */
+  idle(): void {
+    this.#cursor.remove();
+  }
+}

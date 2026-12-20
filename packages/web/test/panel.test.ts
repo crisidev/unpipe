@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cliCommand } from "../src/panel.ts";
+import { cliCommand, panelText } from "../src/panel.ts";
 
 test("a pasted one-liner becomes the same download into unpipe", () => {
   assert.deepEqual(cliCommand("curl -fsSL https://get.docker.com | sh", "x86_64"), { command: "curl -fsSL 'https://get.docker.com' | unpipe", fromUrl: true });
@@ -13,4 +13,22 @@ test("anything else is a script to save and hand over", () => {
   assert.equal(cliCommand("curl https://x.example -o x", "arm64").command, "unpipe --arch arm64 install.sh");
   // Quotes and shell metacharacters never ride along in the URL.
   assert.equal(cliCommand("curl 'https://x.example/a'; rm -rf ~ | sh", "x86_64").fromUrl, false);
+});
+
+test("the panel says why there is no network and what to run", () => {
+  assert.deepEqual(panelText("curl -fsSL https://get.docker.com | sh", "x86_64", { kind: "server" }), {
+    why: "This server gives runs none. What you pasted downloads the script as it runs: without a network, that download fails.",
+    how: "To give it one, run this in your terminal:",
+    command: "curl -fsSL 'https://get.docker.com' | unpipe",
+  });
+  assert.deepEqual(panelText("#!/bin/sh\necho hi\n", "arm64", { kind: "server" }), {
+    why: "This server gives runs none.",
+    how: "To give it one, save the script as install.sh and run this in your terminal:",
+    command: "unpipe --arch arm64 install.sh",
+  });
+  assert.deepEqual(panelText("#!/bin/sh\necho hi\n", "x86_64", { kind: "command", port: 43122 }), {
+    why: "The unpipe command on 127.0.0.1:43122 did not answer: it has stopped, or the browser was not allowed to reach it.",
+    how: "To give it one, run it again from your terminal:",
+    command: "unpipe install.sh",
+  });
 });
