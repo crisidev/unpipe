@@ -100,12 +100,12 @@
         <tbody>
           <tr><td>machine</td><td>x86_64</td><td>x86_64 or arm64. Pick the one you would run the script on: installers download different files for each.</td></tr>
           <tr><td>memory</td><td>2 GiB</td><td>1, 2 or 4 GiB.</td></tr>
-          <tr><td>CPUs</td><td>1</td><td>1 for now. 2 and 4 are coming.</td></tr>
+          <tr><td>CPUs</td><td>2</td><td>1, 2 or 4.</td></tr>
           <tr><td>time limit</td><td>600 s</td><td>10 to 1800 s. A script still running then is stopped, and the report says it timed out.</td></tr>
           <tr><td>after exit</td><td>10 s</td><td>0 to 120 s. How long the machine is watched once the script ends, for what it left running. It ends early when nothing of the run is left alive.</td></tr>
         </tbody>
       </table>
-      <p>Memory and CPUs are a choice among presets, not free values: a run restores a saved machine, and each size is saved apart. The first run with a size other than 2 GiB downloads that machine, about 12 MB, and then it is cached. 4 GiB may not fit in a phone's browser. The report records the machine it ran on.</p>
+      <p>CPUs and memory are a choice among presets, not free values: a run restores a saved machine, and a saved machine keeps the CPUs and memory it was saved with. The page comes with one, at 2 CPUs and 2 GiB. The first run with any other choice boots that machine in your browser, in a few seconds, and keeps it in the browser's cache for the next runs. 4 GiB may not fit in a phone's browser. The report records the machine it ran on.</p>
     </section>
 
     <section id="server">

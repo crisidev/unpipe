@@ -22,9 +22,10 @@
   <section class="topic">
     <h2>The machine</h2>
     <div>
-      <p>The script runs in a real Linux system: a Linux kernel compiled to WebAssembly (<a href="https://unkernel.dev">unkernel</a>), booting Debian 13 with systemd. You pick x86_64 or arm64. It has one CPU and 2 GiB of memory, or 1 or 4 GiB if you choose so.</p>
-      <p>It does not boot each time. The page restores a saved machine, so it is ready in about a second. The first visit downloads that machine, about 18 MB; after that it comes from your browser's cache.</p>
-      <p>Every run starts from the same saved machine and is thrown away when you close the tab.</p>
+      <p>The script runs in a real Linux system: a Linux kernel compiled to WebAssembly (<a href="https://unkernel.dev">unkernel</a>), booting Debian 13 with systemd. You pick x86_64 or arm64. It has 2 CPUs and 2 GiB of memory by default; you can choose 1, 2 or 4 of each.</p>
+      <p>It does not boot each time. The page restores a saved machine, so it is ready in about a second. The first visit downloads that machine, about 19 MB; after that it comes from your browser's cache.</p>
+      <p>A saved machine keeps the CPUs and memory it was saved with, so only the default one comes with the page. Any other choice boots once in your browser, in a few seconds, from a smaller download, and is kept in its cache: the next run with that choice is as quick as the default. The CPUs are real threads: two or four let a script's programs run side by side, as they would on your machine.</p>
+      <p>Every run starts from its saved machine and is thrown away when you close the tab.</p>
 <pre class="diagram">
 <b>script</b> ──▶ <b>this tab</b> ──▶ <b>Linux machine</b> ──▶ <b>report</b>
                          │
@@ -92,7 +93,7 @@
       <ul>
         <li>A script can tell it is in a sandbox and behave. unpipe shows what a script did here, not what it would do on your machine.</li>
         <li>Only the run is seen: until the script exits or the time limit ends, plus the grace time. A job scheduled for later is reported as scheduled; what it would run is not watched.</li>
-        <li>The machine is Debian 13 with one CPU and at most 4 GiB. A script that branches on the distribution, needs a GPU or real hardware, or loads kernel modules takes another path here, or fails.</li>
+        <li>The machine is Debian 13 with at most 4 CPUs and 4 GiB. A script that branches on the distribution, needs a GPU or real hardware, or loads kernel modules takes another path here, or fails.</li>
         <li>No UDP and no IPv6.</li>
         <li>The rules are fixed. Something harmful that matches none of them shows up only in the lists of files, programs and connections.</li>
       </ul>
