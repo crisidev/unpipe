@@ -22,6 +22,8 @@ curl -fsSL https://get.docker.com | unpipe
 The script never reaches a server. It travels to the page in the URL's
 fragment, and runs in your tab.
 
+![sketchy.sh, a test installer, running in unpipe: the boot steps, the script's output, and the machine's CPU, memory, network and disk beside it](.github/screenshot.png)
+
 ## How it works
 
 - **The machine** is real Linux: a Linux kernel compiled to WebAssembly

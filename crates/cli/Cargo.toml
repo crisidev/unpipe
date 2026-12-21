@@ -4,7 +4,11 @@ version.workspace = true
 edition.workspace = true
 description = "curl x | unpipe: see what an install script does, in your browser, before you pipe it to sh"
 license.workspace = true
-publish = false
+repository.workspace = true
+homepage.workspace = true
+readme = "../../README.md"
+keywords = ["security", "curl", "shell", "sandbox", "install"]
+categories = ["command-line-utilities"]
 
 [[bin]]
 name = "unpipe"
@@ -21,7 +25,7 @@ serde_json = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync", "signal", "io-std", "io-util"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter", "ansi"] }
-unpipe-wisp = { path = "../wisp", features = ["axum"] }
+unpipe-wisp = { version = "0.1.0", path = "../wisp", features = ["axum"] }
 
 [dev-dependencies]
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }

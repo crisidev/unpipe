@@ -4,7 +4,10 @@ version.workspace = true
 edition.workspace = true
 description = "unpipe's Wisp v1 proxy and its rules for where a guest may connect: shared by the server and the CLI"
 license.workspace = true
-publish = false
+repository.workspace = true
+homepage.workspace = true
+keywords = ["wisp", "proxy", "websocket", "sandbox"]
+categories = ["network-programming"]
 
 [features]
 # An axum WebSocket as a session takes it (axum::messages): the server's and
