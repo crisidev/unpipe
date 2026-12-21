@@ -6,7 +6,7 @@
 // serves every run of a page, so the compiled kernel is kept between runs.
 import { runOn, type Arch, type HostCounters, type ScriptEnd } from "../../core/src/engine.ts";
 import type { Sample } from "../../core/src/ktrace.ts";
-import { buildReport, type Report } from "../../core/src/report.ts";
+import { buildReport, DISK_UNREADABLE, type Report } from "../../core/src/report.ts";
 import { loadMachine, type Fetched, type MachineIndex } from "./machine.ts";
 import { pageNet, type Network } from "./net.ts";
 import { sha256 } from "./script.ts";
@@ -35,10 +35,38 @@ export type RunEvent =
   | { t: "sample"; s: Sample; st: HostCounters }
   | { t: "output"; stream: "stdout" | "stderr"; chunk: string }
   | { t: "exit"; end: ScriptEnd }
+  /** A machine file failed to come from the server during the run (once). */
+  | { t: "disk"; problem: string }
   | { t: "done"; report: Report }
   | { t: "error"; message: string };
 
 const post = (e: RunEvent) => (self as unknown as Worker).postMessage(e);
+
+/**
+ * The run's machine files that failed to come (the distro is read in pieces
+ * as the guest needs it, so a server that lost it, or went away, fails the
+ * guest's reads in the middle of a run): the first one, said once. Every
+ * fetch of this worker goes through here, the SDK's too.
+ */
+let unreadable: string | undefined;
+let watching = false;
+const realFetch = self.fetch.bind(self);
+self.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+  const url = new URL(input instanceof Request ? input.url : String(input), location.href);
+  const note = (why: string) => {
+    if (!watching || unreadable || !url.pathname.startsWith("/files/")) return;
+    unreadable = `${DISK_UNREADABLE} (${url.pathname.replace(/^.*\//, "")}: ${why}): what the script did after that may have failed because of it`;
+    post({ t: "disk", problem: unreadable });
+  };
+  try {
+    const r = await realFetch(input, init);
+    if (!r.ok) note(`HTTP ${r.status}`);
+    return r;
+  } catch (e) {
+    note(e instanceof Error ? e.message : String(e));
+    throw e;
+  }
+};
 
 async function run(q: RunRequest) {
   const machine = await loadMachine(q.index, q.arch, q.mib, {
@@ -47,6 +75,9 @@ async function run(q: RunRequest) {
     compiled: (ms) => post({ t: "compiled", ms }),
   });
   post({ t: "loaded", memoryMiB: machine.memoryMiB });
+  // From here a failed machine file is the run's problem, not the load's.
+  unreadable = undefined;
+  watching = true;
   const net = pageNet(q.network, (m) => console.log(m));
   const timings: [string, number][] = [];
   let last = performance.now();
@@ -73,12 +104,18 @@ async function run(q: RunRequest) {
         post({ t: "phase", phase });
       },
     );
+    if (unreadable) r.integrity = { complete: false, problems: [unreadable, ...r.integrity.problems] };
     const report = buildReport(
       { ...r, timings },
       { source: q.source, sha256: await sha256(q.script), size: q.script.length, shell: q.shell, args: [], version: q.version, network: q.network.kind },
     );
     post({ t: "done", report });
+  } catch (e) {
+    // A run that failed after its disk did: the disk is why.
+    if (unreadable) throw new Error(`The machine broke: ${unreadable}. Run it again.`);
+    throw e;
   } finally {
+    watching = false;
     net.backend.close?.();
   }
 }

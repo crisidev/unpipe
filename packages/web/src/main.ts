@@ -234,6 +234,9 @@ async function run(job: Job, network: Network, found: { foundMs?: number; silent
               step = tm.step(exitLine(end));
               if (!end.timedOut && !end.stopped) step = watching = tm.step(watchLine({ graceS }), true);
             });
+          case "disk":
+            // Said at once, in the output's order: what follows may be its doing.
+            return then(() => void tm.step({ tag: "err", text: m.problem.charAt(0).toUpperCase() + m.problem.slice(1) }));
           case "phase":
             return phase(m.phase);
           case "done":

@@ -2,8 +2,8 @@
 //   build/web/site   the page and its prose pages (src/, static/), bundled, and the unkernel SDK under /sdk/
 //   build/web/files  our kernel and, per architecture, the distro and one saved
 //                    machine per memory preset (vm.ts machineFiles, made first
-//                    if needed): its disk (without holes), gzipped snapshot
-//                    and baseline
+//                    if needed): its disk (its blocks, no holes), snapshot
+//                    and baseline, the first two gzipped
 // Usage: node packages/web/build.ts [arch…]   (default: every architecture)
 //        node packages/web/build.ts --site      the page only (no machines: nix build .#site)
 // UNPIPE_WEB_OUT puts it elsewhere than build/web.
@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { gzipSync } from "node:zlib";
 import { build } from "esbuild";
+import { encodeKwsparse, isZeroBlock } from "unkernel";
 import { ARCHES, machineFiles, type Arch } from "../dev/src/vm.ts";
 import { MEMORY_MIB, MEMORY_PRESETS } from "../core/src/engine.ts";
 
@@ -40,46 +41,29 @@ if (!siteOnly) await mkdir(FILES, { recursive: true });
 const cp = (from: string, to: string) => exec("cp", ["--sparse=always", "--reflink=auto", from, to]);
 
 /**
- * A disk without its holes (crates/server/src/sparse.rs, which serves it as
- * the disk): MAGIC, size, extent count, (offset, length) per extent, then
- * their bytes. The disk is read in BLOCK pieces; a piece of zeros is a hole.
- * Neither the Nix store nor an image layer keeps holes: 4 GiB would be 4 GiB.
+ * A disk's blocks, without its holes, gzipped: the SDK's kwsparse, which the
+ * page decodes into an in-memory disk (machine.ts). The page fetches it whole
+ * with the snapshot, so a run never reads it from the server: a deploy that
+ * replaces the saved machines cannot pull a disk from under a run.
  */
-async function writeSparse(from: string, to: string): Promise<{ size: number; data: number }> {
-  const BLOCK = 65536;
+async function writeDisk(from: string, to: string): Promise<{ data: number; bytes: number }> {
+  const BLOCK = 4096;
   const src = await open(from, "r");
   const size = (await src.stat()).size;
-  const extents: [number, number][] = [];
-  const buf = Buffer.alloc(BLOCK * 64);
+  const blocks: [number, Uint8Array][] = [];
+  const buf = Buffer.alloc(1 << 22);
   for (let at = 0; at < size; ) {
     const { bytesRead } = await src.read(buf, 0, Math.min(buf.length, size - at), at);
     for (let o = 0; o < bytesRead; o += BLOCK) {
       const piece = buf.subarray(o, Math.min(o + BLOCK, bytesRead));
-      if (piece.every((b) => b === 0)) continue;
-      const last = extents.at(-1);
-      if (last && last[0] + last[1] === at + o) last[1] += piece.length;
-      else extents.push([at + o, piece.length]);
+      if (!isZeroBlock(piece)) blocks.push([(at + o) / BLOCK, Uint8Array.from(piece)]);
     }
     at += bytesRead;
   }
-  const head = Buffer.alloc(24 + extents.length * 16);
-  head.write("UPSPARS1", 0, "latin1");
-  head.writeBigUInt64LE(BigInt(size), 8);
-  head.writeBigUInt64LE(BigInt(extents.length), 16);
-  extents.forEach(([off, len], i) => {
-    head.writeBigUInt64LE(BigInt(off), 24 + i * 16);
-    head.writeBigUInt64LE(BigInt(len), 32 + i * 16);
-  });
-  const dst = await open(to, "w");
-  await dst.write(head);
-  for (const [off, len] of extents) {
-    const piece = Buffer.alloc(len);
-    await src.read(piece, 0, len, off);
-    await dst.write(piece);
-  }
-  await dst.close();
   await src.close();
-  return { size, data: extents.reduce((n, [, l]) => n + l, 0) };
+  const kws = encodeKwsparse({ size, blockSize: BLOCK, blocks });
+  await writeFile(to, gzipSync(kws, { level: 9 }));
+  return { data: blocks.length * BLOCK, bytes: kws.length };
 }
 
 /** sha256 of a file, read as a stream (a machine disk is 4 GiB of mostly holes). */
@@ -111,13 +95,13 @@ for (const arch of arches) {
     const id = createHash("sha256").update([m.distroSha256, ...sums].join("\n")).digest("hex").slice(0, 16);
     const dir = join(FILES, arch, id);
     await mkdir(dir, { recursive: true });
-    // Served as machine.img (crates/server/src/sparse.rs).
-    const disk = await writeSparse(m.img, join(dir, "machine.img.sparse"));
+    // Only gzipped, as the snapshot: the server serves it for machine.disk.
+    const disk = await writeDisk(m.img, join(dir, "machine.disk.gz"));
     // Only gzipped: the server serves it for machine.snap (every browser takes gzip).
     const snap = await readFile(m.snap);
     await writeFile(join(dir, "machine.snap.gz"), gzipSync(snap, { level: 9 }));
     await cp(m.state, join(dir, "machine.state"));
-    memory[mib] = { key: m.key, path: `/files/${arch}/${id}/`, snapBytes: snap.length };
+    memory[mib] = { key: m.key, path: `/files/${arch}/${id}/`, snapBytes: snap.length, diskBytes: disk.bytes };
     log(`${arch} ${mib} MiB: machine ${id} (key ${m.key}), disk ${(disk.data / 1e6).toFixed(1)} MB of data`);
     if (!index.kernel) {
       const k = await readFile(m.kernel);

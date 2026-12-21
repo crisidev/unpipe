@@ -253,3 +253,45 @@ async fn the_proxy_is_off_unless_asked_for() {
     let (status, body) = http(on, get("/api/probe")).await;
     assert!(status == 200 && body.contains(r#""ok":true"#) && body.contains(r#""error":null"#), "{body}");
 }
+
+/// The whole response, headers lowercased.
+async fn raw(addr: SocketAddr, req: String) -> String {
+    let mut s = TcpStream::connect(addr).await.unwrap();
+    s.write_all(req.as_bytes()).await.unwrap();
+    let mut out = Vec::new();
+    s.read_to_end(&mut out).await.unwrap();
+    String::from_utf8_lossy(&out).to_ascii_lowercase()
+}
+
+fn etag(res: &str) -> Option<String> {
+    res.lines().find_map(|l| l.strip_prefix("etag: ")).map(|t| t.trim().to_owned())
+}
+
+#[tokio::test]
+async fn a_new_build_is_never_the_old_one() {
+    // Two builds: machines.json and the page of the same size, both from
+    // 1970 (as in the Nix store), in another folder each.
+    let (old, old_dir) = server_with(1 << 20, false).await;
+    let (new, new_dir) = server_with(1 << 20, false).await;
+    for (dir, which) in [(&old_dir, "a"), (&new_dir, "b")] {
+        for f in ["files/machines.json", "site/index.html"] {
+            std::fs::write(dir.join(f), format!("{{\"build\":\"{which}\"}}")).unwrap();
+            std::fs::File::options().write(true).open(dir.join(f)).unwrap().set_modified(std::time::UNIX_EPOCH + Duration::from_secs(1)).unwrap();
+        }
+    }
+    for path in ["/files/machines.json", "/"] {
+        let get = |inm: Option<&str>| format!("GET {path} HTTP/1.1\r\nHost: x\r\n{}Connection: close\r\n\r\n", inm.map(|t| format!("If-None-Match: {t}\r\n")).unwrap_or_default());
+        let a = raw(old, get(None)).await;
+        let tag = etag(&a).expect("an etag");
+        assert!(!a.contains("last-modified"), "{a}");
+        // The same build: unchanged.
+        assert!(raw(old, get(Some(&tag))).await.starts_with("http/1.1 304"), "{path}");
+        // The old build's tag at the new build: the new file, whole.
+        let b = raw(new, get(Some(&tag))).await;
+        assert!(b.starts_with("http/1.1 200") && b.ends_with("{\"build\":\"b\"}"), "{path}: {b}");
+        assert_ne!(etag(&b), Some(tag));
+        // An If-Modified-Since from 1970 is not taken as unchanged either.
+        let since = format!("GET {path} HTTP/1.1\r\nHost: x\r\nIf-Modified-Since: Thu, 01 Jan 1970 00:00:01 GMT\r\nConnection: close\r\n\r\n");
+        assert!(raw(new, since).await.starts_with("http/1.1 200"), "{path}");
+    }
+}

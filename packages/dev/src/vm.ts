@@ -92,22 +92,43 @@ function cacheDir(): string {
  * empty: the clean machine lists only what a run wrote, and the page reads
  * from the image only the files a run uses. Made once (~1 min) by running the
  * setup on the stock image and packing the merged root; bump IMAGE_FORMAT
- * when the packing changes.
+ * when the packing changes. The same inputs make the same bytes (REPRODUCIBLE):
+ * every build of the site names the distro by its hash, and a run that began
+ * on one build still finds its distro on the next.
  */
-const IMAGE_FORMAT = "1";
+const IMAGE_FORMAT = "2";
 /** Its name (/usr/lib/kw-distro): where its upper layer lives on the data disk. */
 const IMAGE_NAME = "unpipe";
 /** The merged root as tar on stdout, zstd'd: mounts' contents and apt's lists and caches left out. */
 const PACK_SCRIPT = String.raw`cd / && tar --numeric-owner --xattrs --xattrs-include='*' --acls --one-file-system -cf - \
   --exclude='./proc/*' --exclude='./sys/*' --exclude='./dev/*' --exclude='./run/*' --exclude='./tmp/*' --exclude='./data/*' \
   --exclude='./var/lib/apt/lists/*' --exclude='./var/cache/apt/*' --exclude='./var/tmp/*' . | zstd -q -3 -T0 -c`;
+/** Every file's time in the image, and the day /etc/shadow records for the users the setup adds. */
+const SOURCE_DATE = 1765411006;
+/**
+ * What the setup leaves that differs from one build to the next, made the
+ * same before packing: the machine ids (random; one from the image's key),
+ * the shadow date of the users it adds (the day it ran), logs (emptied, not
+ * removed: a Debian system has them, and a script that deletes them is a
+ * finding) and ldconfig's cache (times). A diff of two builds' images found
+ * these.
+ */
+const REPRODUCIBLE = (machineId: string) => String.raw`set -e
+printf '%s\n' ${machineId} > /etc/machine-id
+if [ -f /var/lib/dbus/machine-id ] && [ ! -L /var/lib/dbus/machine-id ]; then cp /etc/machine-id /var/lib/dbus/machine-id; fi
+for f in /etc/shadow /etc/shadow-; do
+  if [ -f "$f" ]; then sed -i -E 's/^([^:]*:[^:]*:)[0-9]+:/\1${Math.floor(SOURCE_DATE / 86400)}:/' "$f"; fi
+done
+: > /var/log/dpkg.log
+: > /var/log/alternatives.log
+rm -f /var/cache/ldconfig/aux-cache`;
 /** The image's file system: LZ4HC clusters (what crosses the network to the page, decompressed in the kernel). */
-const MKFS_EROFS = ["--quiet", "-zlz4hc,12", "-C65536", "-L", "kwroot", "-T", "1765411006"];
+const MKFS_EROFS = ["--quiet", "-zlz4hc,12", "-C65536", "-L", "kwroot", "-T", String(SOURCE_DATE)];
 
 async function ensureImage(arch: Arch, progress: (m: string) => void): Promise<{ name: string; id: string; image: string; upper: string }> {
   const stock = await stockDistro(arch);
   const debs = debsDir(arch);
-  const key = keyOf(arch, stock.image, (await stat(stock.image)).mtimeMs, IMAGE_FORMAT, BASE_SETUP, BASE_FILES, debs, PACK_SCRIPT, MKFS_EROFS);
+  const key = keyOf(arch, stock.image, (await stat(stock.image)).mtimeMs, IMAGE_FORMAT, BASE_SETUP, BASE_FILES, debs, REPRODUCIBLE(""), PACK_SCRIPT, MKFS_EROFS);
   const image = join(cacheDir(), `image-${arch}-${key}.erofs`);
   // Its id (/usr/lib/kw-image): what a report names it by.
   const id = `${IMAGE_NAME}-${arch}-${key}`;
@@ -132,7 +153,7 @@ async function ensureImage(arch: Arch, progress: (m: string) => void): Promise<{
     await vm.mount("/run/unpipe-base", BASE_FILES, { readOnly: true });
     await vm.mount(DEBS_DIR, debsTree(debs), { readOnly: true });
     const marks = `printf '%s\\n' ${IMAGE_NAME} > /usr/lib/kw-distro\nprintf '%s\\n' ${id} > /usr/lib/kw-image`;
-    const r = await root(vm, `${BASE_SETUP}\n${marks}\nsync`);
+    const r = await root(vm, `${BASE_SETUP}\n${marks}\n${REPRODUCIBLE(createHash("sha256").update(id).digest("hex").slice(0, 32))}\nsync`);
     if (r.exitCode !== 0) throw new Error(`base setup failed:\n${r.stdout}${r.stderr}`);
     const packed = await vm.exec("sh", ["-c", PACK_SCRIPT], { user: "root", encoding: "buffer", maxBuffer: 1 << 30, timeout: 600_000 });
     if (packed.exitCode !== 0) throw new Error(`packing the image failed:\n${new TextDecoder().decode(packed.stderr)}`);

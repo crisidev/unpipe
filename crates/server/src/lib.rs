@@ -29,7 +29,6 @@ use tower_http::set_header::SetResponseHeaderLayer;
 
 use reports::Reports;
 
-pub mod sparse;
 use unpipe_wisp::policy::{Cidr, Policy, Resolver};
 use unpipe_wisp::{Limits, Wisp};
 
@@ -153,15 +152,54 @@ async fn shared(State(app): State<Arc<App>>, Path(id): Path<String>) -> Response
     app.reports.get(&id).await
 }
 
+/// A validator for the files that keep their name across builds (the page,
+/// machines.json). ServeDir's is the file's mtime and size, but in the Nix
+/// store every mtime is 1970: a new build's file of the same size passed for
+/// the old one, and the browser kept the old machines.json (a 304) and asked
+/// for machines the new build does not have. This one also names the
+/// directory served, another store path in every build (`root`); the server
+/// answers If-None-Match itself, and sends no Last-Modified.
+async fn revalidated(root: &str, mut req: Request, next: Next) -> Response {
+    let asked = req.headers_mut().remove(header::IF_NONE_MATCH);
+    req.headers_mut().remove(header::IF_MODIFIED_SINCE);
+    let path = req.uri().path().to_owned();
+    let mut res = next.run(req).await;
+    res.headers_mut().remove(header::LAST_MODIFIED);
+    if res.status() != StatusCode::OK {
+        res.headers_mut().remove(header::ETAG);
+        return res;
+    }
+    let mut d = Sha256::new();
+    let h = res.headers();
+    for part in [root.as_bytes(), path.as_bytes()].into_iter().chain([header::ETAG, header::CONTENT_LENGTH, header::CONTENT_ENCODING].iter().map(|n| h.get(n).map_or(&b""[..], |v| v.as_bytes()))) {
+        d.update(part);
+        d.update([0]);
+    }
+    let tag = format!("\"{}\"", &hex::encode(d.finalize())[..32]);
+    let Ok(value) = HeaderValue::from_str(&tag) else { return res };
+    let fresh = asked.as_ref().and_then(|v| v.to_str().ok()).is_some_and(|v| v.split(',').any(|t| t.trim().trim_start_matches("W/") == tag));
+    if fresh {
+        return (StatusCode::NOT_MODIFIED, [(header::ETAG, value)]).into_response();
+    }
+    res.headers_mut().insert(header::ETAG, value);
+    res
+}
+
+/// What `revalidated` names a served directory by: where it really is (a
+/// `result` link resolves to its store path).
+fn root_of(dir: &std::path::Path) -> Arc<str> {
+    std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_owned()).to_string_lossy().into()
+}
+
 /// The machine files are named by what they hold (the kernel by its hash, a
 /// machine's folder by its files' hashes, packages/web/build.ts): cached for
 /// good, and the path is their ETag. Chrome caches range responses (the disks'
 /// blocks) only under a strong validator, and a fresh Last-Modified is not one.
 /// machines.json, which names the current ones, is always asked again.
-async fn files_cache(req: Request, next: Next) -> Response {
+async fn files_cache(State(root): State<Arc<str>>, req: Request, next: Next) -> Response {
     let path = req.uri().path().to_owned();
     let index = path.ends_with("/machines.json") || path == "machines.json";
-    let mut res = next.run(req).await;
+    let mut res = if index { revalidated(&root, req, next).await } else { next.run(req).await };
     if res.status().is_success() || res.status() == StatusCode::NOT_MODIFIED {
         let v = if index { "no-cache" } else { "public, max-age=31536000, immutable" };
         res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static(v));
@@ -178,9 +216,9 @@ async fn files_cache(req: Request, next: Next) -> Response {
 }
 
 /// The page and the SDK keep their names across builds: always asked again
-/// (a 304 when unchanged).
-async fn site_cache(req: Request, next: Next) -> Response {
-    let mut res = next.run(req).await;
+/// (a 304 when unchanged, `revalidated`).
+async fn site_cache(State(root): State<Arc<str>>, req: Request, next: Next) -> Response {
+    let mut res = revalidated(&root, req, next).await;
     res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
     res
 }
@@ -237,19 +275,23 @@ pub fn router(cfg: Config) -> Router {
         router = router.route("/wisp/", get(wisp_ws)).route("/api/dns", get(dns)).route("/api/probe", get(probe));
     }
     if cfg.site {
+        let site_root = root_of(&cfg.site_dir);
+        let files_root = root_of(&cfg.files_dir);
         router = router
             .route("/api/config", get(config))
             .route("/api/reports", post(share).layer(DefaultBodyLimit::max(reports::MAX_SHARE)))
             .route("/api/reports/{id}", get(shared))
-            .route_service("/r/{id}", ServeFile::new(cfg.site_dir.join("shared.html")))
+            .route_service(
+                "/r/{id}",
+                Router::new().fallback_service(ServeFile::new(cfg.site_dir.join("shared.html"))).layer(middleware::from_fn_with_state(site_root.clone(), site_cache)),
+            )
             .nest_service(
                 "/files",
                 Router::new()
                     .fallback_service(ServeDir::new(&cfg.files_dir).precompressed_gzip())
-                    .layer(middleware::from_fn_with_state(Arc::new(cfg.files_dir), sparse::serve))
-                    .layer(middleware::from_fn(files_cache)),
+                    .layer(middleware::from_fn_with_state(files_root, files_cache)),
             )
-            .fallback_service(Router::new().fallback_service(ServeDir::new(cfg.site_dir).append_index_html_on_directories(true)).layer(middleware::from_fn(site_cache)));
+            .fallback_service(Router::new().fallback_service(ServeDir::new(cfg.site_dir).append_index_html_on_directories(true)).layer(middleware::from_fn_with_state(site_root, site_cache)));
     }
     hardened(router.with_state(app))
 }

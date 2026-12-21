@@ -3,7 +3,7 @@
 // (main.ts) and a shared report (shared.ts), whose JSON a stranger wrote.
 // Everything the machine chose (paths, argv, host names, output) goes in as
 // text, through esc() (text.ts): never as HTML.
-import type { Report } from "../../core/src/report.ts";
+import { DISK_UNREADABLE, type Report } from "../../core/src/report.ts";
 import { esc, factsLine, NETWORK, outputWindow, plural, programCount, reportNames, runStatus, seconds, short, splitLines } from "./text.ts";
 
 const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string | null, text?: string) => {
@@ -84,7 +84,10 @@ export function renderReportView(root: HTMLElement, rep: Report, opts: ReportVie
   root.append(verdict);
   if (!r.integrity.complete) {
     const p = h("section", "panel red");
-    p.append(h("h2", null, "The recording is incomplete."), h("p", null, "Treat this report as a lower bound."), lines(list(r.integrity.problems), (x) => h("li", null, esc(x)), 6));
+    const broken = list(r.integrity.problems).some((x) => typeof x === "string" && x.startsWith(DISK_UNREADABLE));
+    if (broken) p.append(h("h2", null, "The machine broke during the run."), h("p", null, "Its disk stopped reading, so what failed after that may be unpipe's failure, not the script's. Run it again."));
+    else p.append(h("h2", null, "The recording is incomplete."), h("p", null, "Treat this report as a lower bound."));
+    p.append(lines(list(r.integrity.problems), (x) => h("li", null, esc(x)), 6));
     root.append(p);
   }
 

@@ -1,9 +1,12 @@
 // The saved machines the server holds (packages/web/build.ts writes them under
-// /files/), as engine.ts Machines: the kernel, snapshot and baseline fetched
-// whole and kept in Cache Storage (their URLs name what they hold, so a kept
-// copy is never stale), the disks read lazily over HTTP (the browser's cache
-// keeps those blocks: the server marks them immutable).
-import { loadKernelModule, openHttpDisk } from "unkernel";
+// /files/), as engine.ts Machines: the kernel, and the machine's snapshot,
+// disk and baseline fetched whole and kept in Cache Storage (their URLs name
+// what they hold, so a kept copy is never stale). Only the distro, the same
+// for every machine of an architecture, is read lazily over HTTP (the
+// browser's cache keeps those blocks: the server marks them immutable), and
+// the build makes it the same bytes every time: a deploy replaces the saved
+// machines but not what a run that is going on still reads.
+import { CowDisk, decodeKwsparse, loadKernelModule, SparseBase } from "unkernel";
 import type { Arch, Machine } from "../../core/src/engine.ts";
 import { fromTagged } from "../../core/src/tagged.ts";
 
@@ -12,6 +15,8 @@ export interface SavedMachine {
   key: string;
   path: string;
   snapBytes: number;
+  /** Its disk's kwsparse, unpacked. */
+  diskBytes: number;
 }
 
 export interface MachineIndex {
@@ -70,25 +75,30 @@ export async function forgetOld(index: MachineIndex): Promise<void> {
   if (!cache) return;
   const abs = (p: string) => new URL(p, location.href).href;
   const saved = Object.values(index.machines).flatMap((a) => (a ? Object.values(a.memory) : []));
-  const want = new Set([abs(index.kernel), ...saved.flatMap((m) => [abs(`${m.path}machine.snap`), abs(`${m.path}machine.state`)])]);
+  const want = new Set([abs(index.kernel), ...saved.flatMap((m) => MACHINE_FILES.map((f) => abs(`${m.path}${f}`)))]);
   for (const req of await cache.keys()) if (!want.has(req.url)) await cache.delete(req);
 }
 
-/** What this browser already keeps of a machine: its own files (snapshot, baseline) and the kernel all machines share. */
+/** A saved machine's own files, fetched whole and kept. */
+const MACHINE_FILES = ["machine.snap", "machine.disk", "machine.state"] as const;
+
+/** What this browser already keeps of a machine: its own files (snapshot, disk, baseline) and the kernel all machines share. */
 export async function isKept(index: MachineIndex, arch: Arch, mib?: number): Promise<{ machine: boolean; kernel: boolean }> {
   const m = savedMachine(index, arch, mib)?.m;
   const cache = await store();
   if (!m || !cache) return { machine: false, kernel: false };
   const abs = (p: string) => new URL(p, location.href).href;
   const has = async (u: string) => !!(await cache.match(abs(u)).catch(() => undefined));
-  return { machine: (await has(`${m.path}machine.snap`)) && (await has(`${m.path}machine.state`)), kernel: await has(index.kernel) };
+  const own = await Promise.all(MACHINE_FILES.map((f) => has(`${m.path}${f}`)));
+  return { machine: own.every(Boolean), kernel: await has(index.kernel) };
 }
 
 /**
  * About what a machine's first run downloads, in bytes as they travel: its
- * snapshot (which packs to about a seventh) and, unless kept, the kernel.
+ * snapshot and disk (which pack to about a seventh) and, unless kept, the
+ * kernel.
  */
-export const downloadEstimate = (m: SavedMachine, kernelKept: boolean): number => m.snapBytes / 7 + (kernelKept ? 0 : 5e6);
+export const downloadEstimate = (m: SavedMachine, kernelKept: boolean): number => (m.snapBytes + (m.diskBytes ?? 0)) / 7 + (kernelKept ? 0 : 5e6);
 
 /**
  * The kernel, fetched and compiled once per page: both machines of a run
@@ -135,7 +145,7 @@ async function bytes(url: string, onProgress?: (got: number, wire: number) => vo
   return { b: out, wire: length > 0 ? length : got };
 }
 
-/** Range requests of 64 KiB (the SDK's default is 256): a run reads small pieces all over the image. */
+/** The distro's range requests: 64 KiB (the SDK's default is 256), as a run reads small pieces all over it. */
 const CHUNK = 65536;
 const gunzipText = (b: Uint8Array) => new Response(new Blob([b as BlobPart]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
 
@@ -159,10 +169,11 @@ export async function loadMachine(index: MachineIndex, arch: Arch, mib: number |
   const files = Promise.all([
     k.file,
     kept(abs(`${m.path}machine.snap`), (got, wire) => on.progress?.(wire ? (wire * Math.min(got, m.snapBytes)) / m.snapBytes : got, wire)),
+    kept(abs(`${m.path}machine.disk`)),
     kept(abs(`${m.path}machine.state`)),
   ]);
-  const [kernelFile, snapFile, stateFile] = await files;
-  const fetchedFiles = [kernelFile, snapFile, stateFile].filter((f) => f.wire !== undefined);
+  const [kernelFile, snapFile, diskFile, stateFile] = await files;
+  const fetchedFiles = [kernelFile, snapFile, diskFile, stateFile].filter((f) => f.wire !== undefined);
   on.fetched?.({ cached: fetchedFiles.length === 0, bytes: fetchedFiles.reduce((n, f) => n + (f.wire ?? 0), 0) });
   // A later run on this page finds the kernel here: not a download again.
   k.file = Promise.resolve({});
@@ -179,7 +190,8 @@ export async function loadMachine(index: MachineIndex, arch: Arch, mib: number |
     memoryMiB: s.mib,
     snap,
     diskState: state.diskState,
-    openDisk: () => openHttpDisk(abs(`${m.path}machine.img`), { persist: false, chunkSize: CHUNK }),
+    // In memory: its blocks, and the run's writes over them.
+    openDisk: () => new CowDisk(SparseBase.fromKwsparse(decodeKwsparse(diskFile.b))).open(),
     before: state.before,
     hashes: state.hashes,
     kBefore: state.kBefore,

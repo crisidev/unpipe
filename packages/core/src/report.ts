@@ -34,6 +34,13 @@ export interface ProcessReport {
   exit?: string;
 }
 
+/**
+ * How an integrity problem begins when the machine's own disk failed (a
+ * piece of it the server no longer had): what the script did after that may
+ * be unpipe's failure, not the script's.
+ */
+export const DISK_UNREADABLE = "the machine's disk could not be read";
+
 export interface Report {
   unpipe: string;
   schema: number;
