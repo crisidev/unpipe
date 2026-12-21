@@ -38,10 +38,13 @@
       "sh",
       "-s",
       "--"
-     ]
+     ],
+     "at": 21
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "start": 0,
+   "end": 1183
   },
   {
    "pid": 248,
@@ -60,10 +63,14 @@
       "--resolve",
       "github.com:443:203.0.113.7",
       "https://github.com/"
-     ]
+     ],
+     "at": 27
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 27,
+   "end": 1160
   },
   {
    "pid": 250,
@@ -75,10 +82,14 @@
      "argv": [
       "touch",
       "/home/user/innocent\nU\tf\t644\t0\t0\t1000\tfake"
-     ]
+     ],
+     "at": 1162
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 1162,
+   "end": 1175
   },
   {
    "pid": 252,
@@ -90,10 +101,14 @@
      "argv": [
       "touch",
       "/home/user/x\u001b[2K\u001b[1Gnothing to see here"
-     ]
+     ],
+     "at": 1176
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 1176,
+   "end": 1182
   }
  ],
  "files": {
@@ -107,7 +122,8 @@
     "size": 0,
     "uid": 1000,
     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "by": "touch (pid 250)"
+    "by": "touch (pid 250)",
+    "at": 1175
    },
    {
     "path": "/home/user/x\u001b[2K\u001b[1Gnothing to see here",
@@ -118,7 +134,8 @@
     "size": 0,
     "uid": 1000,
     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "by": "touch (pid 252)"
+    "by": "touch (pid 252)",
+    "at": 1182
    }
   ],
   "modified": [],
@@ -136,7 +153,9 @@
     "name": "github.com",
     "protocol": "tls",
     "verdict": "allowed",
-    "mismatch": true
+    "mismatch": true,
+    "pid": 248,
+    "at": 153
    }
   ]
  },

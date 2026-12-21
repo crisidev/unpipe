@@ -106,7 +106,14 @@ interface Fields {
   [tag: number]: Uint8Array[];
 }
 
-const dec = new TextDecoder();
+const decoder = new TextDecoder();
+/**
+ * A view's text. With more than one CPU the kernel's memory is a
+ * SharedArrayBuffer, and browsers' TextDecoder refuses views of one (Node's
+ * does not): those are copied first.
+ */
+export const unshared = (b: Uint8Array): Uint8Array => (b.buffer instanceof ArrayBuffer ? b : b.slice());
+const dec = { decode: (b: Uint8Array) => decoder.decode(unshared(b)) };
 const str = (b?: Uint8Array) => (b ? dec.decode(b) : undefined);
 
 /**
@@ -408,7 +415,8 @@ export class KernelTrace {
     const hflags = dv.getUint8(at + H_FLAGS);
     if (hflags & FLAG_TRUNC) this.truncated++;
     const p = this.#proc(tid, dv.getBigUint64(at + H_START, true));
-    p.uid ??= dv.getUint32(at + H_UID, true);
+    const uid = dv.getUint32(at + H_UID, true);
+    p.uid ??= uid;
     if (tid !== tgid) p.thread = true;
     const nr = type === TYPE_SYSCALL ? dv.getUint32(at + S_NR, true) : -1;
     // An exec the kernel saw with no exec syscall after it: the kernel
@@ -519,7 +527,7 @@ export class KernelTrace {
         const isa = this.#pending.get(p.key)?.isa;
         this.#pending.delete(p.key);
         const argv = (str(f1(F.ARGV)) ?? "").split("\0");
-        p.execs.push({ path: str(f1(F.EXE)) ?? path ?? "?", argv, t, isa });
+        p.execs.push({ path: str(f1(F.EXE)) ?? path ?? "?", argv, t, isa, uid });
         p.cgroup = str(f1(F.CGROUP)) ?? p.cgroup;
         // A thread that is not the leader takes over the leader's pid and
         // start time when it execs (the kernel records the exec under them),

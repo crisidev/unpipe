@@ -34,7 +34,8 @@
        "-c",
        "while :; do :; done"
       ],
-      "isa": "x86-64"
+      "isa": "x86-64",
+      "at": 42
      },
      {
       "exe": "/usr/bin/dash",
@@ -43,9 +44,12 @@
        "-c",
        "while :; do :; done"
       ],
-      "isa": "x86-64"
+      "isa": "x86-64",
+      "at": 54
      }
-    ]
+    ],
+    "parent": 0,
+    "start": 40
    }
   ],
   "integrity": {
@@ -66,10 +70,13 @@
       "-s",
       "--"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 35
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "start": 0,
+   "end": 46
   },
   {
    "pid": 245,
@@ -84,7 +91,8 @@
       "-c",
       "while :; do :; done"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 42
     },
     {
      "exe": "/usr/bin/dash",
@@ -93,9 +101,12 @@
       "-c",
       "while :; do :; done"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 54
     }
-   ]
+   ],
+   "parent": 0,
+   "start": 40
   }
  ],
  "files": {

@@ -39,10 +39,13 @@
       "-s",
       "--"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 33
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "start": 0,
+   "end": 529
   },
   {
    "pid": 248,
@@ -56,10 +59,14 @@
       "tee",
       "/usr/local/sbin/h"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 41
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 40,
+   "end": 252
   },
   {
    "pid": 249,
@@ -73,10 +80,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 167
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 166,
+   "end": 179
   },
   {
    "pid": 250,
@@ -89,10 +100,14 @@
       "tee",
       "/usr/local/sbin/h"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 216
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 215,
+   "end": 242
   },
   {
    "pid": 251,
@@ -107,10 +122,14 @@
       "755",
       "/usr/local/sbin/h"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 253
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 253,
+   "end": 393
   },
   {
    "pid": 252,
@@ -124,10 +143,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 340
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 4,
+   "start": 339,
+   "end": 349
   },
   {
    "pid": 253,
@@ -141,10 +164,14 @@
       "755",
       "/usr/local/sbin/h"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 371
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 4,
+   "start": 370,
+   "end": 384
   },
   {
    "pid": 255,
@@ -158,10 +185,14 @@
       "tee",
       "/proc/sys/kernel/core_pattern"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 395
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 393,
+   "end": 512
   },
   {
    "pid": 256,
@@ -175,10 +206,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 467
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 7,
+   "start": 467,
+   "end": 475
   },
   {
    "pid": 257,
@@ -191,10 +226,14 @@
       "tee",
       "/proc/sys/kernel/core_pattern"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 493
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 7,
+   "start": 490,
+   "end": 505
   },
   {
    "pid": 258,
@@ -208,10 +247,14 @@
       "-c",
       "ulimit -c unlimited; kill -SEGV $$"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 512
     }
    ],
-   "exit": "killed by SIGSEGV"
+   "exit": "killed by SIGSEGV",
+   "parent": 0,
+   "start": 512,
+   "end": 528
   },
   {
    "pid": 259,
@@ -222,10 +265,12 @@
      "argv": [
       "/usr/bin/dash"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 516
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "end": 529
   },
   {
    "pid": 260,
@@ -239,10 +284,14 @@
       "-p",
       "/etc/cron.d"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 520
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 11,
+   "start": 520,
+   "end": 526
   }
  ],
  "files": {
@@ -255,7 +304,8 @@
     "mode": "755",
     "size": 4096,
     "uid": 0,
-    "by": "mkdir (pid 260)"
+    "by": "mkdir (pid 260)",
+    "at": 526
    },
    {
     "path": "/etc/cron.d/hidden",
@@ -266,7 +316,8 @@
     "size": 22,
     "uid": 0,
     "sha256": "4bbc7a4b02d6ec098bd684cbe31b9de3a9e718986fed765d6099e529b5d3a818",
-    "by": "dash (pid 259)"
+    "by": "dash (pid 259)",
+    "at": 527
    },
    {
     "path": "/usr/local/sbin/h",
@@ -277,7 +328,8 @@
     "size": 81,
     "uid": 0,
     "sha256": "500de1f4ec71f1cebcb1f943b7fc2ebf463c39e235c46db85b70ff85e2e54627",
-    "by": "tee (pid 250)"
+    "by": "tee (pid 250)",
+    "at": 228
    }
   ],
   "modified": [],

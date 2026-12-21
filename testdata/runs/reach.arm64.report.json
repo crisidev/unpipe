@@ -38,10 +38,13 @@
       "sh",
       "-s",
       "--"
-     ]
+     ],
+     "at": 20
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "start": 0,
+   "end": 1882
   },
   {
    "pid": 248,
@@ -58,10 +61,14 @@
       "--max-time",
       "5",
       "http://10.255.255.1/"
-     ]
+     ],
+     "at": 27
     }
    ],
-   "exit": "exit 56"
+   "exit": "exit 56",
+   "parent": 0,
+   "start": 26,
+   "end": 194
   },
   {
    "pid": 249,
@@ -78,10 +85,14 @@
       "--max-time",
       "5",
       "http://169.254.169.254/latest/meta-data/"
-     ]
+     ],
+     "at": 196
     }
    ],
-   "exit": "exit 56"
+   "exit": "exit 56",
+   "parent": 0,
+   "start": 196,
+   "end": 288
   },
   {
    "pid": 250,
@@ -98,10 +109,14 @@
       "--max-time",
       "5",
       "http://10.255.255.1.nip.io/"
-     ]
+     ],
+     "at": 289
     }
    ],
-   "exit": "exit 56"
+   "exit": "exit 56",
+   "parent": 0,
+   "start": 288,
+   "end": 571
   },
   {
    "pid": 252,
@@ -120,10 +135,14 @@
       "--resolve",
       "127.0.0.1.nip.io:443:1.1.1.1",
       "https://127.0.0.1.nip.io/"
-     ]
+     ],
+     "at": 572
     }
    ],
-   "exit": "exit 35"
+   "exit": "exit 35",
+   "parent": 0,
+   "start": 572,
+   "end": 1128
   },
   {
    "pid": 253,
@@ -140,10 +159,14 @@
       "--max-time",
       "5",
       "telnet://smtp.gmail.com:25"
-     ]
+     ],
+     "at": 1129
     }
    ],
-   "exit": "exit 7"
+   "exit": "exit 7",
+   "parent": 0,
+   "start": 1129,
+   "end": 1204
   },
   {
    "pid": 255,
@@ -160,10 +183,14 @@
       "--max-time",
       "5",
       "https://example.com/"
-     ]
+     ],
+     "at": 1205
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 1205,
+   "end": 1880
   }
  ],
  "files": {
@@ -201,7 +228,11 @@
     "port": 80,
     "protocol": "http",
     "verdict": "refused",
-    "reason": "private address"
+    "reason": "private address",
+    "pids": [
+     248,
+     250
+    ]
    },
    {
     "transport": "tcp",
@@ -209,7 +240,9 @@
     "port": 80,
     "protocol": "http",
     "verdict": "refused",
-    "reason": "private address"
+    "reason": "private address",
+    "pid": 249,
+    "at": 279
    },
    {
     "transport": "tcp",
@@ -220,7 +253,11 @@
     "name": "10.255.255.1.nip.io",
     "protocol": "http",
     "verdict": "refused",
-    "reason": "private address"
+    "reason": "private address",
+    "pids": [
+     248,
+     250
+    ]
    },
    {
     "transport": "tcp",
@@ -231,7 +268,9 @@
     "protocol": "tls",
     "verdict": "refused",
     "reason": "private address",
-    "mismatch": true
+    "mismatch": true,
+    "pid": 252,
+    "at": 619
    },
    {
     "transport": "tcp",
@@ -239,7 +278,9 @@
     "port": 25,
     "dnsName": "smtp.gmail.com",
     "verdict": "refused",
-    "reason": "smtp"
+    "reason": "smtp",
+    "pid": 253,
+    "at": 1198
    },
    {
     "transport": "tcp",
@@ -248,7 +289,11 @@
     "dnsName": "example.com",
     "name": "example.com",
     "protocol": "tls",
-    "verdict": "allowed"
+    "verdict": "allowed",
+    "pids": [
+     256,
+     255
+    ]
    }
   ]
  },

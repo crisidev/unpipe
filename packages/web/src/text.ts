@@ -88,13 +88,18 @@ export const settingsSummary = (s: Settings): string => `${s.arch} · ${s.cpus} 
 
 /**
  * What the first run with the chosen machine downloads, or that it is kept.
- * bytes: what is still to fetch, as it travels (compressed).
+ * bytes: what is still to fetch, as it travels (compressed). boots: no
+ * machine has these CPUs and memory yet, so the first run boots one here.
  */
-export function downloadNote(o: { cached: boolean; bytes: number; memoryMiB: number; isDefault: boolean }): string {
+export function downloadNote(o: { cached: boolean; bytes: number; boots: boolean }): string {
   if (o.cached) return "machine cached";
   const mb = Math.max(1, Math.round(o.bytes / 1e6));
-  return o.isDefault ? `first run downloads ~${mb} MB` : `first run with ${gib(o.memoryMiB)} downloads ~${mb} MB`;
+  return o.boots ? `first run boots this machine here (once) and downloads ~${mb} MB` : `first run downloads ~${mb} MB`;
 }
+
+/** The step of a first run with CPUs and memory no saved machine has. */
+export const bootingLine = (cpus: number, memoryMiB: number): string => `Booting a machine with ${cpus} CPU and ${gib(memoryMiB)} (once in this browser)`;
+export const bootedLine = (cpus: number, memoryMiB: number): string => `Booted a machine with ${cpus} CPU and ${gib(memoryMiB)}, kept for next time`;
 
 // ---- the running terminal ----
 

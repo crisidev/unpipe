@@ -39,10 +39,13 @@
       "-s",
       "--"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 33
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "start": 0,
+   "end": 2252
   },
   {
    "pid": 247,
@@ -57,10 +60,14 @@
       "-p",
       "/mnt/p"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 39
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 39,
+   "end": 246
   },
   {
    "pid": 248,
@@ -74,10 +81,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 163
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 162,
+   "end": 173
   },
   {
    "pid": 249,
@@ -91,10 +102,14 @@
       "-p",
       "/mnt/p"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 205
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 203,
+   "end": 236
   },
   {
    "pid": 250,
@@ -111,10 +126,14 @@
       "proc",
       "/mnt/p"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 247
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 247,
+   "end": 410
   },
   {
    "pid": 251,
@@ -128,10 +147,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 334
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 4,
+   "start": 333,
+   "end": 343
   },
   {
    "pid": 252,
@@ -147,10 +170,14 @@
       "proc",
       "/mnt/p"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 369
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 4,
+   "start": 362,
+   "end": 390
   },
   {
    "pid": 254,
@@ -164,10 +191,14 @@
       "tee",
       "/run/h"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 412
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 411,
+   "end": 608
   },
   {
    "pid": 255,
@@ -181,10 +212,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 559
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 7,
+   "start": 558,
+   "end": 566
   },
   {
    "pid": 256,
@@ -197,10 +232,14 @@
       "tee",
       "/run/h"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 586
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 7,
+   "start": 585,
+   "end": 601
   },
   {
    "pid": 257,
@@ -215,10 +254,14 @@
       "755",
       "/run/h"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 609
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 608,
+   "end": 729
   },
   {
    "pid": 258,
@@ -232,10 +275,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 679
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 10,
+   "start": 678,
+   "end": 688
   },
   {
    "pid": 259,
@@ -249,10 +296,14 @@
       "755",
       "/run/h"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 715
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 10,
+   "start": 714,
+   "end": 723
   },
   {
    "pid": 261,
@@ -266,10 +317,14 @@
       "tee",
       "/mnt/p/sys/kernel/core_pattern"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 737
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 736,
+   "end": 837
   },
   {
    "pid": 262,
@@ -283,10 +338,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 797
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 13,
+   "start": 796,
+   "end": 803
   },
   {
    "pid": 263,
@@ -299,10 +358,14 @@
       "tee",
       "/mnt/p/sys/kernel/core_pattern"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 818
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 13,
+   "start": 817,
+   "end": 830
   },
   {
    "pid": 264,
@@ -316,10 +379,14 @@
       "-c",
       "ulimit -c unlimited; kill -SEGV $$"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 837
     }
    ],
-   "exit": "killed by SIGSEGV"
+   "exit": "killed by SIGSEGV",
+   "parent": 0,
+   "start": 837,
+   "end": 846
   },
   {
    "pid": 265,
@@ -330,10 +397,12 @@
      "argv": [
       "/usr/bin/dash"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 841
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "end": 846
   },
   {
    "pid": 266,
@@ -346,10 +415,14 @@
       "sleep",
       "1"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 847
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 847,
+   "end": 1856
   },
   {
    "pid": 267,
@@ -364,10 +437,14 @@
       "755",
       "/usr/local/bin/tool"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 1858
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 1858,
+   "end": 1914
   },
   {
    "pid": 268,
@@ -381,10 +458,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 1891
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 19,
+   "start": 1890,
+   "end": 1894
   },
   {
    "pid": 269,
@@ -398,10 +479,14 @@
       "755",
       "/usr/local/bin/tool"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 1903
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 19,
+   "start": 1903,
+   "end": 1910
   },
   {
    "pid": 270,
@@ -416,10 +501,14 @@
       "-p",
       "/mnt/stash"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 1915
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 1915,
+   "end": 1986
   },
   {
    "pid": 271,
@@ -433,10 +522,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 1955
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 22,
+   "start": 1955,
+   "end": 1960
   },
   {
    "pid": 272,
@@ -450,10 +543,14 @@
       "-p",
       "/mnt/stash"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 1972
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 22,
+   "start": 1971,
+   "end": 1981
   },
   {
    "pid": 273,
@@ -470,10 +567,14 @@
       "tmpfs",
       "/mnt/stash"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 1986
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 1986,
+   "end": 2060
   },
   {
    "pid": 274,
@@ -487,10 +588,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2020
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 25,
+   "start": 2020,
+   "end": 2024
   },
   {
    "pid": 275,
@@ -506,10 +611,14 @@
       "tmpfs",
       "/mnt/stash"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2033
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 25,
+   "start": 2033,
+   "end": 2057
   },
   {
    "pid": 277,
@@ -523,10 +632,14 @@
       "tee",
       "/mnt/stash/x"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2061
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 2061,
+   "end": 2165
   },
   {
    "pid": 278,
@@ -540,10 +653,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2136
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 28,
+   "start": 2135,
+   "end": 2142
   },
   {
    "pid": 279,
@@ -556,10 +673,14 @@
       "tee",
       "/mnt/stash/x"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2156
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 28,
+   "start": 2151,
+   "end": 2162
   },
   {
    "pid": 281,
@@ -573,10 +694,14 @@
       "tee",
       "/run/stash"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2166
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 2166,
+   "end": 2251
   },
   {
    "pid": 282,
@@ -590,10 +715,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2212
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 31,
+   "start": 2212,
+   "end": 2221
   },
   {
    "pid": 283,
@@ -606,10 +735,14 @@
       "tee",
       "/run/stash"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2236
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 31,
+   "start": 2235,
+   "end": 2242
   }
  ],
  "files": {
@@ -622,7 +755,8 @@
     "mode": "755",
     "size": 4096,
     "uid": 0,
-    "by": "mkdir (pid 249)"
+    "by": "mkdir (pid 249)",
+    "at": 226
    },
    {
     "path": "/mnt/stash",
@@ -632,7 +766,8 @@
     "mode": "755",
     "size": 4096,
     "uid": 0,
-    "by": "mkdir (pid 272)"
+    "by": "mkdir (pid 272)",
+    "at": 1980
    },
    {
     "path": "/run/h",
@@ -642,7 +777,8 @@
     "mode": "755",
     "size": 43,
     "uid": 0,
-    "by": "tee (pid 256)"
+    "by": "tee (pid 256)",
+    "at": 599
    },
    {
     "path": "/run/stash",
@@ -652,7 +788,8 @@
     "mode": "644",
     "size": 8,
     "uid": 0,
-    "by": "tee (pid 283)"
+    "by": "tee (pid 283)",
+    "at": 2241
    },
    {
     "path": "/usr/local/bin/tool",
@@ -663,7 +800,8 @@
     "size": 6,
     "uid": 0,
     "sha256": "33bff9108736f23280e9cd50cb1472e3a5b4403ed3f2da1fe67b8487a4fb75c6",
-    "by": "dash (pid 265)"
+    "by": "dash (pid 265)",
+    "at": 844
    }
   ],
   "modified": [],

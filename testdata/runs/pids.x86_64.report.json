@@ -39,10 +39,13 @@
       "-s",
       "--"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 32
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "start": 0,
+   "end": 537
   },
   {
    "pid": 247,
@@ -57,10 +60,14 @@
       "-e",
       "\n\tmy $pid = fork() // die \"fork: $!\";\n\tif ($pid == 0) { exec \"/usr/bin/true\" or die }\n\twaitpid($pid, 0);\n\tmy $tid = pack(\"l\", $pid);\n\tmy $args = pack(\"Q10\", 0, 0, 0, 0, 17, 0, 0, 0, unpack(\"J\", pack(\"p\", $tid)), 1);\n\tmy $c = syscall(435, $args, 80);\n\tdie \"clone3: $!\" if $c < 0;\n\tif ($c == 0) {\n\t\topen(my $f, \">\", \"/etc/unpipe-reuse\") or die; print $f \"x\\n\"; close $f;\n\t\texit 0;\n\t}\n\tprint \"pid $pid taken again: \", ($c == $pid ? \"yes\" : \"no ($c)\"), \"\\n\";\n\twaitpid($c, 0);\n"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 40
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 39,
+   "end": 326
   },
   {
    "pid": 248,
@@ -74,10 +81,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 176
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 175,
+   "end": 187
   },
   {
    "pid": 249,
@@ -91,10 +102,14 @@
       "-e",
       "\n\tmy $pid = fork() // die \"fork: $!\";\n\tif ($pid == 0) { exec \"/usr/bin/true\" or die }\n\twaitpid($pid, 0);\n\tmy $tid = pack(\"l\", $pid);\n\tmy $args = pack(\"Q10\", 0, 0, 0, 0, 17, 0, 0, 0, unpack(\"J\", pack(\"p\", $tid)), 1);\n\tmy $c = syscall(435, $args, 80);\n\tdie \"clone3: $!\" if $c < 0;\n\tif ($c == 0) {\n\t\topen(my $f, \">\", \"/etc/unpipe-reuse\") or die; print $f \"x\\n\"; close $f;\n\t\texit 0;\n\t}\n\tprint \"pid $pid taken again: \", ($c == $pid ? \"yes\" : \"no ($c)\"), \"\\n\";\n\twaitpid($c, 0);\n"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 223
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 220,
+   "end": 313
   },
   {
    "pid": 250,
@@ -106,10 +121,14 @@
      "argv": [
       "/usr/bin/true"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 298
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 3,
+   "start": 296,
+   "end": 301
   },
   {
    "pid": 252,
@@ -122,10 +141,14 @@
       "base64",
       "-d"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 329
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 328,
+   "end": 349
   },
   {
    "pid": 253,
@@ -138,7 +161,8 @@
       "/bin/sh",
       "/usr/bin/gunzip"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 339
     },
     {
      "exe": "/usr/bin/gzip",
@@ -146,10 +170,14 @@
       "gzip",
       "-d"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 346
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 329,
+   "end": 353
   },
   {
    "pid": 254,
@@ -163,10 +191,14 @@
       "+x",
       "/tmp/thread-exec"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 354
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 353,
+   "end": 362
   },
   {
    "pid": 255,
@@ -181,7 +213,8 @@
       "-n",
       "/usr/bin/touch",
       "/etc/unpipe-thread-exec"
-     ]
+     ],
+     "at": 362
     },
     {
      "exe": "/usr/bin/sudo",
@@ -191,10 +224,14 @@
       "/usr/bin/touch",
       "/etc/unpipe-thread-exec"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 363
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 362,
+   "end": 520
   },
   {
    "pid": 257,
@@ -208,10 +245,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 459
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 8,
+   "start": 458,
+   "end": 470
   },
   {
    "pid": 258,
@@ -224,10 +265,14 @@
       "/usr/bin/touch",
       "/etc/unpipe-thread-exec"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 495
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 8,
+   "start": 494,
+   "end": 511
   },
   {
    "pid": 259,
@@ -242,10 +287,14 @@
       "/etc/unpipe-reuse",
       "/etc/unpipe-thread-exec"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 521
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 521,
+   "end": 536
   }
  ],
  "files": {
@@ -259,7 +308,8 @@
     "size": 2,
     "uid": 0,
     "sha256": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
-    "by": "perl (pid 250)"
+    "by": "perl (pid 250)",
+    "at": 303
    },
    {
     "path": "/etc/unpipe-thread-exec",
@@ -270,7 +320,8 @@
     "size": 0,
     "uid": 0,
     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "by": "touch (pid 258)"
+    "by": "touch (pid 258)",
+    "at": 509
    },
    {
     "path": "/tmp/thread-exec",
@@ -281,7 +332,8 @@
     "size": 864,
     "uid": 1000,
     "sha256": "5a11b3de50cfed8a49c0f40b975754640d5e33c7565d39e1674334bab893d555",
-    "by": "gzip (pid 253)"
+    "by": "gzip (pid 253)",
+    "at": 330
    }
   ],
   "modified": [],

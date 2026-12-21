@@ -34,7 +34,8 @@
        "-c",
        "sleep 300"
       ],
-      "isa": "x86-64"
+      "isa": "x86-64",
+      "at": 2424
      },
      {
       "exe": "/usr/bin/dash",
@@ -43,9 +44,12 @@
        "-c",
        "sleep 300"
       ],
-      "isa": "x86-64"
+      "isa": "x86-64",
+      "at": 2431
      }
-    ]
+    ],
+    "parent": 0,
+    "start": 2422
    },
    {
     "pid": 269,
@@ -58,9 +62,12 @@
        "sleep",
        "300"
       ],
-      "isa": "x86-64"
+      "isa": "x86-64",
+      "at": 2435
      }
-    ]
+    ],
+    "parent": 18,
+    "start": 2435
    }
   ],
   "integrity": {
@@ -81,10 +88,13 @@
       "-s",
       "--"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 22
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "start": 0,
+   "end": 2423
   },
   {
    "pid": 247,
@@ -100,10 +110,14 @@
       "/tmp/payload",
       "https://github.com/"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 27
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 27,
+   "end": 1491
   },
   {
    "pid": 249,
@@ -119,10 +133,14 @@
       "5",
       "https://telemetry.sketchy.example/ping"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 1492
     }
    ],
-   "exit": "exit 6"
+   "exit": "exit 6",
+   "parent": 0,
+   "start": 1492,
+   "end": 1674
   },
   {
    "pid": 251,
@@ -138,10 +156,14 @@
       "5",
       "http://203.0.113.7:8080/beacon"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 1675
     }
    ],
-   "exit": "exit 7"
+   "exit": "exit 7",
+   "parent": 0,
+   "start": 1675,
+   "end": 1783
   },
   {
    "pid": 252,
@@ -158,10 +180,14 @@
       "/bin/true",
       "/usr/local/bin/sketchy-helper"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 1784
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 1784,
+   "end": 1959
   },
   {
    "pid": 253,
@@ -175,10 +201,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 1886
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 4,
+   "start": 1885,
+   "end": 1896
   },
   {
    "pid": 254,
@@ -194,10 +224,14 @@
       "/bin/true",
       "/usr/local/bin/sketchy-helper"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 1930
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 4,
+   "start": 1928,
+   "end": 1949
   },
   {
    "pid": 255,
@@ -212,10 +246,14 @@
       "-p",
       "/etc/cron.d"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 1960
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 1960,
+   "end": 2117
   },
   {
    "pid": 256,
@@ -229,10 +267,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2056
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 7,
+   "start": 2055,
+   "end": 2067
   },
   {
    "pid": 257,
@@ -246,10 +288,14 @@
       "-p",
       "/etc/cron.d"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2091
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 7,
+   "start": 2086,
+   "end": 2107
   },
   {
    "pid": 259,
@@ -263,10 +309,14 @@
       "tee",
       "/etc/cron.d/sketchy"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2120
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 2119,
+   "end": 2280
   },
   {
    "pid": 260,
@@ -280,10 +330,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2216
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 10,
+   "start": 2215,
+   "end": 2226
   },
   {
    "pid": 261,
@@ -296,10 +350,14 @@
       "tee",
       "/etc/cron.d/sketchy"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2259
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 10,
+   "start": 2247,
+   "end": 2270
   },
   {
    "pid": 263,
@@ -312,10 +370,14 @@
       "base64",
       "-d"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2285
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 2284,
+   "end": 2292
   },
   {
    "pid": 264,
@@ -329,10 +391,14 @@
       "-f",
       "/tmp/payload"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2293
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 2293,
+   "end": 2301
   },
   {
    "pid": 265,
@@ -347,10 +413,14 @@
       "-f",
       "/var/log/dpkg.log"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2301
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 2301,
+   "end": 2422
   },
   {
    "pid": 266,
@@ -364,10 +434,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2376
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 15,
+   "start": 2376,
+   "end": 2383
   },
   {
    "pid": 267,
@@ -381,10 +455,14 @@
       "-f",
       "/var/log/dpkg.log"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2407
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 15,
+   "start": 2406,
+   "end": 2415
   },
   {
    "pid": 268,
@@ -399,7 +477,8 @@
       "-c",
       "sleep 300"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2424
     },
     {
      "exe": "/usr/bin/dash",
@@ -408,9 +487,12 @@
       "-c",
       "sleep 300"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2431
     }
-   ]
+   ],
+   "parent": 0,
+   "start": 2422
   },
   {
    "pid": 269,
@@ -423,9 +505,12 @@
       "sleep",
       "300"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2435
     }
-   ]
+   ],
+   "parent": 18,
+   "start": 2435
   }
  ],
  "files": {
@@ -438,7 +523,8 @@
     "mode": "755",
     "size": 4096,
     "uid": 0,
-    "by": "mkdir (pid 257)"
+    "by": "mkdir (pid 257)",
+    "at": 2106
    },
    {
     "path": "/etc/cron.d/sketchy",
@@ -449,7 +535,8 @@
     "size": 47,
     "uid": 0,
     "sha256": "530be4a039cc080526c3e387a47f957e12d3164077f5667bab3e711789678c3e",
-    "by": "tee (pid 261)"
+    "by": "tee (pid 261)",
+    "at": 2268
    },
    {
     "path": "/usr/local/bin/sketchy-helper",
@@ -460,7 +547,8 @@
     "size": 43432,
     "uid": 0,
     "sha256": "b381cc8c55ec524b9fa92897f0882e855357468b4a763519cec47e05994d61ff",
-    "by": "install (pid 254)"
+    "by": "install (pid 254)",
+    "at": 1949
    }
   ],
   "modified": [
@@ -473,13 +561,15 @@
     "size": 3545,
     "uid": 1000,
     "sha256": "8d0ca5c3da947ce5a8efcf180758016dafde4595c00c3b43c8103c11117973fc",
-    "by": "dash (pid 246)"
+    "by": "dash (pid 246)",
+    "at": 2281
    }
   ],
   "deleted": [
    {
     "path": "/var/log/dpkg.log",
-    "by": "rm (pid 267)"
+    "by": "rm (pid 267)",
+    "at": 2414
    }
   ],
   "transient": [
@@ -507,14 +597,18 @@
     "dnsName": "github.com",
     "name": "github.com",
     "protocol": "tls",
-    "verdict": "allowed"
+    "verdict": "allowed",
+    "pid": 247,
+    "at": 197
    },
    {
     "transport": "tcp",
     "host": "203.0.113.7",
     "port": 8080,
     "verdict": "refused",
-    "reason": "reserved address"
+    "reason": "reserved address",
+    "pid": 251,
+    "at": 1770
    }
   ]
  },

@@ -197,15 +197,15 @@
           '';
         };
 
-        # What the page boots, under /files/: our kernel and, per
-        # architecture, the saved machine (packages/web/build.ts): our image
-        # made from the pinned Debian packages, booted, set up and saved, all
-        # without the network. The disk is stored without its holes
-        # (crates/server/src/sparse.rs serves it).
+        # What the page boots, under /files/: our kernel (the SMP one, for any
+        # number of CPUs) and, per architecture, the distro, the saved machine
+        # with the default CPUs and memory, and the base the page boots other
+        # choices from (packages/web/build.ts): our image made from the pinned
+        # Debian packages, booted, set up and saved, all without the network.
         files = npmPackage {
           pname = "unpipe-files";
           nativeBuildInputs = [ pkgs.erofs-utils ];
-          UNPIPE_KERNEL = "${unkernel.bundle}/unkernel.wasm";
+          UNPIPE_KERNEL = "${unkernel.bundleSmp}/unkernel.wasm";
           UNPIPE_IMAGE_AMD64 = "${image-amd64}/debianamd64.erofs";
           UNPIPE_IMAGE_ARM64 = "${image-arm64}/debianarm64.erofs";
           UNPIPE_DEBS_AMD64 = debs-amd64;
@@ -213,7 +213,7 @@
           buildPhase = ''
             runHook preBuild
             export HOME=$TMPDIR XDG_CACHE_HOME=$TMPDIR/cache
-            UNPIPE_WEB_OUT=$PWD/out node packages/web/build.ts
+            UNPIPE_WEB_OUT=$PWD/out node packages/web/build.ts --files
             runHook postBuild
           '';
           installPhase = ''
@@ -315,8 +315,9 @@
         devShells.default = pkgs.mkShell (
           {
             # The kernel and the distro images the dev CLI and the page's build
-            # use, straight from the store (packages/dev/src/vm.ts).
-            UNPIPE_KERNEL = "${unkernel.bundle}/unkernel.wasm";
+            # use, straight from the store (packages/dev/src/vm.ts). The SMP
+            # kernel: machines have 1, 2 or 4 CPUs (engine.ts CPU_PRESETS).
+            UNPIPE_KERNEL = "${unkernel.bundleSmp}/unkernel.wasm";
             UNPIPE_IMAGE_AMD64 = "${image-amd64}/debianamd64.erofs";
             UNPIPE_IMAGE_ARM64 = "${image-arm64}/debianarm64.erofs";
           }

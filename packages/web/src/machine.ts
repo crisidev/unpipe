@@ -1,41 +1,49 @@
-// The saved machines the server holds (packages/web/build.ts writes them under
-// /files/), as engine.ts Machines: the kernel, and the machine's snapshot,
-// disk and baseline fetched whole and kept in Cache Storage (their URLs name
-// what they hold, so a kept copy is never stale). Only the distro, the same
-// for every machine of an architecture, is read lazily over HTTP (the
-// browser's cache keeps those blocks: the server marks them immutable), and
-// the build makes it the same bytes every time: a deploy replaces the saved
-// machines but not what a run that is going on still reads.
-import { CowDisk, decodeKwsparse, loadKernelModule, SparseBase } from "unkernel";
+// The machines a run resumes, as engine.ts Machines. Per architecture the
+// server holds (packages/web/build.ts, under /files/) one saved machine, with
+// the default CPUs and memory, and the base it was booted from. Any other
+// choice of CPUs and memory is a machine this page boots from that base
+// (core/src/boot.ts, about as long as a boot takes) and keeps, so the next run
+// with it resumes at once. The kernel, and every machine's snapshot, disk and
+// baseline, are whole files kept in Cache Storage (their names say what they
+// hold, so a kept copy is never stale). Only the distro, the same for every
+// machine of an architecture, is read lazily over HTTP (the browser's cache
+// keeps those blocks: the server marks them immutable), and the build makes it
+// the same bytes every time: a deploy replaces the saved machine but not what
+// a run that is going on still reads.
+import { CowDisk, decodeKwsparse, encodeKwsparse, isZeroBlock, loadKernelModule, SparseBase, type OverlayStore, type StoreIndex } from "unkernel";
+import { bootMachine } from "../../core/src/boot.ts";
 import type { Arch, Machine } from "../../core/src/engine.ts";
-import { fromTagged } from "../../core/src/tagged.ts";
+import { blockedAddress, createNet, offlineBackend } from "../../core/src/net.ts";
+import { fromTagged, toTagged } from "../../core/src/tagged.ts";
 
-/** One saved machine: a memory preset (engine.ts MEMORY_PRESETS) of an architecture. */
+/** The machine the server saved: the default CPUs and memory. */
 export interface SavedMachine {
   key: string;
   path: string;
+  cpus: number;
+  memoryMiB: number;
   snapBytes: number;
   /** Its disk's kwsparse, unpacked. */
   diskBytes: number;
 }
 
-export interface MachineIndex {
-  kernel: string;
-  machines: Partial<
-    Record<
-      Arch,
-      { image: string; upper: string; distro: string; distroSha256: string; defaultMemory: number; memory: Record<string, SavedMachine> }
-    >
-  >;
+/** What other machines are booted from: its disk, and its listing and hashes. */
+export interface MachineBaseFiles {
+  id: string;
+  path: string;
+  diskBytes: number;
+  stateBytes: number;
 }
 
-/** The saved machine for arch with mib MiB (the architecture's default when the server has no such preset). */
-export function savedMachine(index: MachineIndex, arch: Arch, mib?: number): { mib: number; m: SavedMachine } | undefined {
-  const a = index.machines[arch];
-  if (!a) return undefined;
-  const want = mib !== undefined && a.memory[mib] ? mib : a.defaultMemory;
-  const m = a.memory[want];
-  return m ? { mib: want, m } : undefined;
+export interface MachineIndex {
+  kernel: string;
+  machines: Partial<Record<Arch, { image: string; upper: string; distro: string; distroSha256: string; saved: SavedMachine; base: MachineBaseFiles }>>;
+}
+
+/** The machine with these CPUs and memory is the server's saved one (else this page boots it once). */
+export function isSaved(index: MachineIndex, arch: Arch, cpus: number, mib: number): boolean {
+  const s = index.machines[arch]?.saved;
+  return !!s && s.cpus === cpus && s.memoryMiB === mib;
 }
 
 export async function machineIndex(): Promise<MachineIndex> {
@@ -64,41 +72,70 @@ async function kept(url: string, onProgress?: (got: number, wire: number) => voi
   const hit = await cache?.match(url).catch(() => undefined);
   if (hit) return { b: new Uint8Array(await hit.arrayBuffer()) };
   const { b, wire } = await bytes(url, onProgress);
-  // A full disk (QuotaExceededError) only costs the next visit a download.
-  await cache?.put(url, new Response(b as BlobPart, { headers: { "Content-Type": "application/octet-stream" } })).catch(() => {});
+  await keep(cache, url, b);
   return { b, wire };
 }
 
-/** Drop kept files the server no longer lists (an older kernel or machine). */
-export async function forgetOld(index: MachineIndex): Promise<void> {
-  const cache = await store();
-  if (!cache) return;
-  const abs = (p: string) => new URL(p, location.href).href;
-  const saved = Object.values(index.machines).flatMap((a) => (a ? Object.values(a.memory) : []));
-  const want = new Set([abs(index.kernel), ...saved.flatMap((m) => MACHINE_FILES.map((f) => abs(`${m.path}${f}`)))]);
-  for (const req of await cache.keys()) if (!want.has(req.url)) await cache.delete(req);
+/** Keep bytes under url; a full disk (QuotaExceededError) only costs the next visit a download or a boot. */
+async function keep(cache: Cache | null, url: string, b: Uint8Array): Promise<void> {
+  await cache?.put(url, new Response(b as BlobPart, { headers: { "Content-Type": "application/octet-stream" } })).catch(() => {});
 }
 
 /** A saved machine's own files, fetched whole and kept. */
 const MACHINE_FILES = ["machine.snap", "machine.disk", "machine.state"] as const;
+/** A base's files. */
+const BASE_FILES = ["base.disk", "base.state"] as const;
+/** Bump when what this page keeps of a machine it booted changes. */
+const BOOTED_FORMAT = "1";
 
-/** What this browser already keeps of a machine: its own files (snapshot, disk, baseline) and the kernel all machines share. */
-export async function isKept(index: MachineIndex, arch: Arch, mib?: number): Promise<{ machine: boolean; kernel: boolean }> {
-  const m = savedMachine(index, arch, mib)?.m;
+const abs = (p: string) => new URL(p, location.href).href;
+
+/**
+ * Where this page keeps a machine it booted: never a URL the server answers.
+ * Named by what made it (the base, which names the distro; the kernel; the
+ * CPUs and memory), so a new build's machines get new names.
+ */
+const bootedPrefix = (index: MachineIndex, arch: Arch) =>
+  `/kept/${arch}/${index.machines[arch]!.base.id}-${index.kernel.replace(/^.*\//, "").replace(/\.wasm$/, "")}-v${BOOTED_FORMAT}-`;
+const bootedPath = (index: MachineIndex, arch: Arch, cpus: number, mib: number) => `${bootedPrefix(index, arch)}${cpus}x${mib}/`;
+
+/** Drop kept files the server no longer lists (an older kernel, machine or base), and machines booted from those. */
+export async function forgetOld(index: MachineIndex): Promise<void> {
   const cache = await store();
-  if (!m || !cache) return { machine: false, kernel: false };
-  const abs = (p: string) => new URL(p, location.href).href;
+  if (!cache) return;
+  const want = new Set([abs(index.kernel)]);
+  const booted: string[] = [];
+  for (const [arch, a] of Object.entries(index.machines)) {
+    if (!a) continue;
+    for (const f of MACHINE_FILES) want.add(abs(`${a.saved.path}${f}`));
+    for (const f of BASE_FILES) want.add(abs(`${a.base.path}${f}`));
+    booted.push(abs(bootedPrefix(index, arch as Arch)));
+  }
+  for (const req of await cache.keys()) if (!want.has(req.url) && !booted.some((p) => req.url.startsWith(p))) await cache.delete(req);
+}
+
+/** What this browser already keeps for a machine: the machine itself (saved, or booted here before) and the kernel all machines share. */
+export async function isKept(index: MachineIndex, arch: Arch, cpus: number, mib: number): Promise<{ machine: boolean; kernel: boolean }> {
+  const a = index.machines[arch];
+  const cache = await store();
+  if (!a || !cache) return { machine: false, kernel: false };
   const has = async (u: string) => !!(await cache.match(abs(u)).catch(() => undefined));
-  const own = await Promise.all(MACHINE_FILES.map((f) => has(`${m.path}${f}`)));
+  const path = isSaved(index, arch, cpus, mib) ? a.saved.path : bootedPath(index, arch, cpus, mib);
+  const own = await Promise.all(MACHINE_FILES.map((f) => has(`${path}${f}`)));
   return { machine: own.every(Boolean), kernel: await has(index.kernel) };
 }
 
 /**
- * About what a machine's first run downloads, in bytes as they travel: its
- * snapshot and disk (which pack to about a seventh) and, unless kept, the
- * kernel.
+ * About what a machine's first run downloads, in bytes as they travel: the
+ * saved machine's snapshot and disk, or the base another one is booted
+ * from (both pack to about a seventh), and, unless kept, the kernel.
  */
-export const downloadEstimate = (m: SavedMachine, kernelKept: boolean): number => (m.snapBytes + (m.diskBytes ?? 0)) / 7 + (kernelKept ? 0 : 5e6);
+export function downloadEstimate(index: MachineIndex, arch: Arch, cpus: number, mib: number, kernelKept: boolean): number {
+  const a = index.machines[arch];
+  if (!a) return 0;
+  const own = isSaved(index, arch, cpus, mib) ? a.saved.snapBytes + a.saved.diskBytes : a.base.diskBytes + a.base.stateBytes;
+  return own / 7 + (kernelKept ? 0 : 5e6);
+}
 
 /**
  * The kernel, fetched and compiled once per page: both machines of a run
@@ -148,54 +185,141 @@ async function bytes(url: string, onProgress?: (got: number, wire: number) => vo
 /** The distro's range requests: 64 KiB (the SDK's default is 256), as a run reads small pieces all over it. */
 const CHUNK = 65536;
 const gunzipText = (b: Uint8Array) => new Response(new Blob([b as BlobPart]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+const gzip = async (text: string) => new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
 
 /** What loadMachine tells as it goes. */
 export interface LoadEvents {
-  /** The snapshot's download: bytes so far and in all, as they travel (an estimate from what has been unpacked). */
+  /** The download: bytes so far and in all, as they travel (an estimate from what has been unpacked). */
   progress?(got: number, total: number): void;
   /** Every file is here (the kernel may still be compiling). */
   fetched?(f: Fetched): void;
   /** The kernel is compiled: how long that took (0 when this page had already compiled it). */
   compiled?(ms: number): void;
+  /** No machine with these CPUs and memory yet: this page boots one (once). */
+  booting?(): void;
+  /** It is booted and saved: how long that took. */
+  booted?(ms: number): void;
 }
 
-export async function loadMachine(index: MachineIndex, arch: Arch, mib: number | undefined, on: LoadEvents = {}): Promise<Machine> {
-  const a = index.machines[arch];
-  const s = savedMachine(index, arch, mib);
-  if (!a || !s) throw new Error(`no ${arch} machine on this server`);
-  const m = s.m;
-  const abs = (p: string) => new URL(p, location.href).href;
-  const k = kernel(abs(index.kernel));
-  const files = Promise.all([
-    k.file,
-    kept(abs(`${m.path}machine.snap`), (got, wire) => on.progress?.(wire ? (wire * Math.min(got, m.snapBytes)) / m.snapBytes : got, wire)),
-    kept(abs(`${m.path}machine.disk`)),
-    kept(abs(`${m.path}machine.state`)),
-  ]);
-  const [kernelFile, snapFile, diskFile, stateFile] = await files;
-  const fetchedFiles = [kernelFile, snapFile, diskFile, stateFile].filter((f) => f.wire !== undefined);
-  on.fetched?.({ cached: fetchedFiles.length === 0, bytes: fetchedFiles.reduce((n, f) => n + (f.wire ?? 0), 0) });
-  // A later run on this page finds the kernel here: not a download again.
-  k.file = Promise.resolve({});
-  const [module, state] = await Promise.all([k.module, gunzipText(stateFile.b).then(fromTagged)]);
-  on.compiled?.(k.compileMs);
-  k.compileMs = 0;
-  const snap = snapFile.b;
+const distroSpec = (index: MachineIndex, arch: Arch) => {
+  const a = index.machines[arch]!;
+  return { kind: "http" as const, url: abs(a.distro), sha256: a.distroSha256, chunkSize: CHUNK };
+};
+
+/** What machine.state holds (vm.ts ensureTemplate; loadMachine for a machine booted here). */
+type MachineState = Pick<Machine, "diskState" | "before" | "hashes" | "kBefore" | "uBefore" | "problems">;
+
+/** A machine from its saved files. */
+function machine(index: MachineIndex, arch: Arch, module: WebAssembly.Module, cpus: number, mib: number, snap: Uint8Array, disk: Uint8Array, state: MachineState): Machine {
+  const a = index.machines[arch]!;
   return {
     arch,
     // The distro by its sha256: the snapshot was taken with it so (vm.ts distroSpec).
-    boot: { kernel: module, distro: { kind: "http", url: abs(a.distro), sha256: a.distroSha256, chunkSize: CHUNK } },
+    boot: { kernel: module, distro: distroSpec(index, arch) },
     image: a.image,
     upper: a.upper,
-    memoryMiB: s.mib,
+    memoryMiB: mib,
+    cpus,
     snap,
-    diskState: state.diskState,
     // In memory: its blocks, and the run's writes over them.
-    openDisk: () => new CowDisk(SparseBase.fromKwsparse(decodeKwsparse(diskFile.b))).open(),
-    before: state.before,
-    hashes: state.hashes,
-    kBefore: state.kBefore,
-    uBefore: state.uBefore,
-    problems: state.problems,
+    openDisk: () => new CowDisk(SparseBase.fromKwsparse(decodeKwsparse(disk))).open(),
+    ...state,
   };
+}
+
+export async function loadMachine(index: MachineIndex, arch: Arch, cpus: number, mib: number, on: LoadEvents = {}): Promise<Machine> {
+  const a = index.machines[arch];
+  if (!a) throw new Error(`no ${arch} machine on this server`);
+  const k = kernel(abs(index.kernel));
+  const saved = isSaved(index, arch, cpus, mib);
+  const cache = await store();
+  const path = saved ? a.saved.path : bootedPath(index, arch, cpus, mib);
+  // A machine this page booted before, kept: like a saved one, without the server.
+  const here = saved ? [] : await Promise.all(MACHINE_FILES.map((f) => cache?.match(abs(`${path}${f}`)).catch(() => undefined)));
+  const bootedBefore = here.length > 0 && here.every(Boolean);
+
+  if (saved || bootedBefore) {
+    const s = a.saved;
+    const own = saved
+      ? [
+          kept(abs(`${path}machine.snap`), (got, wire) => on.progress?.(wire ? (wire * Math.min(got, s.snapBytes)) / s.snapBytes : got, wire)),
+          kept(abs(`${path}machine.disk`)),
+          kept(abs(`${path}machine.state`)),
+        ]
+      : here.map(async (r): Promise<{ b: Uint8Array; wire?: number }> => ({ b: new Uint8Array(await r!.arrayBuffer()) }));
+    const [kernelFile, snapFile, diskFile, stateFile] = await Promise.all([k.file, ...own]);
+    const fetchedFiles = [kernelFile, snapFile, diskFile, stateFile].filter((f) => f.wire !== undefined);
+    on.fetched?.({ cached: fetchedFiles.length === 0, bytes: fetchedFiles.reduce((n, f) => n + (f.wire ?? 0), 0) });
+    // A later run on this page finds the kernel here: not a download again.
+    k.file = Promise.resolve({});
+    const [module, state] = await Promise.all([k.module, gunzipText(stateFile.b).then(fromTagged)]);
+    on.compiled?.(k.compileMs);
+    k.compileMs = 0;
+    return machine(index, arch, module, cpus, mib, snapFile.b, diskFile.b, state);
+  }
+
+  // Another choice: boot it from the base, here, once.
+  const b = a.base;
+  const [kernelFile, diskFile, stateFile] = await Promise.all([
+    k.file,
+    kept(abs(`${b.path}base.disk`), (got, wire) => on.progress?.(wire ? (wire * Math.min(got, b.diskBytes)) / b.diskBytes : got, wire)),
+    kept(abs(`${b.path}base.state`)),
+  ]);
+  const fetchedFiles = [kernelFile, diskFile, stateFile].filter((f) => f.wire !== undefined);
+  on.fetched?.({ cached: fetchedFiles.length === 0, bytes: fetchedFiles.reduce((n, f) => n + (f.wire ?? 0), 0) });
+  k.file = Promise.resolve({});
+  const [module, base] = await Promise.all([k.module, gunzipText(stateFile.b).then(fromTagged)]);
+  on.compiled?.(k.compileMs);
+  k.compileMs = 0;
+
+  on.booting?.();
+  const t = performance.now();
+  const img = decodeKwsparse(diskFile.b);
+  const blocks = img.map();
+  // A snapshot saves a disk's writes only through a store: this one keeps
+  // them here, to be read back into the machine's disk once it is saved.
+  const writes = new BootStore();
+  const disk = await new CowDisk(new SparseBase(img.size, new Map(blocks)), { store: writes }).open();
+  // No network while it boots: the snapshot keeps the device, each run brings its own.
+  const net = createNet(offlineBackend(), blockedAddress, { offline: true });
+  const booted = await bootMachine({ boot: { kernel: module, distro: distroSpec(index, arch) }, disk, net: net.backend, memoryMiB: mib, cpus, base });
+  net.backend.close?.();
+  // The disk as boot left it: the base's blocks with what boot wrote over them.
+  for (const [n, d] of [...writes.records, ...disk.mem]) {
+    if (isZeroBlock(d)) blocks.delete(n);
+    else blocks.set(n, d);
+  }
+  const diskBytes = encodeKwsparse({ size: img.size, blockSize: img.blockSize, blocks });
+  const { snap, ...state } = booted;
+  // Kept, so the next run with these CPUs and memory resumes it at once.
+  await keep(cache, abs(`${path}machine.snap`), snap);
+  await keep(cache, abs(`${path}machine.disk`), diskBytes);
+  await keep(cache, abs(`${path}machine.state`), await gzip(toTagged(state)));
+  on.booted?.(performance.now() - t);
+  return machine(index, arch, module, cpus, mib, snap, diskBytes, state);
+}
+
+/** Where a booting disk's writes go: memory, read back when the machine is saved. */
+class BootStore implements OverlayStore {
+  readonly name = "unpipe boot";
+  records = new Map<number, Uint8Array>();
+  uid = crypto.randomUUID();
+  async open(): Promise<StoreIndex> {
+    return { keys: new Set(this.records.keys()), initialized: false, uid: this.uid };
+  }
+  async getBlocks(blocks: number[]): Promise<Map<number, Uint8Array>> {
+    const got = new Map<number, Uint8Array>();
+    for (const b of blocks) {
+      const d = this.records.get(b);
+      if (d) got.set(b, d);
+    }
+    return got;
+  }
+  async save(puts: Array<[number, Uint8Array]>, dels: number[]): Promise<void> {
+    for (const [b, d] of puts) this.records.set(b, d.slice());
+    for (const b of dels) this.records.delete(b);
+  }
+  async clear(): Promise<void> {
+    this.records.clear();
+  }
 }

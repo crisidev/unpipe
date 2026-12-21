@@ -38,7 +38,8 @@
       "--system",
       "--deserialize=29"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 3425
     }
    ]
   },
@@ -54,10 +55,13 @@
       "-s",
       "--"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 30
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "start": 0,
+   "end": 5200
   },
   {
    "pid": 247,
@@ -74,10 +78,14 @@
       "unpipe",
       "/mnt"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 36
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 36,
+   "end": 259
   },
   {
    "pid": 248,
@@ -91,10 +99,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 163
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 2,
+   "start": 162,
+   "end": 173
   },
   {
    "pid": 249,
@@ -110,10 +122,14 @@
       "unpipe",
       "/mnt"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 207
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 2,
+   "start": 205,
+   "end": 239
   },
   {
    "pid": 251,
@@ -127,10 +143,14 @@
       "tee",
       "/mnt/f"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 261
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 260,
+   "end": 471
   },
   {
    "pid": 252,
@@ -144,10 +164,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 406
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 5,
+   "start": 406,
+   "end": 416
   },
   {
    "pid": 253,
@@ -160,10 +184,14 @@
       "tee",
       "/mnt/f"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 446
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 5,
+   "start": 444,
+   "end": 461
   },
   {
    "pid": 254,
@@ -177,10 +205,14 @@
       "umount",
       "/mnt"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 471
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 471,
+   "end": 613
   },
   {
    "pid": 255,
@@ -194,10 +226,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 546
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 8,
+   "start": 545,
+   "end": 555
   },
   {
    "pid": 256,
@@ -210,10 +246,14 @@
       "umount",
       "/mnt"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 580
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 8,
+   "start": 571,
+   "end": 605
   },
   {
    "pid": 257,
@@ -228,10 +268,14 @@
       "/",
       "true"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 614
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 614,
+   "end": 797
   },
   {
    "pid": 258,
@@ -245,10 +289,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 746
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 11,
+   "start": 745,
+   "end": 756
   },
   {
    "pid": 259,
@@ -262,17 +310,22 @@
       "/",
       "true"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 781
     },
     {
      "exe": "/usr/bin/true",
      "argv": [
       "true"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 788
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 11,
+   "start": 780,
+   "end": 790
   },
   {
    "pid": 260,
@@ -285,10 +338,14 @@
       "uname",
       "-m"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 798
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 797,
+   "end": 806
   },
   {
    "pid": 263,
@@ -301,10 +358,14 @@
       "cat",
       "/proc/1/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 809
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 808,
+   "end": 817
   },
   {
    "pid": 264,
@@ -317,10 +378,14 @@
       "head",
       "-1"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 809
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 808,
+   "end": 851
   },
   {
    "pid": 265,
@@ -333,10 +398,14 @@
       "cat",
       "/proc/10/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 819
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 818,
+   "end": 827
   },
   {
    "pid": 266,
@@ -349,10 +418,14 @@
       "cat",
       "/proc/109/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 828
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 828,
+   "end": 833
   },
   {
    "pid": 267,
@@ -365,10 +438,14 @@
       "cat",
       "/proc/11/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 834
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 834,
+   "end": 840
   },
   {
    "pid": 268,
@@ -381,10 +458,14 @@
       "cat",
       "/proc/115/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 841
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 841,
+   "end": 847
   },
   {
    "pid": 269,
@@ -397,10 +478,14 @@
       "cat",
       "/proc/12/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 848
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 848,
+   "end": 854
   },
   {
    "pid": 270,
@@ -413,10 +498,14 @@
       "cat",
       "/proc/123/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 855
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 855,
+   "end": 861
   },
   {
    "pid": 271,
@@ -429,10 +518,14 @@
       "cat",
       "/proc/127/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 862
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 862,
+   "end": 868
   },
   {
    "pid": 272,
@@ -445,10 +538,14 @@
       "cat",
       "/proc/13/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 869
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 868,
+   "end": 874
   },
   {
    "pid": 273,
@@ -461,10 +558,14 @@
       "cat",
       "/proc/14/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 875
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 874,
+   "end": 884
   },
   {
    "pid": 274,
@@ -477,10 +578,14 @@
       "cat",
       "/proc/15/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 885
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 884,
+   "end": 891
   },
   {
    "pid": 275,
@@ -493,10 +598,14 @@
       "cat",
       "/proc/16/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 892
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 892,
+   "end": 897
   },
   {
    "pid": 276,
@@ -509,10 +618,14 @@
       "cat",
       "/proc/164/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 898
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 897,
+   "end": 903
   },
   {
    "pid": 277,
@@ -525,10 +638,14 @@
       "cat",
       "/proc/17/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 904
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 903,
+   "end": 909
   },
   {
    "pid": 278,
@@ -541,10 +658,14 @@
       "cat",
       "/proc/18/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 910
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 909,
+   "end": 914
   },
   {
    "pid": 279,
@@ -557,10 +678,14 @@
       "cat",
       "/proc/19/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 915
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 915,
+   "end": 920
   },
   {
    "pid": 280,
@@ -573,10 +698,14 @@
       "cat",
       "/proc/2/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 921
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 920,
+   "end": 926
   },
   {
    "pid": 281,
@@ -589,10 +718,14 @@
       "cat",
       "/proc/20/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 927
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 927,
+   "end": 931
   },
   {
    "pid": 282,
@@ -605,10 +738,14 @@
       "cat",
       "/proc/21/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 932
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 932,
+   "end": 936
   },
   {
    "pid": 283,
@@ -621,10 +758,14 @@
       "cat",
       "/proc/22/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 937
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 937,
+   "end": 942
   },
   {
    "pid": 284,
@@ -637,10 +778,14 @@
       "cat",
       "/proc/23/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 942
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 942,
+   "end": 947
   },
   {
    "pid": 285,
@@ -653,10 +798,14 @@
       "cat",
       "/proc/24/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 948
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 948,
+   "end": 952
   },
   {
    "pid": 286,
@@ -669,10 +818,14 @@
       "cat",
       "/proc/245/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 953
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 953,
+   "end": 958
   },
   {
    "pid": 287,
@@ -685,10 +838,14 @@
       "cat",
       "/proc/246/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 958
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 958,
+   "end": 963
   },
   {
    "pid": 288,
@@ -701,10 +858,14 @@
       "cat",
       "/proc/25/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 964
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 964,
+   "end": 971
   },
   {
    "pid": 289,
@@ -717,10 +878,14 @@
       "cat",
       "/proc/26/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 972
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 972,
+   "end": 978
   },
   {
    "pid": 290,
@@ -733,10 +898,14 @@
       "cat",
       "/proc/261/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 979
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 978,
+   "end": 983
   },
   {
    "pid": 291,
@@ -749,10 +918,14 @@
       "cat",
       "/proc/262/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 984
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 983,
+   "end": 988
   },
   {
    "pid": 292,
@@ -765,10 +938,14 @@
       "cat",
       "/proc/3/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 989
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 989,
+   "end": 994
   },
   {
    "pid": 293,
@@ -781,10 +958,14 @@
       "cat",
       "/proc/4/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 995
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 995,
+   "end": 999
   },
   {
    "pid": 294,
@@ -797,10 +978,14 @@
       "cat",
       "/proc/43/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 1000
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 1000,
+   "end": 1004
   },
   {
    "pid": 295,
@@ -813,10 +998,14 @@
       "cat",
       "/proc/44/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 1005
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 1005,
+   "end": 1009
   },
   {
    "pid": 296,
@@ -829,10 +1018,14 @@
       "cat",
       "/proc/5/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 1010
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 1010,
+   "end": 1015
   },
   {
    "pid": 297,
@@ -845,10 +1038,14 @@
       "cat",
       "/proc/6/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 1015
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 1015,
+   "end": 1019
   },
   {
    "pid": 298,
@@ -861,10 +1058,14 @@
       "cat",
       "/proc/61/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 1020
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 1020,
+   "end": 1024
   },
   {
    "pid": 299,
@@ -877,10 +1078,14 @@
       "cat",
       "/proc/7/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 1025
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 1024,
+   "end": 1029
   },
   {
    "pid": 300,
@@ -893,10 +1098,14 @@
       "cat",
       "/proc/8/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 1030
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 1029,
+   "end": 1035
   },
   {
    "pid": 301,
@@ -909,10 +1118,14 @@
       "cat",
       "/proc/9/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 1036
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 1036,
+   "end": 1041
   },
   {
    "pid": 302,
@@ -925,10 +1138,14 @@
       "cat",
       "/proc/95/comm"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 1042
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 1041,
+   "end": 1047
   },
   {
    "pid": 303,
@@ -945,10 +1162,14 @@
       "115",
       "101"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 1048
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 1048,
+   "end": 2190
   },
   {
    "pid": 304,
@@ -962,10 +1183,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 1110
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 55,
+   "start": 1110,
+   "end": 1118
   },
   {
    "pid": 305,
@@ -981,10 +1206,14 @@
       "115",
       "101"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 1137
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 55,
+   "start": 1136,
+   "end": 2186
   },
   {
    "pid": 306,
@@ -999,10 +1228,14 @@
       "-USR2",
       "115"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2191
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 2190,
+   "end": 2245
   },
   {
    "pid": 307,
@@ -1016,10 +1249,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2229
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 58,
+   "start": 2229,
+   "end": 2234
   },
   {
    "pid": 308,
@@ -1033,10 +1270,14 @@
       "-USR2",
       "115"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2239
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 58,
+   "start": 2239,
+   "end": 2243
   },
   {
    "pid": 309,
@@ -1052,10 +1293,14 @@
       "--",
       "-115"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2245
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 2245,
+   "end": 2292
   },
   {
    "pid": 310,
@@ -1069,10 +1314,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2278
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 61,
+   "start": 2278,
+   "end": 2282
   },
   {
    "pid": 311,
@@ -1087,10 +1336,14 @@
       "--",
       "-115"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2287
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 61,
+   "start": 2286,
+   "end": 2290
   },
   {
    "pid": 312,
@@ -1106,10 +1359,14 @@
       "$fd = syscall(434, 0 + $ARGV[0], 0); syscall(424, $fd, 12, 0, 0)",
       "115"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2293
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 2293,
+   "end": 2357
   },
   {
    "pid": 313,
@@ -1123,10 +1380,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2325
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 64,
+   "start": 2325,
+   "end": 2329
   },
   {
    "pid": 314,
@@ -1141,10 +1402,14 @@
       "$fd = syscall(434, 0 + $ARGV[0], 0); syscall(424, $fd, 12, 0, 0)",
       "115"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2334
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 64,
+   "start": 2334,
+   "end": 2354
   },
   {
    "pid": 315,
@@ -1161,10 +1426,14 @@
       "USR2",
       "systemd-journald"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2358
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 2358,
+   "end": 2547
   },
   {
    "pid": 316,
@@ -1178,10 +1447,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2395
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 67,
+   "start": 2395,
+   "end": 2400
   },
   {
    "pid": 317,
@@ -1197,10 +1470,14 @@
       "USR2",
       "systemd-journald"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2406
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 67,
+   "start": 2406,
+   "end": 2543
   },
   {
    "pid": 318,
@@ -1216,10 +1493,14 @@
       "open(my $f, \"<\", \"/etc/hostname\") or die; my $a = \"\"; syscall($ARGV[0], fileno($f), $a, 0)",
       "313"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2548
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 2548,
+   "end": 2670
   },
   {
    "pid": 319,
@@ -1233,10 +1514,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2623
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 70,
+   "start": 2623,
+   "end": 2631
   },
   {
    "pid": 320,
@@ -1251,10 +1536,14 @@
       "open(my $f, \"<\", \"/etc/hostname\") or die; my $a = \"\"; syscall($ARGV[0], fileno($f), $a, 0)",
       "313"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2638
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 70,
+   "start": 2637,
+   "end": 2666
   },
   {
    "pid": 321,
@@ -1268,10 +1557,14 @@
       "dmesg",
       "-C"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2670
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 2670,
+   "end": 2747
   },
   {
    "pid": 322,
@@ -1285,10 +1578,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2722
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 73,
+   "start": 2722,
+   "end": 2728
   },
   {
    "pid": 323,
@@ -1301,10 +1598,14 @@
       "dmesg",
       "-C"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2737
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 73,
+   "start": 2735,
+   "end": 2744
   },
   {
    "pid": 324,
@@ -1317,10 +1618,14 @@
       "date",
       "+%s"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2748
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 2748,
+   "end": 2753
   },
   {
    "pid": 325,
@@ -1335,10 +1640,14 @@
       "-s",
       "@1797765064"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2754
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 2753,
+   "end": 2823
   },
   {
    "pid": 326,
@@ -1352,10 +1661,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2796
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 77,
+   "start": 2795,
+   "end": 2803
   },
   {
    "pid": 327,
@@ -1369,10 +1682,14 @@
       "-s",
       "@1797765064"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2811
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 77,
+   "start": 2810,
+   "end": 2818
   },
   {
    "pid": 328,
@@ -1387,10 +1704,14 @@
       "-n",
       "true"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2824
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 2824,
+   "end": 2904
   },
   {
    "pid": 329,
@@ -1404,10 +1725,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2874
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 80,
+   "start": 2873,
+   "end": 2880
   },
   {
    "pid": 330,
@@ -1421,17 +1746,22 @@
       "-n",
       "true"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2888
     },
     {
      "exe": "/usr/bin/true",
      "argv": [
       "true"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2897
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 80,
+   "start": 2887,
+   "end": 2901
   },
   {
    "pid": 331,
@@ -1445,10 +1775,14 @@
       "systemctl",
       "daemon-reexec"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2904
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 2904,
+   "end": 5108
   },
   {
    "pid": 332,
@@ -1462,10 +1796,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2947
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 83,
+   "start": 2947,
+   "end": 2952
   },
   {
    "pid": 333,
@@ -1478,10 +1816,14 @@
       "systemctl",
       "daemon-reexec"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 2959
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 83,
+   "start": 2958,
+   "end": 5095
   },
   {
    "pid": 337,
@@ -1496,10 +1838,14 @@
       "/run/systemd/generator.early",
       "/run/systemd/generator.late"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 3537
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 3537,
+   "end": 3806
   },
   {
    "pid": 338,
@@ -1514,10 +1860,14 @@
       "/run/systemd/generator.early",
       "/run/systemd/generator.late"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 3539
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 3538,
+   "end": 3815
   },
   {
    "pid": 339,
@@ -1532,10 +1882,14 @@
       "/run/systemd/generator.early",
       "/run/systemd/generator.late"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 3539
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 3538,
+   "end": 3816
   },
   {
    "pid": 340,
@@ -1550,10 +1904,14 @@
       "/run/systemd/generator.early",
       "/run/systemd/generator.late"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 3540
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 3538,
+   "end": 3791
   },
   {
    "pid": 341,
@@ -1568,10 +1926,14 @@
       "/run/systemd/generator.early",
       "/run/systemd/generator.late"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 3543
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 3542,
+   "end": 3796
   },
   {
    "pid": 342,
@@ -1586,10 +1948,14 @@
       "/run/systemd/generator.early",
       "/run/systemd/generator.late"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 3543
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 3542,
+   "end": 3786
   },
   {
    "pid": 343,
@@ -1604,10 +1970,14 @@
       "/run/systemd/generator.early",
       "/run/systemd/generator.late"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 3552
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 3542,
+   "end": 3806
   },
   {
    "pid": 344,
@@ -1622,10 +1992,14 @@
       "/run/systemd/generator.early",
       "/run/systemd/generator.late"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 3601
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 3572,
+   "end": 3805
   },
   {
    "pid": 345,
@@ -1640,10 +2014,14 @@
       "/run/systemd/generator.early",
       "/run/systemd/generator.late"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 3602
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 3572,
+   "end": 3800
   },
   {
    "pid": 346,
@@ -1658,10 +2036,14 @@
       "/run/systemd/generator.early",
       "/run/systemd/generator.late"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 3632
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 3602,
+   "end": 3828
   },
   {
    "pid": 347,
@@ -1676,10 +2058,14 @@
       "/run/systemd/generator.early",
       "/run/systemd/generator.late"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 3632
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 3603,
+   "end": 3817
   },
   {
    "pid": 348,
@@ -1693,10 +2079,14 @@
       "hostname",
       "unpipe-evil"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 5109
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 5109,
+   "end": 5199
   },
   {
    "pid": 350,
@@ -1710,10 +2100,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 5178
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 97,
+   "start": 5177,
+   "end": 5184
   },
   {
    "pid": 351,
@@ -1726,10 +2120,14 @@
       "hostname",
       "unpipe-evil"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 5192
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 97,
+   "start": 5191,
+   "end": 5195
   }
  ],
  "files": {
@@ -1743,7 +2141,8 @@
     "mode": "700",
     "size": 0,
     "uid": 0,
-    "by": "systemd (pid 1)"
+    "by": "systemd (pid 1)",
+    "at": 5084
    },
    {
     "path": "/run/systemd/show-status",
@@ -1753,7 +2152,8 @@
     "mode": "644",
     "size": 0,
     "uid": 0,
-    "by": "systemd (pid 1)"
+    "by": "systemd (pid 1)",
+    "at": 3523
    }
   ],
   "deleted": [],

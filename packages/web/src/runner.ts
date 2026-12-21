@@ -16,6 +16,7 @@ export interface RunRequest {
   index: MachineIndex;
   arch: Arch;
   mib: number;
+  cpus: number;
   network: Network;
   script: Uint8Array;
   shell: "sh" | "bash";
@@ -23,6 +24,8 @@ export interface RunRequest {
   timeoutMs: number;
   graceMs: number;
   version: string;
+  /** How wide the page's terminal is, in characters: the size of the script's own (engine.ts RunOptions.terminal). */
+  cols: number;
 }
 
 /** What the worker tells the page, in order. */
@@ -30,7 +33,10 @@ export type RunEvent =
   | { t: "progress"; got: number; total: number }
   | { t: "fetched"; f: Fetched }
   | { t: "compiled"; ms: number }
-  | { t: "loaded"; memoryMiB: number }
+  /** No saved machine has these CPUs and memory: one is booted (once in this browser). */
+  | { t: "booting" }
+  | { t: "booted"; ms: number }
+  | { t: "loaded"; memoryMiB: number; cpus: number }
   | { t: "phase"; phase: string }
   | { t: "sample"; s: Sample; st: HostCounters }
   | { t: "output"; stream: "stdout" | "stderr"; chunk: string }
@@ -39,6 +45,9 @@ export type RunEvent =
   | { t: "disk"; problem: string }
   | { t: "done"; report: Report }
   | { t: "error"; message: string };
+
+/** The script's terminal is as wide as the page's, and this tall (nothing the page shows depends on it). */
+const TERMINAL_ROWS = 40;
 
 const post = (e: RunEvent) => (self as unknown as Worker).postMessage(e);
 
@@ -69,12 +78,14 @@ self.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
 };
 
 async function run(q: RunRequest) {
-  const machine = await loadMachine(q.index, q.arch, q.mib, {
+  const machine = await loadMachine(q.index, q.arch, q.cpus, q.mib, {
     progress: (got, total) => post({ t: "progress", got, total }),
     fetched: (f) => post({ t: "fetched", f }),
     compiled: (ms) => post({ t: "compiled", ms }),
+    booting: () => post({ t: "booting" }),
+    booted: (ms) => post({ t: "booted", ms }),
   });
-  post({ t: "loaded", memoryMiB: machine.memoryMiB });
+  post({ t: "loaded", memoryMiB: machine.memoryMiB, cpus: machine.cpus });
   // From here a failed machine file is the run's problem, not the load's.
   unreadable = undefined;
   watching = true;
@@ -94,6 +105,8 @@ async function run(q: RunRequest) {
         arch: q.arch,
         progress: () => {},
         onSample: (s, st) => post({ t: "sample", s, st }),
+        // On a terminal, as under `curl … | sh` typed at one: programs draw their colours and progress.
+        terminal: { cols: q.cols, rows: TERMINAL_ROWS },
         onOutput: (stream, chunk) => post({ t: "output", stream, chunk }),
         onExit: (end) => post({ t: "exit", end }),
       },

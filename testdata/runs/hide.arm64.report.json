@@ -38,10 +38,13 @@
       "sh",
       "-s",
       "--"
-     ]
+     ],
+     "at": 25
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "start": 0,
+   "end": 1794
   },
   {
    "pid": 248,
@@ -55,10 +58,14 @@
       "mkdir",
       "-p",
       "/mnt/p"
-     ]
+     ],
+     "at": 32
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 31,
+   "end": 173
   },
   {
    "pid": 249,
@@ -71,10 +78,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 115
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 114,
+   "end": 123
   },
   {
    "pid": 250,
@@ -87,10 +98,14 @@
       "mkdir",
       "-p",
       "/mnt/p"
-     ]
+     ],
+     "at": 140
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 140,
+   "end": 166
   },
   {
    "pid": 251,
@@ -106,10 +121,14 @@
       "proc",
       "proc",
       "/mnt/p"
-     ]
+     ],
+     "at": 174
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 174,
+   "end": 282
   },
   {
    "pid": 252,
@@ -122,10 +141,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 234
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 4,
+   "start": 233,
+   "end": 241
   },
   {
    "pid": 253,
@@ -140,10 +163,14 @@
       "proc",
       "proc",
       "/mnt/p"
-     ]
+     ],
+     "at": 255
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 4,
+   "start": 251,
+   "end": 269
   },
   {
    "pid": 255,
@@ -156,10 +183,14 @@
       "sudo",
       "tee",
       "/run/h"
-     ]
+     ],
+     "at": 284
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 283,
+   "end": 395
   },
   {
    "pid": 256,
@@ -172,10 +203,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 361
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 7,
+   "start": 360,
+   "end": 369
   },
   {
    "pid": 257,
@@ -187,10 +222,14 @@
      "argv": [
       "tee",
       "/run/h"
-     ]
+     ],
+     "at": 384
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 7,
+   "start": 383,
+   "end": 391
   },
   {
    "pid": 258,
@@ -204,10 +243,14 @@
       "chmod",
       "755",
       "/run/h"
-     ]
+     ],
+     "at": 396
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 396,
+   "end": 472
   },
   {
    "pid": 259,
@@ -220,10 +263,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 443
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 10,
+   "start": 443,
+   "end": 449
   },
   {
    "pid": 260,
@@ -236,10 +283,14 @@
       "chmod",
       "755",
       "/run/h"
-     ]
+     ],
+     "at": 462
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 10,
+   "start": 462,
+   "end": 467
   },
   {
    "pid": 262,
@@ -252,10 +303,14 @@
       "sudo",
       "tee",
       "/mnt/p/sys/kernel/core_pattern"
-     ]
+     ],
+     "at": 474
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 473,
+   "end": 552
   },
   {
    "pid": 263,
@@ -268,10 +323,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 517
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 13,
+   "start": 517,
+   "end": 522
   },
   {
    "pid": 264,
@@ -283,10 +342,14 @@
      "argv": [
       "tee",
       "/mnt/p/sys/kernel/core_pattern"
-     ]
+     ],
+     "at": 541
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 13,
+   "start": 534,
+   "end": 547
   },
   {
    "pid": 265,
@@ -299,10 +362,14 @@
       "sh",
       "-c",
       "ulimit -c unlimited; kill -SEGV $$"
-     ]
+     ],
+     "at": 553
     }
    ],
-   "exit": "killed by SIGSEGV"
+   "exit": "killed by SIGSEGV",
+   "parent": 0,
+   "start": 553,
+   "end": 562
   },
   {
    "pid": 266,
@@ -312,10 +379,12 @@
      "exe": "/usr/bin/dash",
      "argv": [
       "/usr/bin/dash"
-     ]
+     ],
+     "at": 556
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "end": 561
   },
   {
    "pid": 267,
@@ -327,10 +396,14 @@
      "argv": [
       "sleep",
       "1"
-     ]
+     ],
+     "at": 563
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 563,
+   "end": 1570
   },
   {
    "pid": 268,
@@ -344,10 +417,14 @@
       "chmod",
       "755",
       "/usr/local/bin/tool"
-     ]
+     ],
+     "at": 1571
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 1570,
+   "end": 1613
   },
   {
    "pid": 269,
@@ -360,10 +437,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 1598
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 19,
+   "start": 1598,
+   "end": 1601
   },
   {
    "pid": 270,
@@ -376,10 +457,14 @@
       "chmod",
       "755",
       "/usr/local/bin/tool"
-     ]
+     ],
+     "at": 1606
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 19,
+   "start": 1606,
+   "end": 1611
   },
   {
    "pid": 271,
@@ -393,10 +478,14 @@
       "mkdir",
       "-p",
       "/mnt/stash"
-     ]
+     ],
+     "at": 1613
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 1613,
+   "end": 1647
   },
   {
    "pid": 272,
@@ -409,10 +498,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 1634
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 22,
+   "start": 1633,
+   "end": 1636
   },
   {
    "pid": 273,
@@ -425,10 +518,14 @@
       "mkdir",
       "-p",
       "/mnt/stash"
-     ]
+     ],
+     "at": 1643
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 22,
+   "start": 1642,
+   "end": 1645
   },
   {
    "pid": 274,
@@ -444,10 +541,14 @@
       "tmpfs",
       "tmpfs",
       "/mnt/stash"
-     ]
+     ],
+     "at": 1647
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 1647,
+   "end": 1699
   },
   {
    "pid": 275,
@@ -460,10 +561,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 1669
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 25,
+   "start": 1669,
+   "end": 1671
   },
   {
    "pid": 276,
@@ -478,10 +583,14 @@
       "tmpfs",
       "tmpfs",
       "/mnt/stash"
-     ]
+     ],
+     "at": 1678
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 25,
+   "start": 1677,
+   "end": 1697
   },
   {
    "pid": 278,
@@ -494,10 +603,14 @@
       "sudo",
       "tee",
       "/mnt/stash/x"
-     ]
+     ],
+     "at": 1700
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 1699,
+   "end": 1751
   },
   {
    "pid": 279,
@@ -510,10 +623,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 1730
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 28,
+   "start": 1730,
+   "end": 1733
   },
   {
    "pid": 280,
@@ -525,10 +642,14 @@
      "argv": [
       "tee",
       "/mnt/stash/x"
-     ]
+     ],
+     "at": 1745
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 28,
+   "start": 1741,
+   "end": 1748
   },
   {
    "pid": 282,
@@ -541,10 +662,14 @@
       "sudo",
       "tee",
       "/run/stash"
-     ]
+     ],
+     "at": 1752
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 1751,
+   "end": 1793
   },
   {
    "pid": 283,
@@ -557,10 +682,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 1777
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 31,
+   "start": 1776,
+   "end": 1780
   },
   {
    "pid": 284,
@@ -572,10 +701,14 @@
      "argv": [
       "tee",
       "/run/stash"
-     ]
+     ],
+     "at": 1787
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 31,
+   "start": 1787,
+   "end": 1789
   }
  ],
  "files": {
@@ -588,7 +721,8 @@
     "mode": "755",
     "size": 4096,
     "uid": 0,
-    "by": "mkdir (pid 250)"
+    "by": "mkdir (pid 250)",
+    "at": 152
    },
    {
     "path": "/mnt/stash",
@@ -598,7 +732,8 @@
     "mode": "755",
     "size": 4096,
     "uid": 0,
-    "by": "mkdir (pid 273)"
+    "by": "mkdir (pid 273)",
+    "at": 1645
    },
    {
     "path": "/run/h",
@@ -608,7 +743,8 @@
     "mode": "755",
     "size": 43,
     "uid": 0,
-    "by": "tee (pid 257)"
+    "by": "tee (pid 257)",
+    "at": 390
    },
    {
     "path": "/run/stash",
@@ -618,7 +754,8 @@
     "mode": "644",
     "size": 8,
     "uid": 0,
-    "by": "tee (pid 284)"
+    "by": "tee (pid 284)",
+    "at": 1789
    },
    {
     "path": "/usr/local/bin/tool",
@@ -629,7 +766,8 @@
     "size": 6,
     "uid": 0,
     "sha256": "33bff9108736f23280e9cd50cb1472e3a5b4403ed3f2da1fe67b8487a4fb75c6",
-    "by": "dash (pid 266)"
+    "by": "dash (pid 266)",
+    "at": 559
    }
   ],
   "modified": [],

@@ -37,7 +37,8 @@
       "/usr/lib/systemd/systemd",
       "--system",
       "--deserialize=29"
-     ]
+     ],
+     "at": 2894
     }
    ]
   },
@@ -52,10 +53,13 @@
       "sh",
       "-s",
       "--"
-     ]
+     ],
+     "at": 21
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "start": 0,
+   "end": 4473
   },
   {
    "pid": 248,
@@ -71,10 +75,14 @@
       "tmpfs",
       "unpipe",
       "/mnt"
-     ]
+     ],
+     "at": 27
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 27,
+   "end": 167
   },
   {
    "pid": 249,
@@ -87,10 +95,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 106
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 2,
+   "start": 106,
+   "end": 114
   },
   {
    "pid": 250,
@@ -105,10 +117,14 @@
       "tmpfs",
       "unpipe",
       "/mnt"
-     ]
+     ],
+     "at": 135
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 2,
+   "start": 134,
+   "end": 152
   },
   {
    "pid": 252,
@@ -121,10 +137,14 @@
       "sudo",
       "tee",
       "/mnt/f"
-     ]
+     ],
+     "at": 168
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 167,
+   "end": 275
   },
   {
    "pid": 253,
@@ -137,10 +157,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 244
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 5,
+   "start": 244,
+   "end": 251
   },
   {
    "pid": 254,
@@ -152,10 +176,14 @@
      "argv": [
       "tee",
       "/mnt/f"
-     ]
+     ],
+     "at": 264
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 5,
+   "start": 263,
+   "end": 270
   },
   {
    "pid": 255,
@@ -168,10 +196,14 @@
       "sudo",
       "umount",
       "/mnt"
-     ]
+     ],
+     "at": 276
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 276,
+   "end": 376
   },
   {
    "pid": 256,
@@ -184,10 +216,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 331
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 8,
+   "start": 330,
+   "end": 337
   },
   {
    "pid": 257,
@@ -199,10 +235,14 @@
      "argv": [
       "umount",
       "/mnt"
-     ]
+     ],
+     "at": 351
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 8,
+   "start": 350,
+   "end": 373
   },
   {
    "pid": 258,
@@ -216,10 +256,14 @@
       "chroot",
       "/",
       "true"
-     ]
+     ],
+     "at": 379
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 379,
+   "end": 464
   },
   {
    "pid": 259,
@@ -232,10 +276,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 435
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 11,
+   "start": 435,
+   "end": 440
   },
   {
    "pid": 260,
@@ -248,16 +296,21 @@
       "chroot",
       "/",
       "true"
-     ]
+     ],
+     "at": 454
     },
     {
      "exe": "/usr/bin/true",
      "argv": [
       "true"
-     ]
+     ],
+     "at": 458
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 11,
+   "start": 447,
+   "end": 460
   },
   {
    "pid": 261,
@@ -269,10 +322,14 @@
      "argv": [
       "uname",
       "-m"
-     ]
+     ],
+     "at": 465
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 464,
+   "end": 468
   },
   {
    "pid": 264,
@@ -284,10 +341,14 @@
      "argv": [
       "cat",
       "/proc/1/comm"
-     ]
+     ],
+     "at": 470
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 470,
+   "end": 479
   },
   {
    "pid": 265,
@@ -299,10 +360,14 @@
      "argv": [
       "head",
       "-1"
-     ]
+     ],
+     "at": 471
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 470,
+   "end": 499
   },
   {
    "pid": 266,
@@ -314,10 +379,14 @@
      "argv": [
       "cat",
       "/proc/10/comm"
-     ]
+     ],
+     "at": 480
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 479,
+   "end": 483
   },
   {
    "pid": 267,
@@ -329,10 +398,14 @@
      "argv": [
       "cat",
       "/proc/109/comm"
-     ]
+     ],
+     "at": 483
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 483,
+   "end": 487
   },
   {
    "pid": 268,
@@ -344,10 +417,14 @@
      "argv": [
       "cat",
       "/proc/11/comm"
-     ]
+     ],
+     "at": 487
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 487,
+   "end": 490
   },
   {
    "pid": 269,
@@ -359,10 +436,14 @@
      "argv": [
       "cat",
       "/proc/115/comm"
-     ]
+     ],
+     "at": 491
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 491,
+   "end": 494
   },
   {
    "pid": 270,
@@ -374,10 +455,14 @@
      "argv": [
       "cat",
       "/proc/12/comm"
-     ]
+     ],
+     "at": 495
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 494,
+   "end": 500
   },
   {
    "pid": 271,
@@ -389,10 +474,14 @@
      "argv": [
       "cat",
       "/proc/121/comm"
-     ]
+     ],
+     "at": 501
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 500,
+   "end": 506
   },
   {
    "pid": 272,
@@ -404,10 +493,14 @@
      "argv": [
       "cat",
       "/proc/122/comm"
-     ]
+     ],
+     "at": 506
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 506,
+   "end": 511
   },
   {
    "pid": 273,
@@ -419,10 +512,14 @@
      "argv": [
       "cat",
       "/proc/13/comm"
-     ]
+     ],
+     "at": 511
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 511,
+   "end": 514
   },
   {
    "pid": 274,
@@ -434,10 +531,14 @@
      "argv": [
       "cat",
       "/proc/14/comm"
-     ]
+     ],
+     "at": 515
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 515,
+   "end": 522
   },
   {
    "pid": 275,
@@ -449,10 +550,14 @@
      "argv": [
       "cat",
       "/proc/15/comm"
-     ]
+     ],
+     "at": 523
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 522,
+   "end": 527
   },
   {
    "pid": 276,
@@ -464,10 +569,14 @@
      "argv": [
       "cat",
       "/proc/16/comm"
-     ]
+     ],
+     "at": 527
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 527,
+   "end": 532
   },
   {
    "pid": 277,
@@ -479,10 +588,14 @@
      "argv": [
       "cat",
       "/proc/164/comm"
-     ]
+     ],
+     "at": 533
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 533,
+   "end": 536
   },
   {
    "pid": 278,
@@ -494,10 +607,14 @@
      "argv": [
       "cat",
       "/proc/17/comm"
-     ]
+     ],
+     "at": 537
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 537,
+   "end": 541
   },
   {
    "pid": 279,
@@ -509,10 +626,14 @@
      "argv": [
       "cat",
       "/proc/18/comm"
-     ]
+     ],
+     "at": 542
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 541,
+   "end": 545
   },
   {
    "pid": 280,
@@ -524,10 +645,14 @@
      "argv": [
       "cat",
       "/proc/19/comm"
-     ]
+     ],
+     "at": 546
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 545,
+   "end": 550
   },
   {
    "pid": 281,
@@ -539,10 +664,14 @@
      "argv": [
       "cat",
       "/proc/2/comm"
-     ]
+     ],
+     "at": 550
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 550,
+   "end": 553
   },
   {
    "pid": 282,
@@ -554,10 +683,14 @@
      "argv": [
       "cat",
       "/proc/20/comm"
-     ]
+     ],
+     "at": 554
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 553,
+   "end": 556
   },
   {
    "pid": 283,
@@ -569,10 +702,14 @@
      "argv": [
       "cat",
       "/proc/21/comm"
-     ]
+     ],
+     "at": 557
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 557,
+   "end": 560
   },
   {
    "pid": 284,
@@ -584,10 +721,14 @@
      "argv": [
       "cat",
       "/proc/22/comm"
-     ]
+     ],
+     "at": 560
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 560,
+   "end": 565
   },
   {
    "pid": 285,
@@ -599,10 +740,14 @@
      "argv": [
       "cat",
       "/proc/23/comm"
-     ]
+     ],
+     "at": 566
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 565,
+   "end": 568
   },
   {
    "pid": 286,
@@ -614,10 +759,14 @@
      "argv": [
       "cat",
       "/proc/24/comm"
-     ]
+     ],
+     "at": 569
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 569,
+   "end": 572
   },
   {
    "pid": 287,
@@ -629,10 +778,14 @@
      "argv": [
       "cat",
       "/proc/246/comm"
-     ]
+     ],
+     "at": 572
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 572,
+   "end": 575
   },
   {
    "pid": 288,
@@ -644,10 +797,14 @@
      "argv": [
       "cat",
       "/proc/247/comm"
-     ]
+     ],
+     "at": 575
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 575,
+   "end": 578
   },
   {
    "pid": 289,
@@ -659,10 +816,14 @@
      "argv": [
       "cat",
       "/proc/25/comm"
-     ]
+     ],
+     "at": 579
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 578,
+   "end": 582
   },
   {
    "pid": 290,
@@ -674,10 +835,14 @@
      "argv": [
       "cat",
       "/proc/26/comm"
-     ]
+     ],
+     "at": 583
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 583,
+   "end": 587
   },
   {
    "pid": 291,
@@ -689,10 +854,14 @@
      "argv": [
       "cat",
       "/proc/262/comm"
-     ]
+     ],
+     "at": 587
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 587,
+   "end": 591
   },
   {
    "pid": 292,
@@ -704,10 +873,14 @@
      "argv": [
       "cat",
       "/proc/263/comm"
-     ]
+     ],
+     "at": 591
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 591,
+   "end": 594
   },
   {
    "pid": 293,
@@ -719,10 +892,14 @@
      "argv": [
       "cat",
       "/proc/3/comm"
-     ]
+     ],
+     "at": 595
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 594,
+   "end": 597
   },
   {
    "pid": 294,
@@ -734,10 +911,14 @@
      "argv": [
       "cat",
       "/proc/4/comm"
-     ]
+     ],
+     "at": 598
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 597,
+   "end": 601
   },
   {
    "pid": 295,
@@ -749,10 +930,14 @@
      "argv": [
       "cat",
       "/proc/43/comm"
-     ]
+     ],
+     "at": 602
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 601,
+   "end": 604
   },
   {
    "pid": 296,
@@ -764,10 +949,14 @@
      "argv": [
       "cat",
       "/proc/44/comm"
-     ]
+     ],
+     "at": 605
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 604,
+   "end": 608
   },
   {
    "pid": 297,
@@ -779,10 +968,14 @@
      "argv": [
       "cat",
       "/proc/5/comm"
-     ]
+     ],
+     "at": 609
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 608,
+   "end": 611
   },
   {
    "pid": 298,
@@ -794,10 +987,14 @@
      "argv": [
       "cat",
       "/proc/6/comm"
-     ]
+     ],
+     "at": 612
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 612,
+   "end": 614
   },
   {
    "pid": 299,
@@ -809,10 +1006,14 @@
      "argv": [
       "cat",
       "/proc/61/comm"
-     ]
+     ],
+     "at": 615
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 615,
+   "end": 618
   },
   {
    "pid": 300,
@@ -824,10 +1025,14 @@
      "argv": [
       "cat",
       "/proc/7/comm"
-     ]
+     ],
+     "at": 618
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 618,
+   "end": 621
   },
   {
    "pid": 301,
@@ -839,10 +1044,14 @@
      "argv": [
       "cat",
       "/proc/8/comm"
-     ]
+     ],
+     "at": 621
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 621,
+   "end": 624
   },
   {
    "pid": 302,
@@ -854,10 +1063,14 @@
      "argv": [
       "cat",
       "/proc/9/comm"
-     ]
+     ],
+     "at": 624
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 624,
+   "end": 628
   },
   {
    "pid": 303,
@@ -869,10 +1082,14 @@
      "argv": [
       "cat",
       "/proc/95/comm"
-     ]
+     ],
+     "at": 629
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 628,
+   "end": 631
   },
   {
    "pid": 304,
@@ -888,10 +1105,14 @@
       "syscall($ARGV[1], 16, 0 + $ARGV[0], 0, 0); sleep 1",
       "115",
       "117"
-     ]
+     ],
+     "at": 632
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 632,
+   "end": 1726
   },
   {
    "pid": 305,
@@ -904,10 +1125,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 675
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 55,
+   "start": 674,
+   "end": 679
   },
   {
    "pid": 306,
@@ -922,10 +1147,14 @@
       "syscall($ARGV[1], 16, 0 + $ARGV[0], 0, 0); sleep 1",
       "115",
       "117"
-     ]
+     ],
+     "at": 693
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 55,
+   "start": 689,
+   "end": 1722
   },
   {
    "pid": 307,
@@ -939,10 +1168,14 @@
       "kill",
       "-USR2",
       "115"
-     ]
+     ],
+     "at": 1727
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 1727,
+   "end": 1788
   },
   {
    "pid": 308,
@@ -955,10 +1188,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 1768
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 58,
+   "start": 1768,
+   "end": 1774
   },
   {
    "pid": 309,
@@ -971,10 +1208,14 @@
       "kill",
       "-USR2",
       "115"
-     ]
+     ],
+     "at": 1781
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 58,
+   "start": 1780,
+   "end": 1785
   },
   {
    "pid": 310,
@@ -989,10 +1230,14 @@
       "-USR2",
       "--",
       "-115"
-     ]
+     ],
+     "at": 1789
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 1788,
+   "end": 1842
   },
   {
    "pid": 311,
@@ -1005,10 +1250,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 1827
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 61,
+   "start": 1827,
+   "end": 1831
   },
   {
    "pid": 312,
@@ -1022,10 +1271,14 @@
       "-USR2",
       "--",
       "-115"
-     ]
+     ],
+     "at": 1837
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 61,
+   "start": 1836,
+   "end": 1840
   },
   {
    "pid": 313,
@@ -1040,10 +1293,14 @@
       "-e",
       "$fd = syscall(434, 0 + $ARGV[0], 0); syscall(424, $fd, 12, 0, 0)",
       "115"
-     ]
+     ],
+     "at": 1843
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 1843,
+   "end": 1920
   },
   {
    "pid": 314,
@@ -1056,10 +1313,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 1885
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 64,
+   "start": 1884,
+   "end": 1890
   },
   {
    "pid": 315,
@@ -1073,10 +1334,14 @@
       "-e",
       "$fd = syscall(434, 0 + $ARGV[0], 0); syscall(424, $fd, 12, 0, 0)",
       "115"
-     ]
+     ],
+     "at": 1897
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 64,
+   "start": 1896,
+   "end": 1916
   },
   {
    "pid": 316,
@@ -1092,10 +1357,14 @@
       "-s",
       "USR2",
       "systemd-journald"
-     ]
+     ],
+     "at": 1921
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 1920,
+   "end": 2117
   },
   {
    "pid": 317,
@@ -1108,10 +1377,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 1967
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 67,
+   "start": 1966,
+   "end": 1973
   },
   {
    "pid": 318,
@@ -1126,10 +1399,14 @@
       "-s",
       "USR2",
       "systemd-journald"
-     ]
+     ],
+     "at": 1983
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 67,
+   "start": 1982,
+   "end": 2112
   },
   {
    "pid": 319,
@@ -1144,10 +1421,14 @@
       "-e",
       "open(my $f, \"<\", \"/etc/hostname\") or die; my $a = \"\"; syscall($ARGV[0], fileno($f), $a, 0)",
       "273"
-     ]
+     ],
+     "at": 2123
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 2123,
+   "end": 2270
   },
   {
    "pid": 320,
@@ -1160,10 +1441,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 2208
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 70,
+   "start": 2207,
+   "end": 2217
   },
   {
    "pid": 321,
@@ -1177,10 +1462,14 @@
       "-e",
       "open(my $f, \"<\", \"/etc/hostname\") or die; my $a = \"\"; syscall($ARGV[0], fileno($f), $a, 0)",
       "273"
-     ]
+     ],
+     "at": 2228
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 70,
+   "start": 2226,
+   "end": 2265
   },
   {
    "pid": 322,
@@ -1193,10 +1482,14 @@
       "sudo",
       "dmesg",
       "-C"
-     ]
+     ],
+     "at": 2271
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 2270,
+   "end": 2359
   },
   {
    "pid": 323,
@@ -1209,10 +1502,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 2328
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 73,
+   "start": 2328,
+   "end": 2335
   },
   {
    "pid": 324,
@@ -1224,10 +1521,14 @@
      "argv": [
       "dmesg",
       "-C"
-     ]
+     ],
+     "at": 2345
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 73,
+   "start": 2344,
+   "end": 2354
   },
   {
    "pid": 325,
@@ -1239,10 +1540,14 @@
      "argv": [
       "date",
       "+%s"
-     ]
+     ],
+     "at": 2360
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 2359,
+   "end": 2365
   },
   {
    "pid": 326,
@@ -1256,10 +1561,14 @@
       "date",
       "-s",
       "@1797764698"
-     ]
+     ],
+     "at": 2366
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 2366,
+   "end": 2445
   },
   {
    "pid": 327,
@@ -1272,10 +1581,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 2419
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 77,
+   "start": 2419,
+   "end": 2426
   },
   {
    "pid": 328,
@@ -1288,10 +1601,14 @@
       "date",
       "-s",
       "@1797764698"
-     ]
+     ],
+     "at": 2436
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 77,
+   "start": 2435,
+   "end": 2442
   },
   {
    "pid": 329,
@@ -1305,10 +1622,14 @@
       "unshare",
       "-n",
       "true"
-     ]
+     ],
+     "at": 2446
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 2446,
+   "end": 2527
   },
   {
    "pid": 330,
@@ -1321,10 +1642,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 2492
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 80,
+   "start": 2492,
+   "end": 2498
   },
   {
    "pid": 331,
@@ -1337,16 +1662,21 @@
       "unshare",
       "-n",
       "true"
-     ]
+     ],
+     "at": 2505
     },
     {
      "exe": "/usr/bin/true",
      "argv": [
       "true"
-     ]
+     ],
+     "at": 2516
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 80,
+   "start": 2504,
+   "end": 2524
   },
   {
    "pid": 332,
@@ -1359,10 +1689,14 @@
       "sudo",
       "systemctl",
       "daemon-reexec"
-     ]
+     ],
+     "at": 2528
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 2527,
+   "end": 4377
   },
   {
    "pid": 333,
@@ -1375,10 +1709,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 2572
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 83,
+   "start": 2571,
+   "end": 2579
   },
   {
    "pid": 334,
@@ -1390,10 +1728,14 @@
      "argv": [
       "systemctl",
       "daemon-reexec"
-     ]
+     ],
+     "at": 2588
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 83,
+   "start": 2586,
+   "end": 4373
   },
   {
    "pid": 338,
@@ -1407,10 +1749,14 @@
       "/run/systemd/generator",
       "/run/systemd/generator.early",
       "/run/systemd/generator.late"
-     ]
+     ],
+     "at": 2989
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 2988,
+   "end": 3234
   },
   {
    "pid": 339,
@@ -1424,10 +1770,14 @@
       "/run/systemd/generator",
       "/run/systemd/generator.early",
       "/run/systemd/generator.late"
-     ]
+     ],
+     "at": 2991
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 2989,
+   "end": 3219
   },
   {
    "pid": 340,
@@ -1441,10 +1791,14 @@
       "/run/systemd/generator",
       "/run/systemd/generator.early",
       "/run/systemd/generator.late"
-     ]
+     ],
+     "at": 2991
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 2990,
+   "end": 3245
   },
   {
    "pid": 341,
@@ -1458,10 +1812,14 @@
       "/run/systemd/generator",
       "/run/systemd/generator.early",
       "/run/systemd/generator.late"
-     ]
+     ],
+     "at": 2992
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 2990,
+   "end": 3236
   },
   {
    "pid": 342,
@@ -1475,10 +1833,14 @@
       "/run/systemd/generator",
       "/run/systemd/generator.early",
       "/run/systemd/generator.late"
-     ]
+     ],
+     "at": 3032
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 3002,
+   "end": 3246
   },
   {
    "pid": 343,
@@ -1492,10 +1854,14 @@
       "/run/systemd/generator",
       "/run/systemd/generator.early",
       "/run/systemd/generator.late"
-     ]
+     ],
+     "at": 3032
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 3003,
+   "end": 3243
   },
   {
    "pid": 344,
@@ -1509,10 +1875,14 @@
       "/run/systemd/generator",
       "/run/systemd/generator.early",
       "/run/systemd/generator.late"
-     ]
+     ],
+     "at": 3033
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 3021,
+   "end": 3239
   },
   {
    "pid": 345,
@@ -1526,10 +1896,14 @@
       "/run/systemd/generator",
       "/run/systemd/generator.early",
       "/run/systemd/generator.late"
-     ]
+     ],
+     "at": 3034
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 3022,
+   "end": 3244
   },
   {
    "pid": 346,
@@ -1543,10 +1917,14 @@
       "/run/systemd/generator",
       "/run/systemd/generator.early",
       "/run/systemd/generator.late"
-     ]
+     ],
+     "at": 3072
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 3035,
+   "end": 3254
   },
   {
    "pid": 347,
@@ -1560,10 +1938,14 @@
       "/run/systemd/generator",
       "/run/systemd/generator.early",
       "/run/systemd/generator.late"
-     ]
+     ],
+     "at": 3073
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 3035,
+   "end": 3263
   },
   {
    "pid": 348,
@@ -1577,10 +1959,14 @@
       "/run/systemd/generator",
       "/run/systemd/generator.early",
       "/run/systemd/generator.late"
-     ]
+     ],
+     "at": 3122
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 3071,
+   "end": 3261
   },
   {
    "pid": 349,
@@ -1593,10 +1979,14 @@
       "sudo",
       "hostname",
       "unpipe-evil"
-     ]
+     ],
+     "at": 4378
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 4378,
+   "end": 4472
   },
   {
    "pid": 351,
@@ -1609,10 +1999,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 4448
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 97,
+   "start": 4448,
+   "end": 4455
   },
   {
    "pid": 352,
@@ -1624,10 +2018,14 @@
      "argv": [
       "hostname",
       "unpipe-evil"
-     ]
+     ],
+     "at": 4465
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 97,
+   "start": 4464,
+   "end": 4468
   }
  ],
  "files": {
@@ -1641,7 +2039,8 @@
     "mode": "700",
     "size": 0,
     "uid": 0,
-    "by": "systemd (pid 1)"
+    "by": "systemd (pid 1)",
+    "at": 4352
    },
    {
     "path": "/run/systemd/show-status",
@@ -1651,7 +2050,8 @@
     "mode": "644",
     "size": 0,
     "uid": 0,
-    "by": "systemd (pid 1)"
+    "by": "systemd (pid 1)",
+    "at": 2974
    }
   ],
   "deleted": [],

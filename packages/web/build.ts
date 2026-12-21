@@ -1,11 +1,13 @@
 // Builds what the server serves (crates/server: UNPIPE_SITE, UNPIPE_FILES):
 //   build/web/site   the page and its prose pages (src/, static/), bundled, and the unkernel SDK under /sdk/
-//   build/web/files  our kernel and, per architecture, the distro and one saved
-//                    machine per memory preset (vm.ts machineFiles, made first
-//                    if needed): its disk (its blocks, no holes), snapshot
+//   build/web/files  our kernel and, per architecture, the distro, the base the
+//                    page boots other machines from, and one saved machine
+//                    with the default CPUs and memory (vm.ts machineFiles, made
+//                    first if needed): its disk (its blocks, no holes), snapshot
 //                    and baseline, the first two gzipped
 // Usage: node packages/web/build.ts [arch…]   (default: every architecture)
 //        node packages/web/build.ts --site      the page only (no machines: nix build .#site)
+//        node packages/web/build.ts --files     the machines only (no page: nix build .#files)
 // UNPIPE_WEB_OUT puts it elsewhere than build/web.
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
@@ -16,8 +18,9 @@ import { promisify } from "node:util";
 import { gzipSync } from "node:zlib";
 import { build } from "esbuild";
 import { encodeKwsparse, isZeroBlock } from "unkernel";
+import { packJson } from "../dev/src/record.ts";
 import { ARCHES, machineFiles, type Arch } from "../dev/src/vm.ts";
-import { MEMORY_MIB, MEMORY_PRESETS } from "../core/src/engine.ts";
+import { CPUS, MEMORY_MIB } from "../core/src/engine.ts";
 
 const HERE = new URL(".", import.meta.url).pathname;
 const ROOT = new URL("../..", import.meta.url).pathname;
@@ -29,7 +32,8 @@ const log = (m: string) => process.stderr.write(`${m}\n`);
 
 const args = process.argv.slice(2);
 const siteOnly = args.includes("--site");
-const named = args.filter((a) => a !== "--site");
+const filesOnly = args.includes("--files");
+const named = args.filter((a) => a !== "--site" && a !== "--files");
 const arches = (siteOnly ? [] : named.length ? named : ARCHES) as Arch[];
 for (const a of arches) if (!ARCHES.includes(a)) throw new Error(`not an architecture: ${a}`);
 
@@ -75,46 +79,61 @@ const fileSha = (path: string) =>
 
 const index: { kernel: string; machines: Record<string, unknown> } = { kernel: "", machines: {} };
 for (const arch of arches) {
-  // Per architecture: the distro image, then one saved machine per memory
-  // preset (a snapshot keeps its memory). The server keeps everything under
-  // /files/ cached for good, so files are named by their bytes, not by the
-  // cache key that built them: a rebuild from the same inputs (another host,
-  // a wiped cache) writes a new snapshot, and a returning visitor must not
-  // pair a kept one with new disks.
-  const memory: Record<string, unknown> = {};
-  let common: { image: string; upper: string; distro: string; distroSha256: string } | undefined;
-  for (const mib of MEMORY_PRESETS) {
-    const m = await machineFiles(arch, log, mib);
-    if (!common) {
-      const distro = `distro-${m.distroSha256.slice(0, 16)}.img`;
-      await mkdir(join(FILES, arch), { recursive: true });
-      await cp(m.distro, join(FILES, arch, distro));
-      common = { image: m.imageId, upper: m.upper, distro: `/files/${arch}/${distro}`, distroSha256: m.distroSha256 };
-    }
-    const sums = await Promise.all([m.img, m.snap, m.state].map(fileSha));
-    const id = createHash("sha256").update([m.distroSha256, ...sums].join("\n")).digest("hex").slice(0, 16);
-    const dir = join(FILES, arch, id);
-    await mkdir(dir, { recursive: true });
-    // Only gzipped, as the snapshot: the server serves it for machine.disk.
-    const disk = await writeDisk(m.img, join(dir, "machine.disk.gz"));
-    // Only gzipped: the server serves it for machine.snap (every browser takes gzip).
-    const snap = await readFile(m.snap);
-    await writeFile(join(dir, "machine.snap.gz"), gzipSync(snap, { level: 9 }));
-    await cp(m.state, join(dir, "machine.state"));
-    memory[mib] = { key: m.key, path: `/files/${arch}/${id}/`, snapBytes: snap.length, diskBytes: disk.bytes };
-    log(`${arch} ${mib} MiB: machine ${id} (key ${m.key}), disk ${(disk.data / 1e6).toFixed(1)} MB of data`);
-    if (!index.kernel) {
-      const k = await readFile(m.kernel);
-      const name = `unkernel-${createHash("sha256").update(k).digest("hex").slice(0, 16)}.wasm`;
-      await cp(m.kernel, join(FILES, name));
-      // Served in its place to a browser that takes gzip (the server's precompressed files).
-      await writeFile(join(FILES, `${name}.gz`), gzipSync(k, { level: 9 }));
-      index.kernel = `/files/${name}`;
-    }
+  // Per architecture: the distro image, the saved machine with the default
+  // CPUs and memory, and the base it was booted from (the page boots its own
+  // machine from the base for any other choice: core/src/boot.ts). The
+  // server keeps everything under /files/ cached for good, so files are
+  // named by their bytes, not by the cache key that built them: a rebuild
+  // from the same inputs (another host, a wiped cache) writes a new
+  // snapshot, and a returning visitor must not pair a kept one with new disks.
+  const m = await machineFiles(arch, log, MEMORY_MIB, CPUS);
+  const distro = `distro-${m.distroSha256.slice(0, 16)}.img`;
+  await mkdir(join(FILES, arch), { recursive: true });
+  await cp(m.distro, join(FILES, arch, distro));
+
+  const sums = await Promise.all([m.img, m.snap, m.state].map(fileSha));
+  const id = createHash("sha256").update([m.distroSha256, ...sums].join("\n")).digest("hex").slice(0, 16);
+  const dir = join(FILES, arch, id);
+  await mkdir(dir, { recursive: true });
+  // Only gzipped, as the snapshot: the server serves it for machine.disk.
+  const disk = await writeDisk(m.img, join(dir, "machine.disk.gz"));
+  // Only gzipped: the server serves it for machine.snap (every browser takes gzip).
+  const snap = await readFile(m.snap);
+  await writeFile(join(dir, "machine.snap.gz"), gzipSync(snap, { level: 9 }));
+  await cp(m.state, join(dir, "machine.state"));
+  log(`${arch}: machine ${id} (${m.cpus} CPUs, ${m.memoryMiB} MiB, key ${m.key}), disk ${(disk.data / 1e6).toFixed(1)} MB of data`);
+
+  // The base: its disk as the machine's, and its listing and hashes.
+  const baseState = packJson({ upper: m.upper, listing: m.base.listing, hashes: m.base.hashes });
+  const baseId = createHash("sha256").update([m.distroSha256, await fileSha(m.base.img), createHash("sha256").update(baseState).digest("hex")].join("\n")).digest("hex").slice(0, 16);
+  const baseDir = join(FILES, arch, `base-${baseId}`);
+  await mkdir(baseDir, { recursive: true });
+  const baseDisk = await writeDisk(m.base.img, join(baseDir, "base.disk.gz"));
+  await writeFile(join(baseDir, "base.state"), baseState);
+  log(`${arch}: base ${baseId}, disk ${(baseDisk.data / 1e6).toFixed(1)} MB of data, state ${(baseState.length / 1e3).toFixed(0)} kB`);
+
+  if (!index.kernel) {
+    const k = await readFile(m.kernel);
+    const name = `unkernel-${createHash("sha256").update(k).digest("hex").slice(0, 16)}.wasm`;
+    await cp(m.kernel, join(FILES, name));
+    // Served in its place to a browser that takes gzip (the server's precompressed files).
+    await writeFile(join(FILES, `${name}.gz`), gzipSync(k, { level: 9 }));
+    index.kernel = `/files/${name}`;
   }
-  index.machines[arch] = { ...common, defaultMemory: MEMORY_MIB, memory };
+  index.machines[arch] = {
+    image: m.imageId,
+    upper: m.upper,
+    distro: `/files/${arch}/${distro}`,
+    distroSha256: m.distroSha256,
+    saved: { key: m.key, path: `/files/${arch}/${id}/`, cpus: m.cpus, memoryMiB: m.memoryMiB, snapBytes: snap.length, diskBytes: disk.bytes },
+    base: { id: baseId, path: `/files/${arch}/base-${baseId}/`, diskBytes: baseDisk.bytes, stateBytes: baseState.length },
+  };
 }
 if (!siteOnly) await writeFile(join(FILES, "machines.json"), JSON.stringify(index, null, 2) + "\n");
+if (filesOnly) {
+  log(`built ${OUT}`);
+  process.exit(0);
+}
 
 // The page: the SDK stays a module of its own (its workers and chunks load relative to it).
 await build({

@@ -95,9 +95,9 @@ test("a run's name and the command at its prompt", () => {
 test("the settings line and the download note", () => {
   assert.equal(settingsSummary({ arch: "x86_64", cpus: 1, memoryMiB: 2048, timeoutS: 600, graceS: 10 }), "x86_64 · 1 CPU · 2 GiB · 600 s · 10 s after exit");
   assert.equal(settingsSummary({ arch: "arm64", cpus: 1, memoryMiB: 1024, timeoutS: 30, graceS: 0 }), "arm64 · 1 CPU · 1 GiB · 30 s · 0 s after exit");
-  assert.equal(downloadNote({ cached: true, bytes: 1, memoryMiB: 2048, isDefault: true }), "machine cached");
-  assert.equal(downloadNote({ cached: false, bytes: 17.6e6, memoryMiB: 2048, isDefault: true }), "first run downloads ~18 MB");
-  assert.equal(downloadNote({ cached: false, bytes: 12.2e6, memoryMiB: 4096, isDefault: false }), "first run with 4 GiB downloads ~12 MB");
+  assert.equal(downloadNote({ cached: true, bytes: 1, boots: false }), "machine cached");
+  assert.equal(downloadNote({ cached: false, bytes: 17.6e6, boots: false }), "first run downloads ~18 MB");
+  assert.equal(downloadNote({ cached: false, bytes: 2.2e6, boots: true }), "first run boots this machine here (once) and downloads ~2 MB");
 });
 
 test("unpipe's own steps say how long they took", () => {

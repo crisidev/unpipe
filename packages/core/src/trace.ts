@@ -21,8 +21,8 @@ export interface Proc {
   thread: boolean;
   /** What it ran when the trace began (processes that never exec while it runs: systemd, journald). */
   exe?: string;
-  /** Successful execs, in order. */
-  execs: { path: string; argv: string[]; t: string; byKernel?: boolean; isa?: Isa }[];
+  /** Successful execs, in order; uid: the uid the kernel recorded with the exec call (the caller's: a setuid program's own shows in what it runs next); absent in older recordings. */
+  execs: { path: string; argv: string[]; t: string; byKernel?: boolean; isa?: Isa; uid?: number }[];
   /** When the recording saw it made (its clone): unset for one older than the recording. */
   start?: string;
   exit?: { code?: number; signal?: string; t: string };

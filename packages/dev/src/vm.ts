@@ -14,9 +14,9 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { zstdDecompressSync } from "node:zlib";
-import { bundledBoot, createImageFromKwsparse, createKernel, encodeSnapshot, openDisk } from "unkernel";
+import { bundledBoot, createImageFromKwsparse, createKernel, openDisk } from "unkernel";
 import type { BlockDevice, DiskSnapshotState } from "unkernel";
-import { MEMORY_MIB, MEMORY_PRESETS, TRACE_CMDLINE, quiet, root, runOn } from "../../core/src/engine.ts";
+import { CPU_PRESETS, CPUS, MEMORY_MIB, MEMORY_PRESETS, TRACE_CMDLINE, quiet, root, runOn } from "../../core/src/engine.ts";
 import type { Arch, Machine, RunOptions, RunResult } from "../../core/src/engine.ts";
 import {
   DATA_SHM,
@@ -25,15 +25,14 @@ import {
   RUN_LIST_SCRIPT,
   listScript,
   manifestScript,
-  parseKernelState,
   parseListing,
   parseManifest,
-  parseSha256sum,
   upperDir,
 } from "../../core/src/fsdiff.ts";
 import type { KernelState, Listing } from "../../core/src/fsdiff.ts";
-import { BASE_FILES, BASE_PACKAGES, BASE_SETUP, DEBS_DIR, UNITS_SCRIPT, parseUnits } from "../../core/src/guest.ts";
+import { BASE_FILES, BASE_PACKAGES, BASE_SETUP, DEBS_DIR, UNITS_SCRIPT } from "../../core/src/guest.ts";
 import type { Units } from "../../core/src/guest.ts";
+import { bootMachine } from "../../core/src/boot.ts";
 import { createHostNet } from "./hostnet.ts";
 import { packJson, unpackJson } from "./record.ts";
 
@@ -78,7 +77,6 @@ function debsTree(dir: string): Record<string, () => Uint8Array> {
   return tree;
 }
 
-const BOOT_TIMEOUT_MS = 120_000;
 
 const execFileP = promisify(execFile);
 
@@ -285,10 +283,11 @@ interface Template {
 }
 const templates = new Map<string, Template>();
 
-async function ensureTemplate(base: Base, progress: (m: string) => void, memoryMiB: number = MEMORY_MIB): Promise<Template> {
+async function ensureTemplate(base: Base, progress: (m: string) => void, memoryMiB: number = MEMORY_MIB, cpus: number = CPUS): Promise<Template> {
   if (!(MEMORY_PRESETS as readonly number[]).includes(memoryMiB)) throw new Error(`memory must be one of ${MEMORY_PRESETS.join(", ")} MiB`);
+  if (!(CPU_PRESETS as readonly number[]).includes(cpus)) throw new Error(`CPUs must be one of ${CPU_PRESETS.join(", ")}`);
   const kernelHash = createHash("sha256").update(await readFile(kernel().kernel)).digest("hex");
-  const key = keyOf(base.img, kernelHash, TEMPLATE_FORMAT, TRACE_CMDLINE, memoryMiB, DATA_TMP, DATA_SHM, listScript(base.upper), RUN_LIST_SCRIPT, KERNEL_STATE_SCRIPT, UNITS_SCRIPT);
+  const key = keyOf(base.img, kernelHash, TEMPLATE_FORMAT, TRACE_CMDLINE, memoryMiB, cpus, DATA_TMP, DATA_SHM, listScript(base.upper), RUN_LIST_SCRIPT, KERNEL_STATE_SCRIPT, UNITS_SCRIPT);
   const cached = templates.get(key);
   if (cached) return cached;
   const img = join(cacheDir(), `machine-${base.arch}-${key}.img`);
@@ -303,7 +302,7 @@ async function ensureTemplate(base: Base, progress: (m: string) => void, memoryM
     }
   }
 
-  progress(`preparing the ${base.arch} machine with ${memoryMiB} MiB (once)`);
+  progress(`preparing the ${base.arch} machine with ${cpus} CPU and ${memoryMiB} MiB (once)`);
   // The boot writes this copy of the base disk in place (a CoW copy where the
   // file system can); the snapshot is taken with it, and runs then resume
   // the machine over it, each with its own overlay.
@@ -312,45 +311,15 @@ async function ensureTemplate(base: Base, progress: (m: string) => void, memoryM
   await execFileP("cp", ["--sparse=always", "--reflink=auto", base.img, tmp]);
   const net = createHostNet();
   const disk: BlockDevice = await openDisk(tmp);
-  const vm = await createKernel({ ...kernel(), cmdline: TRACE_CMDLINE, distro: base.distroSpec, disks: [disk], net: net.backend, memoryMiB, log: quiet });
   try {
-    const problems: string[] = [];
-    // Let systemd finish booting, so its own start-up is not in the diff.
-    const boot = await root(vm, "systemctl is-system-running --wait", undefined, AbortSignal.timeout(BOOT_TIMEOUT_MS));
-    if (boot.stdout.trim() !== "running") problems.push(`systemd finished booting as "${boot.stdout.trim()}", not "running"`);
-    // /tmp and /dev/shm on the data disk, so they can be read afterwards.
-    const setup = await root(vm, `mount --bind ${DATA_TMP} /tmp && mount --bind ${DATA_SHM} /dev/shm`);
-    if (setup.exitCode !== 0) throw new Error(`setup failed: ${setup.stderr}`);
-    const before = parseListing((await root(vm, `${listScript(base.upper)}\n${RUN_LIST_SCRIPT}`)).stdout, base.upper);
-    // The base disk's hashes hold for files boot left alone; those it
-    // changed (ldconfig's cache, systemd's state) are hashed now.
-    const hashes = new Map(base.hashes);
-    const booted = [...before.values()].filter((e) => {
-      if (!e.upper || e.type !== "f") return false;
-      const b = base.listing.get(e.path);
-      return !b || b.type !== "f" || b.size !== e.size || b.mtime !== e.mtime;
+    const { snap, diskState, before, hashes, kBefore, uBefore, problems } = await bootMachine({
+      boot: { ...kernel(), distro: base.distroSpec },
+      disk,
+      net: net.backend,
+      memoryMiB,
+      cpus,
+      base,
     });
-    if (booted.length) {
-      const now = parseSha256sum((await root(vm, "xargs -0 -r sha256sum --zero --", booted.map((e) => e.src).join("\0"))).stdout);
-      for (const e of booted) {
-        const h = now.get(e.src);
-        if (h) hashes.set(e.path, h);
-        else hashes.delete(e.path);
-      }
-    }
-    const kBefore = parseKernelState((await root(vm, KERNEL_STATE_SCRIPT)).stdout);
-    const uBefore = parseUnits((await root(vm, UNITS_SCRIPT)).stdout);
-    // commit: the disk is flushed and the machine stopped at the snapshot.
-    let snap: Uint8Array | undefined;
-    let diskState: DiskSnapshotState | undefined;
-    await vm.snapshot({
-      commit: (s) => {
-        snap = encodeSnapshot(s);
-        diskState = s.disks.find((d) => d.name === tmp);
-      },
-    });
-    await vm.exited.catch(() => {});
-    if (!snap || !diskState) throw new Error("the machine could not be saved");
     await rename(tmp, img);
     const stamp = await diskStamp(img);
     const t: Template = { img, snap, stamp, diskState, before, hashes, kBefore, uBefore, problems };
@@ -362,8 +331,6 @@ async function ensureTemplate(base: Base, progress: (m: string) => void, memoryM
     templates.set(key, t);
     return t;
   } finally {
-    vm.stop();
-    await vm.exited.catch(() => {});
     net.close();
     // The in-place disk's write generation, beside it: not needed.
     await rm(tmp, { force: true });
@@ -446,9 +413,9 @@ export async function lockDebs(arch: Arch, snapshot: string): Promise<{ name: st
   }
 }
 
-export async function machineFiles(arch: Arch, progress: (m: string) => void, memoryMiB: number = MEMORY_MIB) {
+export async function machineFiles(arch: Arch, progress: (m: string) => void, memoryMiB: number = MEMORY_MIB, cpus: number = CPUS) {
   const base = await ensureBase(arch, progress);
-  const tpl = await ensureTemplate(base, progress, memoryMiB);
+  const tpl = await ensureTemplate(base, progress, memoryMiB, cpus);
   return {
     arch,
     /** The template's cache key: names the files, so a new machine is a new URL. */
@@ -462,6 +429,10 @@ export async function machineFiles(arch: Arch, progress: (m: string) => void, me
     distroSha256: base.distroSpec.sha256,
     upper: base.upper,
     kernel: kernel().kernel,
+    /** What the page boots a machine from for other CPUs and memory (core/src/boot.ts): the base disk, its listing and hashes. */
+    base: { img: base.img, listing: base.listing, hashes: base.hashes },
+    cpus,
+    memoryMiB,
   };
 }
 
@@ -478,13 +449,15 @@ export async function run(opts: RunOptions): Promise<RunResult> {
   const base = await ensureBase(opts.arch, progress);
   mark("base disk");
   const memoryMiB = opts.memoryMiB ?? MEMORY_MIB;
-  const tpl = await ensureTemplate(base, progress, memoryMiB);
+  const cpus = opts.cpus ?? CPUS;
+  const tpl = await ensureTemplate(base, progress, memoryMiB, cpus);
   mark("template");
   const machine: Machine = {
     arch: base.arch,
     boot: { ...kernel(), distro: base.distroSpec },
     image: base.imageId,
     memoryMiB,
+    cpus,
     upper: base.upper,
     snap: tpl.snap,
     diskState: tpl.diskState,

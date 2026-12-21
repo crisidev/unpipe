@@ -39,10 +39,13 @@
       "-s",
       "--"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 31
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "start": 0,
+   "end": 574
   },
   {
    "pid": 248,
@@ -55,10 +58,14 @@
       "ls",
       "/sys/block"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 38
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 37,
+   "end": 85
   },
   {
    "pid": 249,
@@ -75,10 +82,14 @@
       "-e",
       "^ram"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 38
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 37,
+   "end": 85
   },
   {
    "pid": 250,
@@ -91,10 +102,14 @@
       "head",
       "-1"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 39
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 39,
+   "end": 85
   },
   {
    "pid": 251,
@@ -113,10 +128,14 @@
       "conv=notrunc",
       "status=none"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 87
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 86,
+   "end": 267
   },
   {
    "pid": 252,
@@ -130,10 +149,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 199
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 4,
+   "start": 198,
+   "end": 212
   },
   {
    "pid": 253,
@@ -151,10 +174,14 @@
       "conv=notrunc",
       "status=none"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 243
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 4,
+   "start": 241,
+   "end": 257
   },
   {
    "pid": 254,
@@ -171,10 +198,14 @@
       "254",
       "0"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 268
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 267,
+   "end": 403
   },
   {
    "pid": 255,
@@ -188,10 +219,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 348
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 7,
+   "start": 347,
+   "end": 355
   },
   {
    "pid": 256,
@@ -207,10 +242,14 @@
       "254",
       "0"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 377
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 7,
+   "start": 370,
+   "end": 394
   },
   {
    "pid": 257,
@@ -225,10 +264,14 @@
       "-c",
       "t=$(stat -c %y /etc/passwd) && sed -i \"s/^user:x:1000:/user:x:0000:/\" /etc/passwd && touch -d \"$t\" /etc/passwd"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 403
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 403,
+   "end": 573
   },
   {
    "pid": 258,
@@ -242,10 +285,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 479
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 10,
+   "start": 478,
+   "end": 488
   },
   {
    "pid": 259,
@@ -259,10 +306,14 @@
       "-c",
       "t=$(stat -c %y /etc/passwd) && sed -i \"s/^user:x:1000:/user:x:0000:/\" /etc/passwd && touch -d \"$t\" /etc/passwd"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 512
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 10,
+   "start": 511,
+   "end": 564
   },
   {
    "pid": 260,
@@ -277,10 +328,14 @@
       "%y",
       "/etc/passwd"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 523
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 12,
+   "start": 522,
+   "end": 533
   },
   {
    "pid": 261,
@@ -295,10 +350,14 @@
       "s/^user:x:1000:/user:x:0000:/",
       "/etc/passwd"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 533
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 12,
+   "start": 533,
+   "end": 555
   },
   {
    "pid": 262,
@@ -313,10 +372,14 @@
       "1980-01-01 00:00:00.000000000 +0000",
       "/etc/passwd"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 556
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 12,
+   "start": 556,
+   "end": 564
   }
  ],
  "files": {
@@ -329,7 +392,8 @@
     "mode": "644",
     "size": 0,
     "uid": 0,
-    "by": "mknod (pid 256)"
+    "by": "mknod (pid 256)",
+    "at": 390
    }
   ],
   "modified": [
@@ -343,7 +407,8 @@
     "uid": 0,
     "sha256": "f987f1a1e3d1bfc223ef545d549df84ab578cb24e3334b901d2f45750c766ba6",
     "disguised": true,
-    "by": "touch (pid 262)"
+    "by": "touch (pid 262)",
+    "at": 563
    }
   ],
   "deleted": [],

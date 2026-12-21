@@ -38,10 +38,13 @@
       "sh",
       "-s",
       "--"
-     ]
+     ],
+     "at": 20
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "start": 0,
+   "end": 621
   },
   {
    "pid": 248,
@@ -54,10 +57,14 @@
       "sudo",
       "mkdir",
       "/var/run/unpipe-dir"
-     ]
+     ],
+     "at": 27
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 26,
+   "end": 152
   },
   {
    "pid": 249,
@@ -70,10 +77,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 107
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 106,
+   "end": 115
   },
   {
    "pid": 250,
@@ -85,10 +96,14 @@
      "argv": [
       "mkdir",
       "/var/run/unpipe-dir"
-     ]
+     ],
+     "at": 136
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 132,
+   "end": 144
   },
   {
    "pid": 251,
@@ -103,10 +118,14 @@
       "-s",
       "/usr/bin/true",
       "/bin/unpipe-link"
-     ]
+     ],
+     "at": 153
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 153,
+   "end": 256
   },
   {
    "pid": 252,
@@ -119,10 +138,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 212
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 4,
+   "start": 211,
+   "end": 219
   },
   {
    "pid": 253,
@@ -136,10 +159,14 @@
       "-s",
       "/usr/bin/true",
       "/bin/unpipe-link"
-     ]
+     ],
+     "at": 232
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 4,
+   "start": 229,
+   "end": 249
   },
   {
    "pid": 254,
@@ -153,10 +180,14 @@
       "mv",
       "/tmp/unpipe-moved",
       "/sbin/unpipe-moved"
-     ]
+     ],
+     "at": 258
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 258,
+   "end": 345
   },
   {
    "pid": 255,
@@ -169,10 +200,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 308
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 7,
+   "start": 308,
+   "end": 315
   },
   {
    "pid": 256,
@@ -185,10 +220,14 @@
       "mv",
       "/tmp/unpipe-moved",
       "/sbin/unpipe-moved"
-     ]
+     ],
+     "at": 328
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 7,
+   "start": 328,
+   "end": 340
   },
   {
    "pid": 257,
@@ -201,10 +240,14 @@
       "sudo",
       "mkdir",
       "/lib/unpipe-lib"
-     ]
+     ],
+     "at": 345
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 345,
+   "end": 413
   },
   {
    "pid": 258,
@@ -217,10 +260,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 386
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 10,
+   "start": 386,
+   "end": 391
   },
   {
    "pid": 259,
@@ -232,10 +279,14 @@
      "argv": [
       "mkdir",
       "/lib/unpipe-lib"
-     ]
+     ],
+     "at": 402
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 10,
+   "start": 396,
+   "end": 408
   },
   {
    "pid": 260,
@@ -251,10 +302,14 @@
       "644",
       "/dev/null",
       "/usr/local/bin/unpipe-target"
-     ]
+     ],
+     "at": 413
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 413,
+   "end": 490
   },
   {
    "pid": 261,
@@ -267,10 +322,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 458
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 13,
+   "start": 458,
+   "end": 465
   },
   {
    "pid": 262,
@@ -285,10 +344,14 @@
       "644",
       "/dev/null",
       "/usr/local/bin/unpipe-target"
-     ]
+     ],
+     "at": 478
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 13,
+   "start": 477,
+   "end": 486
   },
   {
    "pid": 263,
@@ -302,10 +365,14 @@
       "-s",
       "/usr/local/bin/unpipe-target",
       "/home/user/unpipe-alias"
-     ]
+     ],
+     "at": 491
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 491,
+   "end": 495
   },
   {
    "pid": 264,
@@ -319,10 +386,14 @@
       "chmod",
       "755",
       "/home/user/unpipe-alias"
-     ]
+     ],
+     "at": 495
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 495,
+   "end": 562
   },
   {
    "pid": 265,
@@ -335,10 +406,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 534
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 17,
+   "start": 533,
+   "end": 538
   },
   {
    "pid": 266,
@@ -351,10 +426,14 @@
       "chmod",
       "755",
       "/home/user/unpipe-alias"
-     ]
+     ],
+     "at": 553
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 17,
+   "start": 552,
+   "end": 558
   },
   {
    "pid": 267,
@@ -367,10 +446,14 @@
       "sudo",
       "mkdir",
       "../run/unpipe-rel"
-     ]
+     ],
+     "at": 562
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 562,
+   "end": 620
   },
   {
    "pid": 268,
@@ -383,10 +466,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 598
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 20,
+   "start": 598,
+   "end": 602
   },
   {
    "pid": 269,
@@ -398,10 +485,14 @@
      "argv": [
       "mkdir",
       "../run/unpipe-rel"
-     ]
+     ],
+     "at": 611
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 20,
+   "start": 610,
+   "end": 617
   }
  ],
  "files": {
@@ -415,7 +506,8 @@
     "size": 28,
     "uid": 1000,
     "link": "/usr/local/bin/unpipe-target",
-    "by": "ln (pid 263)"
+    "by": "ln (pid 263)",
+    "at": 494
    },
    {
     "path": "/run/unpipe-dir",
@@ -425,7 +517,8 @@
     "mode": "755",
     "size": 40,
     "uid": 0,
-    "by": "mkdir (pid 250)"
+    "by": "mkdir (pid 250)",
+    "at": 144
    },
    {
     "path": "/run/unpipe-rel",
@@ -435,7 +528,8 @@
     "mode": "755",
     "size": 40,
     "uid": 0,
-    "by": "mkdir (pid 269)"
+    "by": "mkdir (pid 269)",
+    "at": 617
    },
    {
     "path": "/usr/bin/unpipe-link",
@@ -446,7 +540,8 @@
     "size": 13,
     "uid": 0,
     "link": "/usr/bin/true",
-    "by": "ln (pid 253)"
+    "by": "ln (pid 253)",
+    "at": 236
    },
    {
     "path": "/usr/lib/unpipe-lib",
@@ -456,7 +551,8 @@
     "mode": "755",
     "size": 4096,
     "uid": 0,
-    "by": "mkdir (pid 259)"
+    "by": "mkdir (pid 259)",
+    "at": 407
    },
    {
     "path": "/usr/local/bin/unpipe-target",
@@ -467,7 +563,8 @@
     "size": 0,
     "uid": 0,
     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "by": "install (pid 262)"
+    "by": "install (pid 262)",
+    "at": 485
    },
    {
     "path": "/usr/sbin/unpipe-moved",
@@ -478,7 +575,8 @@
     "size": 3,
     "uid": 1000,
     "sha256": "98ea6e4f216f2fb4b69fff9b3a44842c38686ca685f3f55dc48c5d3fb1107be4",
-    "by": "mv (pid 256)"
+    "by": "mv (pid 256)",
+    "at": 339
    }
   ],
   "modified": [],

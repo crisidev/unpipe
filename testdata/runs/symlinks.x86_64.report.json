@@ -39,10 +39,13 @@
       "-s",
       "--"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 32
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "start": 0,
+   "end": 946
   },
   {
    "pid": 247,
@@ -56,10 +59,14 @@
       "mkdir",
       "/var/run/unpipe-dir"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 39
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 39,
+   "end": 232
   },
   {
    "pid": 248,
@@ -73,10 +80,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 160
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 159,
+   "end": 171
   },
   {
    "pid": 249,
@@ -89,10 +100,14 @@
       "mkdir",
       "/var/run/unpipe-dir"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 203
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 202,
+   "end": 222
   },
   {
    "pid": 250,
@@ -108,10 +123,14 @@
       "/usr/bin/true",
       "/bin/unpipe-link"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 233
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 233,
+   "end": 378
   },
   {
    "pid": 251,
@@ -125,10 +144,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 316
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 4,
+   "start": 316,
+   "end": 325
   },
   {
    "pid": 252,
@@ -143,10 +166,14 @@
       "/usr/bin/true",
       "/bin/unpipe-link"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 352
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 4,
+   "start": 338,
+   "end": 368
   },
   {
    "pid": 253,
@@ -161,10 +188,14 @@
       "/tmp/unpipe-moved",
       "/sbin/unpipe-moved"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 381
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 380,
+   "end": 507
   },
   {
    "pid": 254,
@@ -178,10 +209,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 450
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 7,
+   "start": 449,
+   "end": 457
   },
   {
    "pid": 255,
@@ -195,10 +230,14 @@
       "/tmp/unpipe-moved",
       "/sbin/unpipe-moved"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 476
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 7,
+   "start": 475,
+   "end": 497
   },
   {
    "pid": 256,
@@ -212,10 +251,14 @@
       "mkdir",
       "/lib/unpipe-lib"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 508
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 508,
+   "end": 627
   },
   {
    "pid": 257,
@@ -229,10 +272,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 581
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 10,
+   "start": 580,
+   "end": 589
   },
   {
    "pid": 258,
@@ -245,10 +292,14 @@
       "mkdir",
       "/lib/unpipe-lib"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 610
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 10,
+   "start": 608,
+   "end": 617
   },
   {
    "pid": 259,
@@ -265,10 +316,14 @@
       "/dev/null",
       "/usr/local/bin/unpipe-target"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 627
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 627,
+   "end": 740
   },
   {
    "pid": 260,
@@ -282,10 +337,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 693
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 13,
+   "start": 693,
+   "end": 700
   },
   {
    "pid": 261,
@@ -301,10 +360,14 @@
       "/dev/null",
       "/usr/local/bin/unpipe-target"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 716
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 13,
+   "start": 715,
+   "end": 733
   },
   {
    "pid": 262,
@@ -319,10 +382,14 @@
       "/usr/local/bin/unpipe-target",
       "/home/user/unpipe-alias"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 740
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 740,
+   "end": 747
   },
   {
    "pid": 263,
@@ -337,10 +404,14 @@
       "755",
       "/home/user/unpipe-alias"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 748
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 748,
+   "end": 848
   },
   {
    "pid": 264,
@@ -354,10 +425,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 807
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 17,
+   "start": 806,
+   "end": 814
   },
   {
    "pid": 265,
@@ -371,10 +446,14 @@
       "755",
       "/home/user/unpipe-alias"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 832
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 17,
+   "start": 831,
+   "end": 838
   },
   {
    "pid": 266,
@@ -388,10 +467,14 @@
       "mkdir",
       "../run/unpipe-rel"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 849
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 849,
+   "end": 945
   },
   {
    "pid": 267,
@@ -405,10 +488,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 904
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 20,
+   "start": 904,
+   "end": 910
   },
   {
    "pid": 268,
@@ -421,10 +508,14 @@
       "mkdir",
       "../run/unpipe-rel"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 926
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 20,
+   "start": 925,
+   "end": 939
   }
  ],
  "files": {
@@ -438,7 +529,8 @@
     "size": 28,
     "uid": 1000,
     "link": "/usr/local/bin/unpipe-target",
-    "by": "ln (pid 262)"
+    "by": "ln (pid 262)",
+    "at": 747
    },
    {
     "path": "/run/unpipe-dir",
@@ -448,7 +540,8 @@
     "mode": "755",
     "size": 40,
     "uid": 0,
-    "by": "mkdir (pid 249)"
+    "by": "mkdir (pid 249)",
+    "at": 222
    },
    {
     "path": "/run/unpipe-rel",
@@ -458,7 +551,8 @@
     "mode": "755",
     "size": 40,
     "uid": 0,
-    "by": "mkdir (pid 268)"
+    "by": "mkdir (pid 268)",
+    "at": 938
    },
    {
     "path": "/usr/bin/unpipe-link",
@@ -469,7 +563,8 @@
     "size": 13,
     "uid": 0,
     "link": "/usr/bin/true",
-    "by": "ln (pid 252)"
+    "by": "ln (pid 252)",
+    "at": 359
    },
    {
     "path": "/usr/lib/unpipe-lib",
@@ -479,7 +574,8 @@
     "mode": "755",
     "size": 4096,
     "uid": 0,
-    "by": "mkdir (pid 258)"
+    "by": "mkdir (pid 258)",
+    "at": 617
    },
    {
     "path": "/usr/local/bin/unpipe-target",
@@ -490,7 +586,8 @@
     "size": 0,
     "uid": 0,
     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "by": "install (pid 261)"
+    "by": "install (pid 261)",
+    "at": 731
    },
    {
     "path": "/usr/sbin/unpipe-moved",
@@ -501,7 +598,8 @@
     "size": 3,
     "uid": 1000,
     "sha256": "98ea6e4f216f2fb4b69fff9b3a44842c38686ca685f3f55dc48c5d3fb1107be4",
-    "by": "mv (pid 255)"
+    "by": "mv (pid 255)",
+    "at": 495
    }
   ],
   "modified": [],

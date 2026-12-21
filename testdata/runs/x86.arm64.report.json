@@ -40,10 +40,13 @@
       "sh",
       "-s",
       "--"
-     ]
+     ],
+     "at": 19
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "start": 0,
+   "end": 295
   },
   {
    "pid": 249,
@@ -55,10 +58,14 @@
      "argv": [
       "base64",
       "-d"
-     ]
+     ],
+     "at": 26
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 26,
+   "end": 43
   },
   {
    "pid": 250,
@@ -70,17 +77,22 @@
      "argv": [
       "/bin/sh",
       "/usr/bin/gunzip"
-     ]
+     ],
+     "at": 32
     },
     {
      "exe": "/usr/bin/gzip",
      "argv": [
       "gzip",
       "-d"
-     ]
+     ],
+     "at": 45
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 26,
+   "end": 49
   },
   {
    "pid": 252,
@@ -92,10 +104,14 @@
      "argv": [
       "base64",
       "-d"
-     ]
+     ],
+     "at": 50
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 49,
+   "end": 60
   },
   {
    "pid": 253,
@@ -107,17 +123,22 @@
      "argv": [
       "/bin/sh",
       "/usr/bin/gunzip"
-     ]
+     ],
+     "at": 54
     },
     {
      "exe": "/usr/bin/gzip",
      "argv": [
       "gzip",
       "-d"
-     ]
+     ],
+     "at": 58
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 49,
+   "end": 62
   },
   {
    "pid": 255,
@@ -129,10 +150,14 @@
      "argv": [
       "base64",
       "-d"
-     ]
+     ],
+     "at": 63
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 63,
+   "end": 67
   },
   {
    "pid": 256,
@@ -144,17 +169,22 @@
      "argv": [
       "/bin/sh",
       "/usr/bin/gunzip"
-     ]
+     ],
+     "at": 68
     },
     {
      "exe": "/usr/bin/gzip",
      "argv": [
       "gzip",
       "-d"
-     ]
+     ],
+     "at": 73
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 63,
+   "end": 76
   },
   {
    "pid": 258,
@@ -166,10 +196,14 @@
      "argv": [
       "base64",
       "-d"
-     ]
+     ],
+     "at": 77
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 77,
+   "end": 88
   },
   {
    "pid": 259,
@@ -181,17 +215,22 @@
      "argv": [
       "/bin/sh",
       "/usr/bin/gunzip"
-     ]
+     ],
+     "at": 81
     },
     {
      "exe": "/usr/bin/gzip",
      "argv": [
       "gzip",
       "-d"
-     ]
+     ],
+     "at": 84
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 77,
+   "end": 89
   },
   {
    "pid": 260,
@@ -207,10 +246,14 @@
       "/tmp/i386-creat",
       "/tmp/x86-mount",
       "/tmp/x86-int80"
-     ]
+     ],
+     "at": 90
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 90,
+   "end": 95
   },
   {
    "pid": 261,
@@ -222,10 +265,14 @@
      "argv": [
       "/tmp/x86-ops"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 96
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 96,
+   "end": 125
   },
   {
    "pid": 262,
@@ -236,10 +283,14 @@
      "exe": "/usr/bin/true",
      "argv": [
       "/bin/true"
-     ]
+     ],
+     "at": 123
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 10,
+   "start": 123,
+   "end": 125
   },
   {
    "pid": 263,
@@ -251,10 +302,14 @@
      "argv": [
       "/tmp/i386-creat"
      ],
-     "isa": "i386"
+     "isa": "i386",
+     "at": 126
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 125,
+   "end": 126
   },
   {
    "pid": 264,
@@ -266,10 +321,14 @@
      "argv": [
       "/tmp/x86-int80"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 127
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 127,
+   "end": 127
   },
   {
    "pid": 265,
@@ -281,10 +340,14 @@
      "argv": [
       "sudo",
       "/tmp/x86-mount"
-     ]
+     ],
+     "at": 127
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 127,
+   "end": 257
   },
   {
    "pid": 266,
@@ -297,10 +360,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 207
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 14,
+   "start": 206,
+   "end": 214
   },
   {
    "pid": 267,
@@ -312,10 +379,14 @@
      "argv": [
       "/tmp/x86-mount"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 232
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 14,
+   "start": 231,
+   "end": 243
   },
   {
    "pid": 268,
@@ -330,10 +401,14 @@
       "/home/user/x86",
       "/home/user/i386",
       "/home/user/int80"
-     ]
+     ],
+     "at": 258
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 258,
+   "end": 282
   }
  ],
  "files": {
@@ -366,7 +441,8 @@
     "mode": "755",
     "size": 4096,
     "uid": 1000,
-    "by": "x86-ops (pid 261)"
+    "by": "x86-ops (pid 261)",
+    "at": 109
    },
    {
     "path": "/home/user/x86/a",
@@ -377,7 +453,8 @@
     "size": 0,
     "uid": 1000,
     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "by": "x86-ops (pid 261)"
+    "by": "x86-ops (pid 261)",
+    "at": 119
    },
    {
     "path": "/home/user/x86/c",
@@ -388,7 +465,8 @@
     "size": 0,
     "uid": 1000,
     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "by": "x86-ops (pid 261)"
+    "by": "x86-ops (pid 261)",
+    "at": 121
    },
    {
     "path": "/home/user/x86/e",
@@ -399,7 +477,8 @@
     "size": 1,
     "uid": 1000,
     "link": "a",
-    "by": "x86-ops (pid 261)"
+    "by": "x86-ops (pid 261)",
+    "at": 119
    },
    {
     "path": "/mnt/x86-mount",
@@ -409,7 +488,8 @@
     "mode": "755",
     "size": 4096,
     "uid": 0,
-    "by": "x86-mount (pid 267)"
+    "by": "x86-mount (pid 267)",
+    "at": 232
    },
    {
     "path": "/tmp/i386-creat",
@@ -420,7 +500,8 @@
     "size": 484,
     "uid": 1000,
     "sha256": "3d3c101df6e5f204cee7233fc472a8b446c88405b7d119fd724f63c6dbe090af",
-    "by": "gzip (pid 253)"
+    "by": "gzip (pid 253)",
+    "at": 54
    },
    {
     "path": "/tmp/x86-int80",
@@ -431,7 +512,8 @@
     "size": 712,
     "uid": 1000,
     "sha256": "53914eb018f8c14fb8a875561aeca013ea33b1bdbbcc9efc864dc38c295a9907",
-    "by": "gzip (pid 259)"
+    "by": "gzip (pid 259)",
+    "at": 81
    },
    {
     "path": "/tmp/x86-mount",
@@ -442,7 +524,8 @@
     "size": 832,
     "uid": 1000,
     "sha256": "4ab57571b1e86b7d9fbe429837a7f9b948ead81bbd4737ff35967d93535ed8af",
-    "by": "gzip (pid 256)"
+    "by": "gzip (pid 256)",
+    "at": 68
    },
    {
     "path": "/tmp/x86-ops",
@@ -453,7 +536,8 @@
     "size": 1264,
     "uid": 1000,
     "sha256": "bdb63b2d37ad3cd3ed3b4b21fce8e9e3f04b4c6f23a554ce516f8963f274d72b",
-    "by": "gzip (pid 250)"
+    "by": "gzip (pid 250)",
+    "at": 27
    }
   ],
   "modified": [],

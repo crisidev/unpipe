@@ -23,6 +23,10 @@ export interface ExecReport {
   argv: string[];
   /** Not arm64: what it is built for. */
   isa?: Isa;
+  /** When it began, in ms after the run's start (Report.run's clock: the script's shell is made at 0). */
+  at?: number;
+  /** The uid the kernel recorded at its exec: its caller's (sudo itself is the user's, what sudo runs is root's). Absent in older recordings. */
+  uid?: number;
 }
 
 export interface ProcessReport {
@@ -32,7 +36,34 @@ export interface ProcessReport {
   exe?: string;
   execs: ExecReport[];
   exit?: string;
+  /**
+   * The program that started it: its index in Report.processes (the nearest
+   * ancestor listed there; a pid alone does not name a process). Absent
+   * when none of its ancestors is a program of the run (a service systemd
+   * started): ppid then says who made it.
+   */
+  parent?: number;
+  /** When it was made and when it ended, in ms after the run's start. */
+  start?: number;
+  end?: number;
 }
+
+/** A change's author, when the trace has one: "program (pid N)", and when it last changed it (ms after the run's start). */
+export interface Author {
+  by?: string;
+  at?: number;
+}
+
+/**
+ * A connection as the network saw it, and who made it. The network does not
+ * know the process: the trace's connect() calls to the same address and port
+ * do. pid: every such call came from this one process, so it made the
+ * connection. pids: they came from several, and the connection was one of
+ * theirs (which is not known; nothing is guessed). at: when the call was made,
+ * given only when calls and connections there pair one to one, from one
+ * process. All absent when no call matched, and in older reports.
+ */
+export type ConnectionReport = Connection & { pid?: number; pids?: number[]; at?: number };
 
 /**
  * How an integrity problem begins when the machine's own disk failed (a
@@ -57,21 +88,34 @@ export interface Report {
   };
   processes: ProcessReport[];
   files: {
-    created: (Omit<Change, "src"> & { by?: string })[];
-    modified: (Omit<Change, "src"> & { by?: string })[];
-    deleted: { path: string; by?: string }[];
+    created: (Omit<Change, "src"> & Author)[];
+    modified: (Omit<Change, "src"> & Author)[];
+    deleted: ({ path: string } & Author)[];
     /** Created then removed again before the end (downloads unpacked into /tmp, …). */
     transient: string[];
   };
   /** Where the guest reached the internet (environment.network); private, reserved and the host's own addresses and SMTP are refused. */
-  network: { lookups: Lookup[]; connections: Connection[] };
+  network: { lookups: Lookup[]; connections: ConnectionReport[] };
   /** What the run used (resources.ts): absent for recordings without samples. */
   resources?: Resources;
   findings: Finding[];
-  output: { stdout: string; stderr: string };
+  /**
+   * What the script printed (the end of it). With tty, it printed to a
+   * terminal: stdout holds the terminal's transcript, both streams as they
+   * came, escape sequences and all (a renderer shows a safe subset and never
+   * passes them on), and stderr is empty.
+   */
+  output: { stdout: string; stderr: string; tty?: boolean };
 }
 
 const tail = (s: string, n = 8000) => (s.length > n ? `…${s.slice(-n)}` : s);
+/** The same, for a terminal's transcript: cut at a line's start, so no escape sequence is cut in two. */
+const tailLines = (s: string, n = 8000) => {
+  if (s.length <= n) return s;
+  const t = s.slice(-n);
+  const nl = t.indexOf("\n");
+  return `…\n${nl >= 0 && nl < n / 2 ? t.slice(nl + 1) : t}`;
+};
 
 /**
  * The guest's way out: "host" the dev CLI's machine, "local" the page's user's
@@ -104,17 +148,34 @@ export function buildReport(r: RunResult, meta: ReportMeta): Report {
   const { trace } = r;
   // Processes are keys into trace.procs (src/trace.ts); a report shows their pids.
   const pidOf = (key: number) => trace.procs.get(key)?.pid ?? 0;
+  // The run's clock: 0 is when the script's shell was made.
+  const rootProc = trace.root !== undefined ? trace.procs.get(trace.root) : undefined;
+  const t0 = Number(rootProc?.start ?? rootProc?.execs[0]?.t ?? NaN);
+  const at = (t: string | undefined) => (t === undefined || Number.isNaN(t0) ? undefined : Math.max(0, Math.round((Number(t) - t0) * 1000)));
+  const listed = [...trace.procs.values()].filter((p) => !p.thread && p.execs.length);
+  const indexOf = new Map(listed.map((p, i) => [p.key, i]));
+  /** The nearest ancestor that is listed (a fork that never ran a program is not). */
+  const parentIndex = (key: number): number | undefined => {
+    for (let p = trace.procs.get(key), n = 0; p?.parent !== undefined && n < 64; p = trace.procs.get(p.parent), n++) {
+      const i = indexOf.get(p.parent);
+      if (i !== undefined) return i;
+    }
+    return undefined;
+  };
   const proc = (key: number): ProcessReport => {
     const p = trace.procs.get(key)!;
     return {
       pid: p.pid,
       ppid: p.parent !== undefined ? pidOf(p.parent) : undefined,
       exe: p.execs.at(-1)?.path ?? procExe(trace, key),
-      execs: p.execs.map((e) => ({ exe: e.path, argv: e.argv, isa: e.isa })),
+      execs: p.execs.map((e) => ({ exe: e.path, argv: e.argv, isa: e.isa, at: at(e.t), uid: e.uid })),
       exit: p.exit ? (p.exit.signal ? `killed by ${p.exit.signal}` : `exit ${p.exit.code}`) : undefined,
+      parent: parentIndex(key),
+      start: at(p.start),
+      end: at(p.exit?.t),
     };
   };
-  const processes = [...trace.procs.values()].filter((p) => !p.thread && p.execs.length).map((p) => proc(p.key));
+  const processes = listed.map((p) => proc(p.key));
 
   // Who changed each path, from the trace. Content changes (writes, creates,
   // renames, links, deletions, and times set: a new mtime is what the diff
@@ -122,6 +183,8 @@ export function buildReport(r: RunResult, meta: ReportMeta): Report {
   // traced chmod must not take the credit for an untraced write.
   const contentBy = new Map<string, string>();
   const metaBy = new Map<string, string>();
+  /** When each author last changed its path: `who` TAB path → ms after the run's start. */
+  const when = new Map<string, number | undefined>();
   // Files the trace saw made, under the names they have at the end.
   const made = new Set<string>();
   for (const f of trace.files) {
@@ -136,6 +199,8 @@ export function buildReport(r: RunResult, meta: ReportMeta): Report {
     const exe = procExe(trace, f.proc);
     if (!exe) continue;
     const who = `${exe.split("/").pop()} (pid ${pidOf(f.proc)})`;
+    when.set(`${who}\t${f.path}`, at(f.t));
+    if (f.from && f.op === "rename") when.set(`${who}\t${f.from}`, at(f.t));
     if (f.op === "chmod" || f.op === "chown") metaBy.set(f.path, who);
     else {
       contentBy.set(f.path, who);
@@ -146,7 +211,12 @@ export function buildReport(r: RunResult, meta: ReportMeta): Report {
         // new one. The trace is in order, so earlier changes are known.
         const under = f.from + "/";
         for (const by of [contentBy, metaBy])
-          for (const [p, w] of [...by]) if (p.startsWith(under)) by.set(f.path + p.slice(f.from.length), w);
+          for (const [p, w] of [...by])
+            if (p.startsWith(under)) {
+              const moved = f.path + p.slice(f.from.length);
+              by.set(moved, w);
+              when.set(`${w}\t${moved}`, when.get(`${w}\t${p}`));
+            }
       }
     }
   }
@@ -164,13 +234,36 @@ export function buildReport(r: RunResult, meta: ReportMeta): Report {
   const attribute = (c: { path: string; content: boolean; type: string }) =>
     contentBy.get(c.path) ?? (c.content ? undefined : metaBy.get(c.path)) ?? viaSystemd(c);
   // src is where the collector found the file: internal, not part of the report.
-  const created = r.fs.created.map(({ src: _src, ...c }) => ({ ...c, by: attribute(c) }));
-  const modified = r.fs.modified.map(({ src: _src, ...c }) => ({ ...c, by: attribute(c) }));
-  const deleted = r.fs.deleted.map((path) => ({ path, by: contentBy.get(path) ?? viaSystemd({ path }) }));
+  const author = (path: string, by: string | undefined): Author => ({ by, at: by === undefined ? undefined : when.get(`${by}\t${path}`) });
+  const created = r.fs.created.map(({ src: _src, ...c }) => ({ ...c, ...author(c.path, attribute(c)) }));
+  const modified = r.fs.modified.map(({ src: _src, ...c }) => ({ ...c, ...author(c.path, attribute(c)) }));
+  const deleted = r.fs.deleted.map((path) => ({ path, ...author(path, contentBy.get(path) ?? viaSystemd({ path })) }));
   const final = new Set([...created, ...modified].map((c) => c.path));
   const transient = [...made].filter((p) => !final.has(p))
     .filter((p) => !/^\/(dev|proc|sys)\//.test(p) && !runNoise(p))
     .sort();
+
+  // Who connected: the processes whose connect() calls went to the address
+  // and port. One process is certain; several are listed, never picked from.
+  const callers = new Map<string, { pid: number; at?: number }[]>();
+  for (const c of trace.connects) {
+    if (c.host === undefined || c.port === undefined) continue;
+    const k = `${c.host}:${c.port}`;
+    callers.set(k, [...(callers.get(k) ?? []), { pid: pidOf(c.proc), at: at(c.t) }]);
+  }
+  const there = new Map<string, number>();
+  for (const c of r.connections) there.set(`${c.host}:${c.port}`, (there.get(`${c.host}:${c.port}`) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  const connections = r.connections.map((c): ConnectionReport => {
+    const k = `${c.host}:${c.port}`;
+    const calls = callers.get(k) ?? [];
+    const pids = [...new Set(calls.map((x) => x.pid))];
+    const n = seen.get(k) ?? 0;
+    seen.set(k, n + 1);
+    if (pids.length > 1) return { ...c, pids };
+    if (pids.length === 0) return { ...c };
+    return { ...c, pid: pids[0], ...(calls.length === there.get(k) ? { at: calls[n]?.at } : {}) };
+  });
 
   const leftovers = r.leftovers.map(proc);
   const findings = detect(makeContext(r, { processes, leftovers, created, modified, deleted }));
@@ -191,10 +284,10 @@ export function buildReport(r: RunResult, meta: ReportMeta): Report {
     run: { durationMs: r.durationMs, exitCode: r.exitCode, signal: r.signal, timedOut: r.timedOut, stopped: r.stopped, leftovers, integrity: r.integrity },
     processes,
     files: { created, modified, deleted, transient },
-    network: { lookups: r.lookups, connections: r.connections },
+    network: { lookups: r.lookups, connections },
     resources: resources(r),
     findings,
-    output: { stdout: tail(r.stdout), stderr: tail(r.stderr) },
+    output: r.tty ? { stdout: tailLines(r.stdout), stderr: "", tty: true } : { stdout: tail(r.stdout), stderr: tail(r.stderr) },
   };
 }
 
@@ -247,9 +340,9 @@ export function renderReport(rep: Report, opts: { color?: boolean } = {}): strin
 
   const f = rep.files;
   out.push(bold("files") + dim(`  ${f.created.length} created, ${f.modified.length} modified, ${f.deleted.length} deleted, ${f.transient.length} transient`));
-  const fmt = (x: Omit<Change, "src"> & { by?: string }) =>
+  const fmt = (x: Omit<Change, "src"> & Author) =>
     `${short(x.path)}${x.type === "d" ? "/" : ""}${x.by ? dim(`  ← ${esc(x.by)}`) : ""}${x.trusted ? "" : dim("  (read in the run VM)")}`;
-  const section = (label: string, xs: (Omit<Change, "src"> & { by?: string })[]) => {
+  const section = (label: string, xs: (Omit<Change, "src"> & Author)[]) => {
     if (!xs.length) return;
     const files = xs.filter((x) => x.type !== "d");
     const dirs = xs.length - files.length;

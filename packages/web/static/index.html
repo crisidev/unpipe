@@ -40,7 +40,7 @@ or paste the script itself"></textarea>
   <div class="row">
     <button class="btn primary" id="run">run</button>
     <details class="settings" id="settings">
-      <summary id="summary">x86_64 · 1 CPU · 2 GiB · 600 s · 10 s after exit</summary>
+      <summary id="summary">x86_64 · 2 CPU · 2 GiB · 600 s · 10 s after exit</summary>
       <div class="fields">
         <span class="k">machine</span>
         <span class="seg" role="radiogroup" aria-label="machine">
@@ -56,11 +56,11 @@ or paste the script itself"></textarea>
         <span class="k">CPUs</span>
         <span>
           <span class="seg" role="radiogroup" aria-label="CPUs">
-            <label><input type="radio" name="cpus" value="1" checked><span>1</span></label>
-            <label><input type="radio" name="cpus" value="2" disabled><span>2</span></label>
-            <label><input type="radio" name="cpus" value="4" disabled><span>4</span></label>
+            <label><input type="radio" name="cpus" value="1"><span>1</span></label>
+            <label><input type="radio" name="cpus" value="2" checked><span>2</span></label>
+            <label><input type="radio" name="cpus" value="4"><span>4</span></label>
           </span>
-          <span class="hint">2 and 4 soon</span>
+          <span class="hint">2 CPU and 2 GiB start at once; others boot once in this browser</span>
         </span>
         <span class="k">time limit</span>
         <span><input id="timeout" type="number" value="600" min="10" max="1800" aria-label="time limit, seconds"> s</span>

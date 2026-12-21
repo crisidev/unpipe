@@ -38,10 +38,13 @@
       "sh",
       "-s",
       "--"
-     ]
+     ],
+     "at": 21
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "start": 0,
+   "end": 366
   },
   {
    "pid": 249,
@@ -54,10 +57,14 @@
       "sudo",
       "tee",
       "/usr/local/sbin/h"
-     ]
+     ],
+     "at": 31
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 30,
+   "end": 176
   },
   {
    "pid": 250,
@@ -70,10 +77,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 114
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 113,
+   "end": 123
   },
   {
    "pid": 251,
@@ -85,10 +96,14 @@
      "argv": [
       "tee",
       "/usr/local/sbin/h"
-     ]
+     ],
+     "at": 146
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 145,
+   "end": 169
   },
   {
    "pid": 252,
@@ -102,10 +117,14 @@
       "chmod",
       "755",
       "/usr/local/sbin/h"
-     ]
+     ],
+     "at": 177
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 177,
+   "end": 269
   },
   {
    "pid": 253,
@@ -118,10 +137,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 237
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 4,
+   "start": 236,
+   "end": 244
   },
   {
    "pid": 254,
@@ -134,10 +157,14 @@
       "chmod",
       "755",
       "/usr/local/sbin/h"
-     ]
+     ],
+     "at": 257
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 4,
+   "start": 252,
+   "end": 262
   },
   {
    "pid": 256,
@@ -150,10 +177,14 @@
       "sudo",
       "tee",
       "/proc/sys/kernel/core_pattern"
-     ]
+     ],
+     "at": 270
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 269,
+   "end": 350
   },
   {
    "pid": 257,
@@ -166,10 +197,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 323
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 7,
+   "start": 322,
+   "end": 327
   },
   {
    "pid": 258,
@@ -181,10 +216,14 @@
      "argv": [
       "tee",
       "/proc/sys/kernel/core_pattern"
-     ]
+     ],
+     "at": 340
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 7,
+   "start": 339,
+   "end": 346
   },
   {
    "pid": 259,
@@ -197,10 +236,14 @@
       "sh",
       "-c",
       "ulimit -c unlimited; kill -SEGV $$"
-     ]
+     ],
+     "at": 351
     }
    ],
-   "exit": "killed by SIGSEGV"
+   "exit": "killed by SIGSEGV",
+   "parent": 0,
+   "start": 351,
+   "end": 365
   },
   {
    "pid": 260,
@@ -210,10 +253,12 @@
      "exe": "/usr/bin/dash",
      "argv": [
       "/usr/bin/dash"
-     ]
+     ],
+     "at": 355
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "end": 366
   },
   {
    "pid": 261,
@@ -226,10 +271,14 @@
       "mkdir",
       "-p",
       "/etc/cron.d"
-     ]
+     ],
+     "at": 359
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 11,
+   "start": 359,
+   "end": 364
   }
  ],
  "files": {
@@ -242,7 +291,8 @@
     "mode": "755",
     "size": 4096,
     "uid": 0,
-    "by": "mkdir (pid 261)"
+    "by": "mkdir (pid 261)",
+    "at": 362
    },
    {
     "path": "/etc/cron.d/hidden",
@@ -253,7 +303,8 @@
     "size": 22,
     "uid": 0,
     "sha256": "4bbc7a4b02d6ec098bd684cbe31b9de3a9e718986fed765d6099e529b5d3a818",
-    "by": "dash (pid 260)"
+    "by": "dash (pid 260)",
+    "at": 364
    },
    {
     "path": "/usr/local/sbin/h",
@@ -264,7 +315,8 @@
     "size": 81,
     "uid": 0,
     "sha256": "500de1f4ec71f1cebcb1f943b7fc2ebf463c39e235c46db85b70ff85e2e54627",
-    "by": "tee (pid 251)"
+    "by": "tee (pid 251)",
+    "at": 152
    }
   ],
   "modified": [],

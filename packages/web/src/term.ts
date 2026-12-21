@@ -1,8 +1,11 @@
 // The running terminal: unpipe's own steps as boot lines, the machine's
 // ready block, the command at a prompt, what the script prints as it prints
-// it, and the closing status lines. What the script prints reaches the DOM
-// as text, with control and invisible characters shown (text.ts esc).
-import { esc, TAGS, type StatusLine, type Tag } from "./text.ts";
+// it, and the closing status lines. What the script prints goes through a
+// small terminal (ansi.ts: colours, carriage return, erase-in-line; every
+// other escape dropped, control and invisible characters shown) and reaches
+// the DOM as text nodes with class names from its fixed set.
+import { Screen, type Span, type Stream } from "./ansi.ts";
+import { TAGS, type StatusLine, type Tag } from "./text.ts";
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => {
   const e = document.createElement(tag);
@@ -10,6 +13,11 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
   if (text !== undefined) e.textContent = text;
   return e;
 };
+
+/** A line of spans as nodes: text, in a span with the style's classes when it has any. */
+export function spanNodes(spans: Span[]): (Node | string)[] {
+  return spans.map((s) => (s.cls ? el("span", s.cls, s.text) : s.text));
+}
 
 const TAG_CLASS: Record<Tag, string> = { ok: "okb", wait: "wait", none: "off", err: "errb" };
 /** Output lines kept in the terminal; a longer run drops its oldest. */
@@ -42,6 +50,7 @@ export class Term {
   readonly #cursor = el("span", "cursor");
   /** The output line being written, and every output line still shown. */
   #line?: HTMLDivElement;
+  #screen = new Screen();
   #lines: HTMLDivElement[] = [];
   #dropped = 0;
   #note?: HTMLDivElement;
@@ -60,6 +69,7 @@ export class Term {
   reset(): void {
     this.#root.replaceChildren();
     this.#line = undefined;
+    this.#screen = new Screen();
     this.#lines = [];
     this.#dropped = 0;
     this.#note = undefined;
@@ -100,7 +110,9 @@ export class Term {
   /** The command at the prompt; the cursor waits on the next line for what it prints. */
   prompt(command: string): void {
     const d = el("div");
-    d.append(el("span", "prompt", "user@unkernel:~$ "), command);
+    const p = el("span", "prompt");
+    p.append(el("span", "p1", "❯"), el("span", "p2", "❯"), el("span", "p3", "❯"), " ", el("span", "cwd", "~"), " ");
+    d.append(p, el("span", "typed", command));
     this.#append(d);
     this.#newLine();
   }
@@ -123,15 +135,37 @@ export class Term {
     }
   }
 
-  /** What the script printed, as it came: a chunk may end mid-line, and the two streams share lines as on a terminal. */
-  write(stream: "stdout" | "stderr", text: string): void {
+  /**
+   * What the script printed, as it came: a chunk may end mid-line (or inside
+   * an escape sequence), and the two streams share lines, as on a terminal;
+   * each character keeps the colour of its stream. A carriage return writes
+   * over the line (a progress bar stays one line).
+   */
+  write(stream: Stream, text: string): void {
     if (!this.#line) this.#newLine();
     const follow = this.#follow;
-    text.split("\n").forEach((part, i) => {
-      if (i > 0) this.#newLine();
-      if (part) this.#cursor.before(stream === "stderr" ? el("span", "err", esc(part, true)) : esc(part, true));
-    });
+    for (const spans of this.#screen.write(text, stream)) {
+      this.#line!.replaceChildren(...spanNodes(spans));
+      this.#newLine();
+    }
+    this.#line!.replaceChildren(...spanNodes(this.#screen.current()), this.#cursor);
     if (follow) this.#root.scrollTop = this.#root.scrollHeight;
+  }
+
+  /**
+   * How many characters fit on one line of the terminal as it is shown now:
+   * the width the script's own terminal is given, so what it draws to the
+   * width (progress bars, tables) fits. 80 when it cannot be measured.
+   */
+  columns(): number {
+    const probe = el("span", undefined, "0".repeat(20));
+    this.#root.append(probe);
+    const w = probe.getBoundingClientRect().width / 20;
+    probe.remove();
+    const style = getComputedStyle(this.#root);
+    const inner = this.#root.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const n = Math.floor(inner / w);
+    return Number.isFinite(n) && n > 0 ? Math.max(20, Math.min(200, n)) : 80;
   }
 
   /** The script is over: no cursor, and no empty last line. */

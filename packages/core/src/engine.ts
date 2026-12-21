@@ -2,7 +2,7 @@
 // machine (Machine), then the run's disk read by a clean VM. This part runs
 // wherever the unkernel SDK does: the CLI (vm.ts) gives it a machine from its
 // cache and the host's network, the page one from the server and Wisp.
-import type { BlockDevice, CreateKernelOptions, DiskSnapshotState, ExitResult, KernelInstance, NetBackend } from "unkernel";
+import type { BlockDevice, CreateKernelOptions, DiskSnapshotState, ExitResult, KernelInstance, NetBackend, Pty } from "unkernel";
 import { createKernel, decodeSnapshot } from "unkernel";
 import {
   KERNEL_STATE_SCRIPT,
@@ -19,7 +19,7 @@ import {
 import type { FsDiff, KernelState, Listing, Mount } from "./fsdiff.ts";
 import { UNITS_SCRIPT, diffUnits, failing, parseUnits, pickLogLines, unitLogScript } from "./guest.ts";
 import type { Units } from "./guest.ts";
-import { CALLS_PER_NAME, KernelTrace, type Sample } from "./ktrace.ts";
+import { CALLS_PER_NAME, KernelTrace, unshared, type Sample } from "./ktrace.ts";
 import type { Connection, Lookup } from "./net.ts";
 import { procExe, type Trace } from "./trace.ts";
 
@@ -27,9 +27,16 @@ export const MEMORY_MIB = 2048;
 /**
  * The memory a reader can choose (MiB), MEMORY_MIB the default: a snapshot
  * keeps the memory it was taken with, so each is a saved machine of its own
- * (vm.ts ensureTemplate, packages/web/build.ts). One CPU for now.
+ * (vm.ts ensureTemplate, packages/web/build.ts).
  */
 export const MEMORY_PRESETS = [1024, 2048, 4096] as const;
+export const CPUS = 2;
+/**
+ * The CPUs a reader can choose, CPUS the default: a snapshot keeps its CPU
+ * count too (the SDK refuses a restore with another), so each count and
+ * memory is a saved machine. The SMP kernel runs them all.
+ */
+export const CPU_PRESETS = [1, 2, 4] as const;
 const HASH_LIMIT = 64 * 1024 * 1024;
 const GUEST_USER = "user";
 const GUEST_HOME = "/home/user";
@@ -76,6 +83,8 @@ export interface Machine {
   image: string;
   /** Its memory (MiB), as the snapshot was taken (MEMORY_PRESETS). */
   memoryMiB: number;
+  /** Its CPUs, as the snapshot was taken (CPU_PRESETS). */
+  cpus: number;
   /** Where the distro's upper layer is, on the data disk (fsdiff.ts upperDir). */
   upper: string;
   /** encodeSnapshot() of the machine. */
@@ -167,6 +176,8 @@ export interface RunOptions {
   script: Uint8Array;
   /** The machine's memory (MiB), one of MEMORY_PRESETS (Node: which saved machine; default MEMORY_MIB). */
   memoryMiB?: number;
+  /** Its CPUs, one of CPU_PRESETS (Node: which saved machine; default CPUS). */
+  cpus?: number;
   shell: "sh" | "bash";
   args: string[];
   /** Kill the run after this long (the script and anything it left). */
@@ -193,6 +204,14 @@ export interface RunOptions {
    * stdout and stderr with or without it.
    */
   onOutput?: (stream: "stdout" | "stderr", text: string) => void;
+  /**
+   * With onOutput: the script prints to a terminal of this size, as under
+   * `curl … | sh` typed at one (openTerminal). Its stdout and stderr are
+   * then one stream, in the exact order written (a terminal cannot tell them
+   * apart either): onOutput gets it as "stdout", escape sequences and all,
+   * and the result holds it as stdout, with tty set.
+   */
+  terminal?: { cols: number; rows: number };
   /** How the script's shell ended, as soon as it has (before grace and collection). */
   onExit?: (end: ScriptEnd) => void;
 }
@@ -214,6 +233,8 @@ export interface RunResult {
   connections: Connection[];
   stdout: string;
   stderr: string;
+  /** The script printed to a terminal (RunOptions.terminal): stdout is its transcript, stderr empty. */
+  tty?: boolean;
   exitCode?: number;
   signal?: string;
   timedOut: boolean;
@@ -262,6 +283,7 @@ export async function runOn(machine: Machine, net: NetLog, opts: RunOptions, mar
       disks: [disk],
       net: net.backend,
       memoryMiB: machine.memoryMiB,
+      cpus: machine.cpus,
       log: quiet,
       restore: decodeSnapshot(tpl.snap),
     });
@@ -295,6 +317,7 @@ export async function runOn(machine: Machine, net: NetLog, opts: RunOptions, mar
       connections: [...net.connections],
       stdout: w.r.stdout,
       stderr: w.r.stderr,
+      tty: w.tty || undefined,
       exitCode: rootProc?.exit?.code,
       signal: rootProc?.exit?.signal,
       timedOut: w.timedOut,
@@ -306,26 +329,34 @@ export async function runOn(machine: Machine, net: NetLog, opts: RunOptions, mar
       image: vm.distro?.image ?? machine.image,
       arch: machine.arch,
       memoryMiB: machine.memoryMiB,
-      cpus: 1,
+      cpus: machine.cpus,
       runtime: w.kAfter ? { ...diffKernelState(kBefore, w.kAfter), units: w.uAfter ? diffUnits(tpl.uBefore, w.uAfter) : [], logs: w.logs } : undefined,
       integrity: { complete: problems.length === 0, problems },
     };
   }
 }
 
-/** The command that runs the script, as the user, under a marker $0 (the trace's root). */
-function scriptCommand(opts: RunOptions, marker: string): string {
+/** What TERM says on a terminal (openTerminal): what most readers' own terminals say. */
+const TERM_NAME = "xterm-256color";
+
+/**
+ * The command that runs the script, as the user, under a marker $0 (the
+ * trace's root). pts: the terminal its stdout and stderr go to. Its stdin is
+ * the script either way, as under `curl … | sh`.
+ */
+function scriptCommand(opts: RunOptions, marker: string, pts?: number): string {
   const env = [
     `HOME=${GUEST_HOME}`,
     `USER=${GUEST_USER}`,
     `LOGNAME=${GUEST_USER}`,
     `SHELL=/bin/bash`,
     `PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`,
-    `TERM=dumb`,
+    `TERM=${pts === undefined ? "dumb" : TERM_NAME}`,
     `LANG=C.UTF-8`,
   ];
   // The marker is $0 of a shell that execs on, so the script never sees it.
   return (
+    (pts === undefined ? "" : `exec >/dev/pts/${pts} 2>&1 && `) +
     `cd ${GUEST_HOME} && exec /bin/sh -c ${shq(
       `exec setpriv --reuid=${GUEST_USER} --regid=${GUEST_USER} --init-groups -- env -i ${env.map(shq).join(" ")} ` +
         `${opts.shell} -s -- "$@" < /run/unpipe/script.sh`,
@@ -338,59 +369,104 @@ type Exec = Awaited<ReturnType<typeof root>>;
 /** exec()'s own limit on stdout and stderr, each. */
 const MAX_OUTPUT = 64 * 1024 * 1024;
 
+/** How long the terminal has to hand over its last output once the script's shell is gone. */
+const TERMINAL_END_MS = 5000;
+
 /**
- * root(), with what the command prints handed to onOutput as it comes. It
+ * The terminal a script prints to: a pty of the guest's, held open by a
+ * program of ours (cat, which waits for input that comes only at the end:
+ * rootStreamed). The script's stdout and
+ * stderr are opened on it (scriptCommand), but it is nobody's controlling
+ * terminal but the holder's: the script's stdin is still the script, and
+ * /dev/tty does not open, so a script that asks a question gets no answer
+ * at once (as on pipes) in place of waiting for one until the time limit.
+ * Made before the recording begins, so the holder is not one of the run's
+ * programs. Undefined when the guest cannot (the run then prints to pipes).
+ */
+async function openTerminal(vm: KernelInstance, size: { cols: number; rows: number }): Promise<Pty | undefined> {
+  const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(Number(n)) || lo));
+  try {
+    const term = await vm.spawn("cat", [], { user: "root", cols: clamp(size.cols, 20, 300), rows: clamp(size.rows, 5, 200), term: TERM_NAME, timeout: 30_000 });
+    // The script's user owns its terminal, as a person owns theirs: it can open /dev/stdout again.
+    const own = await root(vm, `chown ${GUEST_USER} /dev/pts/${term.pts}`).catch(() => undefined);
+    if (own?.exitCode === 0) return term;
+    await term.close().catch(() => {});
+  } catch {}
+  return undefined;
+}
+
+/**
+ * root(), with what the command prints handed to onOutput as it comes. With
+ * term (openTerminal), what the terminal shows is the command's stdout. It
  * settles as exec() does: the same strings, the program killed and the call
  * rejected when the signal aborts, the output passes exec()'s limit or the
- * connection is lost.
+ * connection is lost (the error then carries what was printed, as `output`).
  */
-async function rootStreamed(vm: KernelInstance, cmd: string, signal: AbortSignal, onOutput: NonNullable<RunOptions["onOutput"]>): Promise<Exec> {
+async function rootStreamed(vm: KernelInstance, cmd: string, signal: AbortSignal, onOutput: NonNullable<RunOptions["onOutput"]>, term?: Pty): Promise<Exec> {
   const p = await vm.spawn("sh", ["-c", cmd], { pty: false, user: "root", signal, timeout: 600_000 });
   let failure: Error | undefined;
   const fail = (e: Error) => {
     if (failure) return;
     failure = e;
     p.kill("KILL");
+    // The terminal's output ends with it: nothing is left to wait for.
+    void term?.close().catch(() => {});
   };
   const onAbort = () => fail(new Error("the script was aborted"));
   signal.addEventListener("abort", onAbort);
   if (signal.aborted) onAbort();
+  // What it printed so far: kept when the run is cut short too (the time limit).
+  const got = { stdout: "", stderr: "" };
+  const take = (name: "stdout" | "stderr", text: string) => {
+    if (!text) return;
+    got[name] += text;
+    // A watcher that throws must not end the run.
+    try {
+      onOutput(name, text);
+    } catch {}
+  };
   const collect = async (stream: ReadableStream<Uint8Array>, name: "stdout" | "stderr") => {
     const decoder = new TextDecoder();
     const reader = stream.getReader();
-    let out = "";
     let n = 0;
-    const take = (text: string) => {
-      if (!text) return;
-      out += text;
-      // A watcher that throws must not end the run.
-      try {
-        onOutput(name, text);
-      } catch {}
-    };
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
       if (failure) continue;
       n += value.length;
       if (n > MAX_OUTPUT) fail(new Error(`${name} went over ${MAX_OUTPUT} bytes`));
-      else take(decoder.decode(value, { stream: true }));
+      else take(name, decoder.decode(unshared(value), { stream: true }));
     }
-    if (!failure) take(decoder.decode());
-    return out;
+    if (!failure) take(name, decoder.decode());
   };
   try {
     // No input: end of file at once.
     const stdin = p.stdin.getWriter().close().catch(() => {});
-    const [stdout, stderr] = await Promise.all([collect(p.stdout, "stdout"), collect(p.stderr, "stderr"), stdin]);
+    // On a terminal the pipes stay empty (the command's first words send both
+    // streams to it), unless the shell could not: what it says then is shown too.
+    const screen = term ? collect(term.output, "stdout") : undefined;
+    // A terminal that fails ends its output with an error: the run goes on without it.
+    screen?.catch(() => {});
+    await Promise.all([collect(p.stdout, "stdout"), collect(p.stderr, term ? "stdout" : "stderr"), stdin]);
     const end = await p.ended;
+    if (term && screen) {
+      // The script's shell is gone: end the terminal, which sends what is
+      // left of its output first (a daemon may hold it open for ever). Its
+      // holder reads end of file and leaves on its own: a signal would be a
+      // call the trace records, and a finding.
+      void term.write("\x04").catch(() => {});
+      const late = setTimeout(() => void term.close().catch(() => {}), TERMINAL_END_MS);
+      await screen.catch(() => {});
+      clearTimeout(late);
+    }
     if (failure) throw failure;
-    if (end.type === "exit") return { stdout, stderr, exitCode: end.code, signal: null };
-    if (end.type === "signal") return { stdout, stderr, exitCode: null, signal: end.signal };
+    if (end.type === "exit") return { ...got, exitCode: end.code, signal: null };
+    if (end.type === "signal") return { ...got, exitCode: null, signal: end.signal };
     throw new Error("the connection to the script was lost");
   } catch (e) {
     await p.close().catch(() => {});
-    throw failure ?? e;
+    // What it had printed goes with the failure: a run stopped at its time limit still reports it.
+    throw Object.assign(failure ?? (e instanceof Error ? e : new Error(String(e))), { output: { ...got } });
   } finally {
     signal.removeEventListener("abort", onAbort);
   }
@@ -406,6 +482,8 @@ async function watch(vm: KernelInstance, net: NetLog, upper: string, uBefore: Un
   const { progress } = opts;
   let kt: KernelTrace | undefined;
   let drainer: ReturnType<typeof setInterval> | undefined;
+  /** The terminal the script prints to (RunOptions.terminal). */
+  let term: Pty | undefined;
   let r: Exec | undefined;
   let timedOut = false;
   let durationMs = 0;
@@ -440,6 +518,7 @@ async function watch(vm: KernelInstance, net: NetLog, upper: string, uBefore: Un
     mark("baseline");
 
     progress("running the script");
+    if (opts.onOutput && opts.terminal) term = await openTerminal(vm, opts.terminal);
     const t0 = Date.now();
     // What runs already (systemd, journald), while the guest is still ours.
     const ps = await root(vm, PROGRAMS_SCRIPT);
@@ -454,14 +533,17 @@ async function watch(vm: KernelInstance, net: NetLog, upper: string, uBefore: Un
       timedOut = true;
       ac.abort();
     }, opts.timeoutMs);
-    const command = scriptCommand(opts, marker);
-    r = await (opts.onOutput ? rootStreamed(vm, command, ac.signal, opts.onOutput) : root(vm, command, undefined, ac.signal)).catch(async (e: unknown) => {
+    const command = scriptCommand(opts, marker, term?.pts);
+    // Streamed with or without a watcher: exec() would keep nothing of a run it had to kill.
+    r = await rootStreamed(vm, command, ac.signal, opts.onOutput ?? quiet, term).catch(async (e: unknown) => {
       if (!timedOut) {
         // Did the machine go? Its exit may settle a moment after the command fails.
         await Promise.race([vm.exited.catch(() => {}), new Promise((ok) => setTimeout(ok, 2000))]);
         if (!stopped) throw e;
       }
-      return { stdout: "", stderr: "", exitCode: null, signal: null } as unknown as Exec;
+      // Stopped at the time limit, or the machine went: what it printed until then is kept.
+      const output = (e as { output?: { stdout: string; stderr: string } } | null)?.output;
+      return { stdout: output?.stdout ?? "", stderr: output?.stderr ?? "", exitCode: null, signal: null } as unknown as Exec;
     });
     clearTimeout(timer);
     durationMs = Date.now() - t0;
@@ -519,7 +601,7 @@ async function watch(vm: KernelInstance, net: NetLog, upper: string, uBefore: Un
     await vm.exited.catch(() => {});
     mark("stop");
   }
-  return { kt: kt!, r, timedOut, stopped, durationMs, runAfter, kAfter, uAfter, logs };
+  return { kt: kt!, r, tty: term !== undefined, timedOut, stopped, durationMs, runAfter, kAfter, uAfter, logs };
 }
 
 /**

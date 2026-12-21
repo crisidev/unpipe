@@ -4,7 +4,7 @@
 import pkg from "../../../package.json" with { type: "json" };
 import type { Arch, ScriptEnd } from "../../core/src/engine.ts";
 import type { Report } from "../../core/src/report.ts";
-import { downloadEstimate, forgetOld, isKept, machineIndex, savedMachine, type MachineIndex } from "./machine.ts";
+import { downloadEstimate, forgetOld, isKept, isSaved, machineIndex, type MachineIndex } from "./machine.ts";
 import { Monitor } from "./monitor.ts";
 import { localAnswers, probeNetwork, serverHasNetwork, type Network } from "./net.ts";
 import { showPanel, type NoNetwork } from "./panel.ts";
@@ -13,6 +13,8 @@ import { fromFragment, localProxy, shellOf } from "./script.ts";
 import type { RunEvent, RunRequest } from "./runner.ts";
 import { Term, type Step } from "./term.ts";
 import {
+  bootedLine,
+  bootingLine,
   collectedLine,
   downloadNote,
   downloadingLine,
@@ -72,6 +74,7 @@ const picked = (name: string) => document.querySelector<HTMLInputElement>(`input
 const radios = (name: string) => [...document.querySelectorAll<HTMLInputElement>(`input[name=${name}]`)];
 const archNow = () => picked("arch") as Arch;
 const memNow = () => Number(picked("mem"));
+const cpusNow = () => Number(picked("cpus"));
 /** A number field's value, within its own bounds. */
 const number = (id: string) => {
   const e = $<HTMLInputElement>(id);
@@ -82,25 +85,17 @@ const number = (id: string) => {
 /** The settings line and, beside the button, what the chosen machine's first run downloads. */
 async function settingsChanged(index: MachineIndex | null) {
   const arch = archNow();
-  if (index) {
-    // A memory preset this architecture does not have is not offered; the choice falls back to its default.
-    const a = index.machines[arch];
-    for (const r of radios("mem")) r.disabled = !a?.memory[r.value];
-    if (a && !a.memory[memNow()]) for (const r of radios("mem")) r.checked = r.value === String(a.defaultMemory);
-  }
   const mib = memNow();
-  $("summary").textContent = settingsSummary({ arch, cpus: Number(picked("cpus")), memoryMiB: mib, timeoutS: number("timeout"), graceS: number("grace") });
-  if (!index) return;
-  const s = savedMachine(index, arch, mib);
-  if (!s) return void ($("progress").textContent = "");
-  const kept = await isKept(index, arch, mib);
+  const cpus = cpusNow();
+  $("summary").textContent = settingsSummary({ arch, cpus, memoryMiB: mib, timeoutS: number("timeout"), graceS: number("grace") });
+  if (!index?.machines[arch]) return void ($("progress").textContent = "");
+  const kept = await isKept(index, arch, cpus, mib);
   // The reader may have chosen again while the cache was asked.
-  if (arch !== archNow() || mib !== memNow()) return;
+  if (arch !== archNow() || mib !== memNow() || cpus !== cpusNow()) return;
   $("progress").textContent = downloadNote({
     cached: kept.machine && kept.kernel,
-    bytes: downloadEstimate(s.m, kept.kernel),
-    memoryMiB: s.mib,
-    isDefault: s.mib === index.machines[arch]?.defaultMemory,
+    bytes: downloadEstimate(index, arch, cpus, mib, kept.kernel),
+    boots: !kept.machine && !isSaved(index, arch, cpus, mib),
   });
 }
 
@@ -186,6 +181,8 @@ async function run(job: Job, network: Network, found: { foundMs?: number; silent
     let compiling: Step | undefined;
     let restoring: Step | undefined;
     let memoryMiB = memNow();
+    let cpus = cpusNow();
+    let booting: Step | undefined;
     // Whether the network reaches the internet, asked while the machine loads.
     const probing = probeNetwork(network);
     let exit: ScriptEnd | undefined;
@@ -216,8 +213,14 @@ async function run(job: Job, network: Network, found: { foundMs?: number; silent
           // Compiled once per page: a later run has no time to say.
           case "compiled":
             return compiling?.set({ tag: "ok", text: "Compiled the kernel", took: m.ms > 0 ? took(m.ms) : undefined });
+          case "booting":
+            step = booting = tm.step({ tag: "wait", text: bootingLine(cpus, memoryMiB) });
+            return;
+          case "booted":
+            return booting?.set({ tag: "ok", text: bootedLine(cpus, memoryMiB), took: took(m.ms) });
           case "loaded":
             memoryMiB = m.memoryMiB;
+            cpus = m.cpus;
             step = restoring = tm.step({ tag: "wait", text: "Restoring the machine" });
             return;
           case "sample":
@@ -259,7 +262,7 @@ async function run(job: Job, network: Network, found: { foundMs?: number; silent
               line.set(networkLine(network.kind, await probing));
             }
             // 3. The machine is ready: the command, then what the script prints.
-            tm.ready("/logo.svg", `Ready in ${seconds(performance.now() - t0)}`, `${arch} · Debian 13 · 1 CPU · ${gib(memoryMiB)}`);
+            tm.ready("/logo.svg", `Ready in ${seconds(performance.now() - t0)}`, `${arch} · Debian 13 · ${cpus} CPU · ${gib(memoryMiB)}`);
             tm.prompt(names.command);
           })();
         }
@@ -280,6 +283,7 @@ async function run(job: Job, network: Network, found: { foundMs?: number; silent
         index,
         arch,
         mib: memNow(),
+        cpus: cpusNow(),
         network,
         script,
         shell,
@@ -287,6 +291,7 @@ async function run(job: Job, network: Network, found: { foundMs?: number; silent
         timeoutMs: timeoutS * 1000,
         graceMs: graceS * 1000,
         version: pkg.version,
+        cols: tm.columns(),
       };
       wk.postMessage(req);
     });
@@ -419,6 +424,8 @@ async function main() {
   if (index && !index.machines[archNow()]) for (const r of radios("arch")) if (!r.disabled) r.checked = true;
   const mem = params.get("mem");
   if (mem) for (const r of radios("mem")) if (r.value === mem) r.checked = true;
+  const cpusParam = params.get("cpus");
+  if (cpusParam) for (const r of radios("cpus")) if (r.value === cpusParam) r.checked = true;
   if (index) void forgetOld(index);
   refreshNote = () => void settingsChanged(index);
   refreshNote();

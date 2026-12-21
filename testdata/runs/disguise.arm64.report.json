@@ -38,10 +38,13 @@
       "sh",
       "-s",
       "--"
-     ]
+     ],
+     "at": 22
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "start": 0,
+   "end": 389
   },
   {
    "pid": 249,
@@ -53,10 +56,14 @@
      "argv": [
       "ls",
       "/sys/block"
-     ]
+     ],
+     "at": 29
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 28,
+   "end": 60
   },
   {
    "pid": 250,
@@ -72,10 +79,14 @@
       "^loop",
       "-e",
       "^ram"
-     ]
+     ],
+     "at": 32
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 29,
+   "end": 61
   },
   {
    "pid": 251,
@@ -87,10 +98,14 @@
      "argv": [
       "head",
       "-1"
-     ]
+     ],
+     "at": 33
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 29,
+   "end": 60
   },
   {
    "pid": 252,
@@ -108,10 +123,14 @@
       "count=0",
       "conv=notrunc",
       "status=none"
-     ]
+     ],
+     "at": 62
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 61,
+   "end": 183
   },
   {
    "pid": 253,
@@ -124,10 +143,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 139
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 4,
+   "start": 139,
+   "end": 148
   },
   {
    "pid": 254,
@@ -144,10 +167,14 @@
       "count=0",
       "conv=notrunc",
       "status=none"
-     ]
+     ],
+     "at": 168
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 4,
+   "start": 163,
+   "end": 174
   },
   {
    "pid": 255,
@@ -163,10 +190,14 @@
       "b",
       "254",
       "0"
-     ]
+     ],
+     "at": 183
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 183,
+   "end": 277
   },
   {
    "pid": 256,
@@ -179,10 +210,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 241
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 7,
+   "start": 240,
+   "end": 246
   },
   {
    "pid": 257,
@@ -197,10 +232,14 @@
       "b",
       "254",
       "0"
-     ]
+     ],
+     "at": 258
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 7,
+   "start": 254,
+   "end": 271
   },
   {
    "pid": 258,
@@ -214,10 +253,14 @@
       "sh",
       "-c",
       "t=$(stat -c %y /etc/passwd) && sed -i \"s/^user:x:1000:/user:x:0000:/\" /etc/passwd && touch -d \"$t\" /etc/passwd"
-     ]
+     ],
+     "at": 278
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 278,
+   "end": 388
   },
   {
    "pid": 259,
@@ -230,10 +273,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 330
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 10,
+   "start": 330,
+   "end": 337
   },
   {
    "pid": 260,
@@ -246,10 +293,14 @@
       "sh",
       "-c",
       "t=$(stat -c %y /etc/passwd) && sed -i \"s/^user:x:1000:/user:x:0000:/\" /etc/passwd && touch -d \"$t\" /etc/passwd"
-     ]
+     ],
+     "at": 348
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 10,
+   "start": 344,
+   "end": 382
   },
   {
    "pid": 261,
@@ -263,10 +314,14 @@
       "-c",
       "%y",
       "/etc/passwd"
-     ]
+     ],
+     "at": 352
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 12,
+   "start": 350,
+   "end": 359
   },
   {
    "pid": 262,
@@ -280,10 +335,14 @@
       "-i",
       "s/^user:x:1000:/user:x:0000:/",
       "/etc/passwd"
-     ]
+     ],
+     "at": 359
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 12,
+   "start": 359,
+   "end": 376
   },
   {
    "pid": 263,
@@ -297,10 +356,14 @@
       "-d",
       "1980-01-01 00:00:00.000000000 +0000",
       "/etc/passwd"
-     ]
+     ],
+     "at": 377
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 12,
+   "start": 377,
+   "end": 382
   }
  ],
  "files": {
@@ -313,7 +376,8 @@
     "mode": "644",
     "size": 0,
     "uid": 0,
-    "by": "mknod (pid 257)"
+    "by": "mknod (pid 257)",
+    "at": 264
    }
   ],
   "modified": [
@@ -327,7 +391,8 @@
     "uid": 0,
     "sha256": "f987f1a1e3d1bfc223ef545d549df84ab578cb24e3334b901d2f45750c766ba6",
     "disguised": true,
-    "by": "touch (pid 263)"
+    "by": "touch (pid 263)",
+    "at": 382
    }
   ],
   "deleted": [],

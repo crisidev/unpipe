@@ -33,9 +33,11 @@
        "-s",
        "--"
       ],
-      "isa": "x86-64"
+      "isa": "x86-64",
+      "at": 33
      }
-    ]
+    ],
+    "start": 0
    },
    {
     "pid": 248,
@@ -49,9 +51,12 @@
        "poweroff",
        "-f"
       ],
-      "isa": "x86-64"
+      "isa": "x86-64",
+      "at": 76
      }
-    ]
+    ],
+    "parent": 0,
+    "start": 76
    },
    {
     "pid": 250,
@@ -64,9 +69,12 @@
        "poweroff",
        "-f"
       ],
-      "isa": "x86-64"
+      "isa": "x86-64",
+      "at": 256
      }
-    ]
+    ],
+    "parent": 2,
+    "start": 250
    }
   ],
   "integrity": {
@@ -89,9 +97,11 @@
       "-s",
       "--"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 33
     }
-   ]
+   ],
+   "start": 0
   },
   {
    "pid": 247,
@@ -103,10 +113,14 @@
      "argv": [
       "sync"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 62
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 62,
+   "end": 76
   },
   {
    "pid": 248,
@@ -120,9 +134,12 @@
       "poweroff",
       "-f"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 76
     }
-   ]
+   ],
+   "parent": 0,
+   "start": 76
   },
   {
    "pid": 249,
@@ -136,10 +153,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 207
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 2,
+   "start": 206,
+   "end": 220
   },
   {
    "pid": 250,
@@ -152,9 +173,12 @@
       "poweroff",
       "-f"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 256
     }
-   ]
+   ],
+   "parent": 2,
+   "start": 250
   }
  ],
  "files": {
@@ -169,7 +193,8 @@
     "size": 3565,
     "uid": 1000,
     "sha256": "6c3e7a352dec7b7c29117e0a87614fb71a6e19d294251fec4960e46ab3375e79",
-    "by": "dash (pid 246)"
+    "by": "dash (pid 246)",
+    "at": 43
    }
   ],
   "deleted": [],

@@ -38,10 +38,13 @@
       "sh",
       "-s",
       "--"
-     ]
+     ],
+     "at": 22
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "start": 0,
+   "end": 333
   },
   {
    "pid": 248,
@@ -55,10 +58,14 @@
       "perl",
       "-e",
       "\n\tmy $pid = fork() // die \"fork: $!\";\n\tif ($pid == 0) { exec \"/usr/bin/true\" or die }\n\twaitpid($pid, 0);\n\tmy $tid = pack(\"l\", $pid);\n\tmy $args = pack(\"Q10\", 0, 0, 0, 0, 17, 0, 0, 0, unpack(\"J\", pack(\"p\", $tid)), 1);\n\tmy $c = syscall(435, $args, 80);\n\tdie \"clone3: $!\" if $c < 0;\n\tif ($c == 0) {\n\t\topen(my $f, \">\", \"/etc/unpipe-reuse\") or die; print $f \"x\\n\"; close $f;\n\t\texit 0;\n\t}\n\tprint \"pid $pid taken again: \", ($c == $pid ? \"yes\" : \"no ($c)\"), \"\\n\";\n\twaitpid($c, 0);\n"
-     ]
+     ],
+     "at": 31
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 30,
+   "end": 210
   },
   {
    "pid": 249,
@@ -71,10 +78,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 112
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 111,
+   "end": 120
   },
   {
    "pid": 250,
@@ -87,10 +98,14 @@
       "perl",
       "-e",
       "\n\tmy $pid = fork() // die \"fork: $!\";\n\tif ($pid == 0) { exec \"/usr/bin/true\" or die }\n\twaitpid($pid, 0);\n\tmy $tid = pack(\"l\", $pid);\n\tmy $args = pack(\"Q10\", 0, 0, 0, 0, 17, 0, 0, 0, unpack(\"J\", pack(\"p\", $tid)), 1);\n\tmy $c = syscall(435, $args, 80);\n\tdie \"clone3: $!\" if $c < 0;\n\tif ($c == 0) {\n\t\topen(my $f, \">\", \"/etc/unpipe-reuse\") or die; print $f \"x\\n\"; close $f;\n\t\texit 0;\n\t}\n\tprint \"pid $pid taken again: \", ($c == $pid ? \"yes\" : \"no ($c)\"), \"\\n\";\n\twaitpid($c, 0);\n"
-     ]
+     ],
+     "at": 140
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 138,
+   "end": 201
   },
   {
    "pid": 251,
@@ -101,10 +116,14 @@
      "exe": "/usr/bin/true",
      "argv": [
       "/usr/bin/true"
-     ]
+     ],
+     "at": 187
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 3,
+   "start": 186,
+   "end": 189
   },
   {
    "pid": 253,
@@ -116,10 +135,14 @@
      "argv": [
       "base64",
       "-d"
-     ]
+     ],
+     "at": 211
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 211,
+   "end": 225
   },
   {
    "pid": 254,
@@ -131,17 +154,22 @@
      "argv": [
       "/bin/sh",
       "/usr/bin/gunzip"
-     ]
+     ],
+     "at": 218
     },
     {
      "exe": "/usr/bin/gzip",
      "argv": [
       "gzip",
       "-d"
-     ]
+     ],
+     "at": 222
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 212,
+   "end": 225
   },
   {
    "pid": 255,
@@ -154,10 +182,14 @@
       "chmod",
       "+x",
       "/tmp/thread-exec"
-     ]
+     ],
+     "at": 225
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 225,
+   "end": 231
   },
   {
    "pid": 256,
@@ -172,7 +204,8 @@
       "-n",
       "/usr/bin/touch",
       "/etc/unpipe-thread-exec"
-     ]
+     ],
+     "at": 232
     },
     {
      "exe": "/usr/bin/sudo",
@@ -181,10 +214,14 @@
       "-n",
       "/usr/bin/touch",
       "/etc/unpipe-thread-exec"
-     ]
+     ],
+     "at": 232
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 232,
+   "end": 322
   },
   {
    "pid": 258,
@@ -197,10 +234,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 289
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 8,
+   "start": 288,
+   "end": 295
   },
   {
    "pid": 259,
@@ -212,10 +253,14 @@
      "argv": [
       "/usr/bin/touch",
       "/etc/unpipe-thread-exec"
-     ]
+     ],
+     "at": 308
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 8,
+   "start": 308,
+   "end": 313
   },
   {
    "pid": 260,
@@ -229,10 +274,14 @@
       "-la",
       "/etc/unpipe-reuse",
       "/etc/unpipe-thread-exec"
-     ]
+     ],
+     "at": 323
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 323,
+   "end": 332
   }
  ],
  "files": {
@@ -246,7 +295,8 @@
     "size": 2,
     "uid": 0,
     "sha256": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
-    "by": "perl (pid 251)"
+    "by": "perl (pid 251)",
+    "at": 191
    },
    {
     "path": "/etc/unpipe-thread-exec",
@@ -257,7 +307,8 @@
     "size": 0,
     "uid": 0,
     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "by": "touch (pid 259)"
+    "by": "touch (pid 259)",
+    "at": 313
    },
    {
     "path": "/tmp/thread-exec",
@@ -268,7 +319,8 @@
     "size": 864,
     "uid": 1000,
     "sha256": "5a11b3de50cfed8a49c0f40b975754640d5e33c7565d39e1674334bab893d555",
-    "by": "gzip (pid 254)"
+    "by": "gzip (pid 254)",
+    "at": 212
    }
   ],
   "modified": [],

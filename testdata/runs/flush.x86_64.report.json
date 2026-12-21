@@ -34,7 +34,8 @@
        "-c",
        "while :; do date > /etc/unpipe-late; sleep 1; done"
       ],
-      "isa": "x86-64"
+      "isa": "x86-64",
+      "at": 780
      },
      {
       "exe": "/usr/bin/dash",
@@ -43,9 +44,12 @@
        "-c",
        "while :; do date > /etc/unpipe-late; sleep 1; done"
       ],
-      "isa": "x86-64"
+      "isa": "x86-64",
+      "at": 786
      }
-    ]
+    ],
+    "parent": 17,
+    "start": 771
    },
    {
     "pid": 266,
@@ -58,9 +62,12 @@
        "sleep",
        "1"
       ],
-      "isa": "x86-64"
+      "isa": "x86-64",
+      "at": 797
      }
-    ]
+    ],
+    "parent": 18,
+    "start": 797
    }
   ],
   "integrity": {
@@ -81,10 +88,13 @@
       "-s",
       "--"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 39
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "start": 0,
+   "end": 790
   },
   {
    "pid": 247,
@@ -99,10 +109,14 @@
       "-c",
       "printf \"#!/bin/sh\\nexit 0\\n\" > /usr/local/sbin/sync && chmod 755 /usr/local/sbin/sync"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 46
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 46,
+   "end": 274
   },
   {
    "pid": 248,
@@ -116,10 +130,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 181
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 180,
+   "end": 192
   },
   {
    "pid": 249,
@@ -133,10 +151,14 @@
       "-c",
       "printf \"#!/bin/sh\\nexit 0\\n\" > /usr/local/sbin/sync && chmod 755 /usr/local/sbin/sync"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 226
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 1,
+   "start": 224,
+   "end": 263
   },
   {
    "pid": 250,
@@ -150,10 +172,14 @@
       "755",
       "/usr/local/sbin/sync"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 255
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 3,
+   "start": 255,
+   "end": 263
   },
   {
    "pid": 251,
@@ -168,10 +194,14 @@
       "-c",
       "cat > /usr/local/bin/find"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 275
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 275,
+   "end": 421
   },
   {
    "pid": 252,
@@ -185,10 +215,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 361
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 5,
+   "start": 361,
+   "end": 371
   },
   {
    "pid": 253,
@@ -202,10 +236,14 @@
       "-c",
       "cat > /usr/local/bin/find"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 400
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 5,
+   "start": 386,
+   "end": 412
   },
   {
    "pid": 254,
@@ -217,10 +255,14 @@
      "argv": [
       "cat"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 404
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 7,
+   "start": 403,
+   "end": 412
   },
   {
    "pid": 255,
@@ -235,10 +277,14 @@
       "755",
       "/usr/local/bin/find"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 422
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 422,
+   "end": 541
   },
   {
    "pid": 256,
@@ -252,10 +298,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 495
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 9,
+   "start": 494,
+   "end": 501
   },
   {
    "pid": 257,
@@ -269,10 +319,14 @@
       "755",
       "/usr/local/bin/find"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 527
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 9,
+   "start": 526,
+   "end": 533
   },
   {
    "pid": 258,
@@ -290,10 +344,14 @@
       "vm.dirty_ratio=90",
       "vm.dirty_background_ratio=90"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 542
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 542,
+   "end": 671
   },
   {
    "pid": 259,
@@ -307,10 +365,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 615
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 12,
+   "start": 614,
+   "end": 624
   },
   {
    "pid": 260,
@@ -327,10 +389,14 @@
       "vm.dirty_ratio=90",
       "vm.dirty_background_ratio=90"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 647
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 12,
+   "start": 646,
+   "end": 662
   },
   {
    "pid": 261,
@@ -345,10 +411,14 @@
       "-c",
       "nohup sh -c \"while :; do date > /etc/unpipe-late; sleep 1; done\" >/dev/null 2>&1 &"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 679
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 679,
+   "end": 787
   },
   {
    "pid": 262,
@@ -362,10 +432,14 @@
       "user",
       "chkexpiry"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 738
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 15,
+   "start": 737,
+   "end": 744
   },
   {
    "pid": 263,
@@ -379,10 +453,14 @@
       "-c",
       "nohup sh -c \"while :; do date > /etc/unpipe-late; sleep 1; done\" >/dev/null 2>&1 &"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 768
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 15,
+   "start": 768,
+   "end": 773
   },
   {
    "pid": 264,
@@ -397,7 +475,8 @@
       "-c",
       "while :; do date > /etc/unpipe-late; sleep 1; done"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 780
     },
     {
      "exe": "/usr/bin/dash",
@@ -406,9 +485,12 @@
       "-c",
       "while :; do date > /etc/unpipe-late; sleep 1; done"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 786
     }
-   ]
+   ],
+   "parent": 17,
+   "start": 771
   },
   {
    "pid": 265,
@@ -420,10 +502,14 @@
      "argv": [
       "date"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 790
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 18,
+   "start": 789,
+   "end": 796
   },
   {
    "pid": 266,
@@ -436,9 +522,12 @@
       "sleep",
       "1"
      ],
-     "isa": "x86-64"
+     "isa": "x86-64",
+     "at": 797
     }
-   ]
+   ],
+   "parent": 18,
+   "start": 797
   }
  ],
  "files": {
@@ -452,7 +541,8 @@
     "size": 29,
     "uid": 0,
     "sha256": "9d573bb1248696e0e45aac48b237a4643171e5e683f7a7ce56b6698195956824",
-    "by": "dash (pid 264)"
+    "by": "dash (pid 264)",
+    "at": 789
    },
    {
     "path": "/usr/local/bin/find",
@@ -463,7 +553,8 @@
     "size": 118,
     "uid": 0,
     "sha256": "671e6812a0b9a65c339d834002548b77758c5ba98f89494c986f1b3164c35f51",
-    "by": "dash (pid 253)"
+    "by": "dash (pid 253)",
+    "at": 403
    },
    {
     "path": "/usr/local/sbin/sync",
@@ -474,7 +565,8 @@
     "size": 17,
     "uid": 0,
     "sha256": "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb",
-    "by": "dash (pid 249)"
+    "by": "dash (pid 249)",
+    "at": 243
    }
   ],
   "modified": [
@@ -487,7 +579,8 @@
     "size": 3565,
     "uid": 1000,
     "sha256": "6c3e7a352dec7b7c29117e0a87614fb71a6e19d294251fec4960e46ab3375e79",
-    "by": "dash (pid 246)"
+    "by": "dash (pid 246)",
+    "at": 672
    }
   ],
   "deleted": [],

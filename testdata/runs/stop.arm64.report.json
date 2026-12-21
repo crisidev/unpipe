@@ -32,9 +32,11 @@
        "sh",
        "-s",
        "--"
-      ]
+      ],
+      "at": 21
      }
-    ]
+    ],
+    "start": 0
    },
    {
     "pid": 249,
@@ -47,9 +49,12 @@
        "sudo",
        "poweroff",
        "-f"
-      ]
+      ],
+      "at": 60
      }
-    ]
+    ],
+    "parent": 0,
+    "start": 60
    },
    {
     "pid": 251,
@@ -61,9 +66,12 @@
       "argv": [
        "poweroff",
        "-f"
-      ]
+      ],
+      "at": 175
      }
-    ]
+    ],
+    "parent": 2,
+    "start": 173
    }
   ],
   "integrity": {
@@ -85,9 +93,11 @@
       "sh",
       "-s",
       "--"
-     ]
+     ],
+     "at": 21
     }
-   ]
+   ],
+   "start": 0
   },
   {
    "pid": 248,
@@ -98,10 +108,14 @@
      "exe": "/usr/bin/sync",
      "argv": [
       "sync"
-     ]
+     ],
+     "at": 47
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 47,
+   "end": 59
   },
   {
    "pid": 249,
@@ -114,9 +128,12 @@
       "sudo",
       "poweroff",
       "-f"
-     ]
+     ],
+     "at": 60
     }
-   ]
+   ],
+   "parent": 0,
+   "start": 60
   },
   {
    "pid": 250,
@@ -129,10 +146,14 @@
       "/usr/sbin/unix_chkpwd",
       "user",
       "chkexpiry"
-     ]
+     ],
+     "at": 145
     }
    ],
-   "exit": "exit 0"
+   "exit": "exit 0",
+   "parent": 2,
+   "start": 143,
+   "end": 152
   },
   {
    "pid": 251,
@@ -144,9 +165,12 @@
      "argv": [
       "poweroff",
       "-f"
-     ]
+     ],
+     "at": 175
     }
-   ]
+   ],
+   "parent": 2,
+   "start": 173
   }
  ],
  "files": {
@@ -161,7 +185,8 @@
     "size": 3565,
     "uid": 1000,
     "sha256": "6c3e7a352dec7b7c29117e0a87614fb71a6e19d294251fec4960e46ab3375e79",
-    "by": "dash (pid 247)"
+    "by": "dash (pid 247)",
+    "at": 26
    }
   ],
   "deleted": [],
