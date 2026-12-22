@@ -42,6 +42,10 @@ const PER_DAY_BYTES: u64 = 2 << 30;
 /// bounds them all (checking one costs no more). One per address, so a slow
 /// sender holds one slot, not all of them.
 const UPLOADS: usize = 16;
+/// Reports checked at once. Unzipped, a share's JSON can hold a key or a
+/// string up to MAX_REPORT long, which serde_json buffers whole (and a
+/// refusal may quote): this bounds that memory, as UPLOADS bounds the bodies.
+const CHECKS: usize = 2;
 /// How long a body may take to arrive: a slow one holds an upload slot.
 const READ_TIMEOUT: Duration = Duration::from_secs(60);
 /// The share of the volume past which new shares are refused, so a full
@@ -55,6 +59,7 @@ pub struct Reports {
     /// Bytes shared since the day's start.
     day: Mutex<(Instant, u64)>,
     uploads: Arc<Semaphore>,
+    checks: Arc<Semaphore>,
     /// Addresses with an upload being read.
     reading: Arc<Mutex<std::collections::HashSet<IpAddr>>>,
 }
@@ -161,7 +166,21 @@ impl<R: std::io::Read> std::io::Read for Counted<R> {
 /// Checks a share's shape, gzipped (as the page sends it) or not, and
 /// gives its id: the sha256 of the report's JSON, however it came.
 fn check(body: &[u8], gzipped: bool) -> Result<String, (StatusCode, &'static str)> {
-    let inner: Box<dyn std::io::Read + '_> = if gzipped { Box::new(flate2::read::GzDecoder::new(body)) } else { Box::new(body) };
+    if !gzipped {
+        return parse(body);
+    }
+    // One gzip member and nothing after it: what is kept, and served, is
+    // what was checked (a second member or trailing bytes never are).
+    let mut z = flate2::bufread::GzDecoder::new(body);
+    let id = parse(&mut z)?;
+    if !z.get_ref().is_empty() {
+        return Err((StatusCode::BAD_REQUEST, "more after the gzip"));
+    }
+    Ok(id)
+}
+
+/// Reads a report to its end (serde_json refuses anything after it).
+fn parse(inner: impl std::io::Read) -> Result<String, (StatusCode, &'static str)> {
     let mut counted = Counted { inner, hash: Sha256::new(), read: 0 };
     let share: Share = match serde_json::from_reader(std::io::BufReader::new(&mut counted)) {
         Ok(s) => s,
@@ -217,7 +236,7 @@ static TMP: AtomicU64 = AtomicU64::new(0);
 
 impl Reports {
     pub fn new(dir: PathBuf) -> Reports {
-        Reports { dir, recent: Mutex::new(HashMap::new()), day: Mutex::new((Instant::now(), 0)), uploads: Arc::new(Semaphore::new(UPLOADS)), reading: Arc::default() }
+        Reports { dir, recent: Mutex::new(HashMap::new()), day: Mutex::new((Instant::now(), 0)), uploads: Arc::new(Semaphore::new(UPLOADS)), checks: Arc::new(Semaphore::new(CHECKS)), reading: Arc::default() }
     }
 
     /// Where a share is kept: as sent, so .json or (gzipped) .json.gz.
@@ -272,8 +291,8 @@ impl Reports {
         if !self.reading.lock().unwrap().insert(ip) {
             return (StatusCode::TOO_MANY_REQUESTS, "one share at a time").into_response();
         }
-        let _mine = Reading(self.reading.clone(), ip);
-        let Ok(_slot) = self.uploads.clone().try_acquire_owned() else {
+        let mine = Reading(self.reading.clone(), ip);
+        let Ok(slot) = self.uploads.clone().try_acquire_owned() else {
             return (StatusCode::SERVICE_UNAVAILABLE, "busy, try again in a moment").into_response();
         };
         if !self.day_left() || used(&self.dir).is_some_and(|u| u >= FULL) {
@@ -308,8 +327,13 @@ impl Reports {
             Some(b"gzip") => true,
             Some(_) => return (StatusCode::UNSUPPORTED_MEDIA_TYPE, "gzip or nothing").into_response(),
         };
-        // Unzipping and reading up to 64 MiB is CPU work: off the async threads.
-        let (checked, body) = tokio::task::spawn_blocking(move || (check(&body, gzipped), body)).await.expect("the check does not panic");
+        // Unzipping and reading up to 64 MiB is CPU work: off the async
+        // threads. The check holds the slots, not this handler: a client that
+        // hangs up stops the handler, but not a check already started.
+        let turn = self.checks.clone().acquire_owned().await.expect("never closed");
+        let (checked, body, _held) = tokio::task::spawn_blocking(move || (check(&body, gzipped), body, (mine, slot, turn)))
+            .await
+            .expect("the check does not panic");
         let id = match checked {
             Ok(id) => id,
             Err(e) => return e.into_response(),
@@ -390,6 +414,16 @@ mod tests {
         assert_eq!(plain, hex::encode(Sha256::digest(&doc)), "the id is the report's sha256, as before");
         assert_eq!(super::check(&gzip(&doc), true).unwrap(), plain);
         assert_eq!(super::check(&doc, true).unwrap_err().0, StatusCode::BAD_REQUEST, "not gzip");
+        // Only what was checked is kept: a second member, or bytes after.
+        let mut two = gzip(&doc);
+        two.extend(gzip(b" "));
+        assert_eq!(super::check(&two, true).unwrap_err(), (StatusCode::BAD_REQUEST, "more after the gzip"));
+        let mut tail = gzip(&doc);
+        tail.extend(b"<script>");
+        assert_eq!(super::check(&tail, true).unwrap_err(), (StatusCode::BAD_REQUEST, "more after the gzip"));
+        let mut cut = gzip(&doc);
+        cut.truncate(cut.len() - 4);
+        assert_eq!(super::check(&cut, true).unwrap_err().0, StatusCode::BAD_REQUEST, "no trailer");
         // A small gzip that unzips past MAX_REPORT: refused as it unzips.
         let mut r = report();
         r["findings"] = Value::Array(vec![]);
