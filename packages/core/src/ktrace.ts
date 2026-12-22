@@ -360,7 +360,10 @@ export class KernelTrace {
           grew = true;
         }
     }
-    const odd = [...chain.filter((p) => !own(p)), ...forks.filter((p) => (p.start !== undefined && after(p.start)) || !own(p))];
+    // Nor does it make anything once the root is made: a child of it made
+    // after, program or not, is not the launcher's doing.
+    const late = [...this.trace.procs.values()].filter((p) => p.key !== root.key && p.parent !== undefined && keys.has(p.parent) && p.start !== undefined && after(p.start));
+    const odd = [...new Set([...chain.filter((p) => !own(p)), ...forks.filter((p) => !own(p)), ...late])];
     if (odd.length) {
       this.launcherOdd = odd.map((p) => p.pid);
       return;

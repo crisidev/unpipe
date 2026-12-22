@@ -132,6 +132,12 @@ test("a launcher that does anything else stays, and says so", () => {
   }
 });
 
+test("a child the launcher makes after the root is odd, program or not", () => {
+  const kt = launched((_, add) => add(5, 303, 3, "5.000", ["sleep"]));
+  assert.deepEqual(kt.launcherOdd, [303]);
+  assert.ok(kt.trace.procs.has(2) && kt.trace.procs.has(3) && kt.trace.procs.has(5));
+});
+
 test("a fork of the launcher that ran a program is not the launcher's", () => {
   const kt = launched((_, add) => add(5, 303, 2, "3.920", ["true"]));
   assert.deepEqual(kt.launcherOdd, []);
