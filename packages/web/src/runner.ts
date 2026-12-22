@@ -9,7 +9,7 @@ import type { Sample } from "../../core/src/ktrace.ts";
 import { buildReport, DISK_UNREADABLE, type Report } from "../../core/src/report.ts";
 import { loadMachine, type Fetched, type MachineIndex } from "./machine.ts";
 import { pageNet, type Network } from "./net.ts";
-import { sha256 } from "./script.ts";
+import { sha256, utf8 } from "./script.ts";
 
 /** What the page asks for: one run. */
 export interface RunRequest {
@@ -134,7 +134,7 @@ async function run(q: RunRequest) {
     if (unreadable) r.integrity = { complete: false, problems: [unreadable, ...r.integrity.problems] };
     const report = buildReport(
       { ...r, timings },
-      { source: q.source, sha256: await sha256(q.script), size: q.script.length, shell: q.shell, args: q.args, version: q.version, network: q.network.kind },
+      { source: q.source, sha256: await sha256(q.script), size: q.script.length, shell: q.shell, args: q.args, text: utf8(q.script), version: q.version, network: q.network.kind },
     );
     post({ t: "done", report });
   } catch (e) {

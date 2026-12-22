@@ -9,7 +9,7 @@ import { Monitor } from "./monitor.ts";
 import { localAnswers, probeNetwork, serverHasNetwork, type Network } from "./net.ts";
 import { showPanel, type NoNetwork } from "./panel.ts";
 import { renderReportView } from "./reportview.ts";
-import { argsFromFragment, checkArgs, fromFragment, localProxy, MAX_ARGS, MAX_ARGS_BYTES, shellOf } from "./script.ts";
+import { argsFromFragment, checkArgs, fromFragment, localProxy, MAX_ARGS, MAX_ARGS_BYTES, MAX_SCRIPT, sha256, shellOf } from "./script.ts";
 import type { KeysRequest, RunEvent, RunRequest } from "./runner.ts";
 import { Term, type Step } from "./term.ts";
 import {
@@ -423,15 +423,52 @@ async function upload(rep: Report): Promise<{ link: string } | { error: string }
 
 // ---- the start page ----
 
+/** What "run it yourself" on a shared report (/#r=ID) brings: its script, when it kept one, its arguments and its machine. */
+interface SharedRun {
+  text?: string;
+  source: string;
+  sha256: string;
+  args: string[];
+  arch: Arch;
+  mem: number;
+  cpus: number;
+}
+
+/** A shared report's run, read with care: a stranger wrote it. */
+async function sharedRun(id: string): Promise<SharedRun | { error: string }> {
+  const r = await fetch(`/api/reports/${id}`).catch(() => undefined);
+  if (!r?.ok) return { error: "The shared report could not be loaded: paste the script to run it." };
+  const rep = ((await r.json().catch(() => undefined)) as { report?: Report } | undefined)?.report;
+  const s = rep?.script;
+  if (!rep || rep.schema !== 2 || typeof s?.sha256 !== "string") return { error: "That is not a report this page can read: paste the script to run it." };
+  // Only the script its hash names, and no bigger than one the page takes.
+  let text = typeof s.text === "string" ? s.text : undefined;
+  if (text !== undefined) {
+    const bytes = new TextEncoder().encode(text);
+    if (bytes.length > MAX_SCRIPT || (await sha256(bytes)) !== s.sha256) text = undefined;
+  }
+  const args = Array.isArray(s.args) && s.args.every((a) => typeof a === "string") ? (checkArgs(s.args) ?? []) : [];
+  const env = rep.environment ?? {};
+  return { text, source: String(s.source), sha256: s.sha256, args, arch: env.arch === "aarch64" ? "arm64" : "x86_64", mem: Number(env.memoryMiB), cpus: Number(env.cpus) };
+}
+
 async function main() {
   const script = $<HTMLTextAreaElement>("script");
   // A script from the terminal: shown read-only, and "stdin" in the report.
   let piped: Uint8Array | null = null;
+  /** Where the script came from, when not the terminal or a paste: a shared report. */
+  let from: string | undefined;
+  /** The hash of a shared report's script it kept no copy of: a run says if it is the same. */
+  let expected: string | undefined;
+  const lead = (text: string) => {
+    $("read").textContent = text;
+    $("read").hidden = false;
+  };
   const bar = () => {
     const f = scriptFacts(script.value, !!piped);
     $("title").textContent = f.title || "no script yet";
     $("title").classList.toggle("dim", !f.title);
-    $("meta").textContent = f.meta;
+    $("meta").textContent = from ?? f.meta;
   };
   script.addEventListener("input", bar);
   bar();
@@ -472,6 +509,10 @@ async function main() {
 
   $("run").addEventListener("click", () => {
     const text = script.value;
+    if (expected && text.trim())
+      void sha256(piped ?? new TextEncoder().encode(text)).then((h) =>
+        lead(h === expected ? "This is the script the shared report ran." : "This is not the script the shared report ran: its sha256 differs."),
+      );
     if (piped) void start({ script: piped, source: "stdin", text });
     else if (text.trim()) void start({ script: new TextEncoder().encode(text), source: "pasted", text });
     else script.focus();
@@ -504,7 +545,43 @@ async function main() {
     $("readonly").hidden = false;
     $("read").hidden = false;
     bar();
+    return;
   }
+
+  // "run it yourself" on a shared report: its script (shown, never run on
+  // its own), its arguments (shown in the settings) and its machine.
+  const shared = /^#r=([0-9a-f]{64})$/.exec(location.hash)?.[1];
+  if (!shared) return;
+  const got = await sharedRun(shared);
+  if ("error" in got) return lead(got.error);
+  const pick = (name: string, value: string) => {
+    for (const r of radios(name)) if (r.value === value && !r.disabled) r.checked = true;
+  };
+  pick("arch", got.arch);
+  pick("mem", String(got.mem));
+  pick("cpus", String(got.cpus));
+  if (got.args.length) {
+    $<HTMLInputElement>("args").value = got.args.map(shellQuote).join(" ");
+    $<HTMLDetailsElement>("settings").open = true;
+  }
+  refreshNote();
+  from = "from a shared report";
+  if (got.text === undefined) {
+    expected = got.sha256;
+    lead(`The shared report kept no copy of its script (sha256 ${got.sha256.slice(0, 16)}…): paste it, and a run says if it is the same.`);
+  } else if (got.source === "stdin") {
+    // As it came: read-only, and "stdin" in the new report.
+    piped = new TextEncoder().encode(got.text);
+    script.value = got.text;
+    script.hidden = true;
+    $("readonly").textContent = got.text;
+    $("readonly").hidden = false;
+    lead("From a shared report: read it first. Nothing runs until you press run.");
+  } else {
+    script.value = got.text;
+    lead("From a shared report: read it first. Nothing runs until you press run.");
+  }
+  bar();
 }
 
 void main();

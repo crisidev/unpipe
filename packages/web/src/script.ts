@@ -74,6 +74,15 @@ export function localProxy(hash: string): { port: number; token: string } | null
   return port >= 1 && port <= 65535 && /^[0-9a-f]{32}$/.test(k) ? { port, token: k } : null;
 }
 
+/** A script as text, if it is UTF-8 throughout (else a report keeps only its hash). */
+export function utf8(b: Uint8Array): string | undefined {
+  try {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(b);
+  } catch {
+    return undefined;
+  }
+}
+
 export async function sha256(b: Uint8Array): Promise<string> {
   const d = new Uint8Array(await crypto.subtle.digest("SHA-256", b as BufferSource));
   return [...d].map((x) => x.toString(16).padStart(2, "0")).join("");

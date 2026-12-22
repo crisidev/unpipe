@@ -32,6 +32,8 @@ async function main() {
   view.id = "report";
   $("report").replaceWith(view);
   $("unverified").hidden = false;
+  // The start page, with this report's script, arguments and machine (main.ts reads #r=).
+  $("rerun").addEventListener("click", () => location.assign(`/#r=${id}`));
 }
 
 void main().finally(() => (w.__done = "ok"));

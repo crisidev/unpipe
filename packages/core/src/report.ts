@@ -75,7 +75,8 @@ export const DISK_UNREADABLE = "the machine's disk could not be read";
 export interface Report {
   unpipe: string;
   schema: number;
-  script: { source: string; url?: string; sha256: string; size: number; shell: string; args: string[] };
+  /** text: the script itself, when it is UTF-8 (a shared report can be run again from it). */
+  script: { source: string; url?: string; sha256: string; size: number; shell: string; args: string[]; text?: string };
   environment: { arch: string; image: string; user: string; network: NetworkKind; cpus: number; memoryMiB: number };
   run: {
     durationMs: number;
@@ -141,6 +142,8 @@ export interface ReportMeta {
   size: number;
   shell: string;
   args: string[];
+  /** The script, when it is UTF-8. */
+  text?: string;
   version: string;
   /** Where the guest reached the internet; recorded runs (the dev CLI's) have none: "host". */
   network?: NetworkKind;
@@ -273,7 +276,7 @@ export function buildReport(r: RunResult, meta: ReportMeta): Report {
   return {
     unpipe: meta.version,
     schema: SCHEMA,
-    script: { source: meta.source, url: meta.url, sha256: meta.sha256, size: meta.size, shell: meta.shell, args: meta.args },
+    script: { source: meta.source, url: meta.url, sha256: meta.sha256, size: meta.size, shell: meta.shell, args: meta.args, ...(meta.text !== undefined ? { text: meta.text } : {}) },
     environment: {
       arch: r.arch === "x86_64" ? "x86_64" : "aarch64",
       image: r.image,

@@ -138,7 +138,7 @@
       <ul>
         <li>The script never reaches the server: not when pasted, not when sent by the command.</li>
         <li>The server sees what any web server sees, and logs it as they do: your address, that your browser loaded the page and the machine files, and which shared reports it opened.</li>
-        <li>If you press share, the server stores the report: file paths, command lines, host names, the script's arguments (which may hold a token), its output (with anything you typed that it echoed), its hash and its URL if it had one. Not the script itself. Anyone with the link can read it. unpipe.crisidev.org keeps a shared report for 90 days, and there is no way to delete one sooner.</li>
+        <li>If you press share, the server stores the report: file paths, command lines, host names, the script's arguments (which may hold a token), its output (with anything you typed that it echoed), the script itself (when it is text, so the report's page can run it again) with its hash, and its URL if it had one. Anyone with the link can read it. unpipe.crisidev.org keeps a shared report for 90 days, and there is no way to delete one sooner.</li>
         <li>The command hands the script to the page in the link it opens, after the <code>#</code>: that part never reaches a server, but it stays in your browser's history (and in history sync, if you use it).</li>
         <li>If the run uses the site's proxy, the server carries its connections and can see where they go. With the command, they go from your machine and the server sees none.</li>
         <li>The command reads the script, opens your browser, and runs the proxy on 127.0.0.1. It sends nothing anywhere itself.</li>
