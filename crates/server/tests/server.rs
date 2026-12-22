@@ -274,7 +274,7 @@ async fn counts_visits_only_when_asked() {
     std::fs::write(dir.join("site/index.html"), "<!DOCTYPE html><head><title>t</title></head><body>page</body>").unwrap();
     std::fs::write(dir.join("site/app.js"), "let x = '</head>';").unwrap();
     let page = raw(addr, "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n".into()).await;
-    let tag = r#"<script defer crossorigin="anonymous" src="https://umami.example/script.js" data-website-id="8054aeea-e78f" data-exclude-hash="true"></script>"#.to_ascii_lowercase();
+    let tag = r#"<script src="/analytics.js"></script><script defer crossorigin="anonymous" src="https://umami.example/script.js" data-website-id="8054aeea-e78f" data-exclude-hash="true" data-before-send="unpipebeforesend"></script>"#.to_ascii_lowercase();
     assert!(page.contains(&format!("<title>t</title>{tag}\n</head><body>page")), "{page}");
     assert!(page.contains("script-src 'self' 'wasm-unsafe-eval' https://umami.example;") && page.contains("connect-src 'self' https://umami.example ws://"), "{page}");
     // Revalidated as before, the tracker included.
@@ -284,8 +284,12 @@ async fn counts_visits_only_when_asked() {
     // Not in scripts, not in shared reports' data.
     let js = raw(addr, "GET /app.js HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n".into()).await;
     assert!(js.ends_with("let x = '</head>';"), "{js}");
+    // A shared report's id never goes in a beacon.
+    let js = raw(addr, "GET /analytics.js HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n".into()).await;
+    assert!(js.starts_with("http/1.1 200") && js.contains("window.unpipebeforesend") && js.contains(r#""/r/""#), "{js}");
     // Off by default.
     let (plain, _) = server(1 << 20).await;
+    assert!(raw(plain, "GET /analytics.js HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n".into()).await.starts_with("http/1.1 404"));
     let page = raw(plain, "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n".into()).await;
     assert!(!page.contains("umami") && page.contains("script-src 'self' 'wasm-unsafe-eval';"), "{page}");
 }

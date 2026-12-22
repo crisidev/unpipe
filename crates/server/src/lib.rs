@@ -254,16 +254,26 @@ impl Analytics {
         &self.script[..host_end]
     }
 
-    /// The tag. crossorigin: the page is cross-origin isolated, so a script
-    /// from elsewhere loads only by CORS. exclude-hash: what follows # is
-    /// the script and the command's token (script.ts), never sent anywhere.
+    /// The tags: ANALYTICS_JS first, then the tracker. crossorigin: the page
+    /// is cross-origin isolated, so a script from elsewhere loads only by
+    /// CORS. exclude-hash: what follows # is the script and the command's
+    /// token (script.ts), never sent anywhere.
     fn tag(&self) -> String {
         format!(
-            "<script defer crossorigin=\"anonymous\" src=\"{}\" data-website-id=\"{}\" data-exclude-hash=\"true\"></script>",
+            "<script src=\"/analytics.js\"></script><script defer crossorigin=\"anonymous\" src=\"{}\" data-website-id=\"{}\" data-exclude-hash=\"true\" data-before-send=\"unpipeBeforeSend\"></script>",
             self.script, self.website_id
         )
     }
 }
+
+/// What each beacon goes through (data-before-send; the CSP allows no
+/// inline script). A shared report's address is the key to it: counted as
+/// /r/, never with its id.
+const ANALYTICS_JS: &str = r#"window.unpipeBeforeSend = (type, payload) => {
+  const redact = (u) => (typeof u === "string" ? u.replace(/\/r\/[0-9a-f]{64}/g, "/r/") : u);
+  return { ...payload, url: redact(payload.url), referrer: redact(payload.referrer) };
+};
+"#;
 
 /// Puts the tracker into each page (an HTML 200; a page is small) before
 /// </head>.
@@ -349,6 +359,9 @@ pub fn router(cfg: Config) -> Router {
         let tag: Arc<str> = cfg.analytics.as_ref().map(Analytics::tag).unwrap_or_default().into();
         let site_root: Arc<str> = format!("{}\0{tag}", root_of(&cfg.site_dir)).into();
         let page = |r: Router| if tag.is_empty() { r } else { r.layer(middleware::from_fn_with_state(tag.clone(), with_tracker)) };
+        if cfg.analytics.is_some() {
+            router = router.route("/analytics.js", get(|| async { ([(header::CONTENT_TYPE, "text/javascript"), (header::CACHE_CONTROL, "no-cache")], ANALYTICS_JS) }));
+        }
         let files_root = root_of(&cfg.files_dir);
         router = router
             .route("/api/config", get(config))
