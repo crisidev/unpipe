@@ -1,8 +1,8 @@
 name: release
 
 # vX.Y.Z tags (tag main only after its ci run is green): build with Nix, on
-# native runners, the CLI for Linux (static, x86_64 and arm64) and macOS
-# (arm64: nixpkgs no longer builds for Intel Macs), and the server's image for amd64 and arm64; push the images to Docker Hub
+# Linux runners, the CLI for Linux (static, x86_64 and arm64) and macOS arm64
+# (cross-built on Linux with cargo-zigbuild: .#cli-macos-arm64), and the server's image for amd64 and arm64; push the images to Docker Hub
 # as crisidev/unpipe:X.Y.Z-amd64 and -arm64, join them as :X.Y.Z and
 # :latest, and create the GitHub release with the binaries, SHA256SUMS and
 # the image pinned by digest. Needs the DOCKERHUB_USERNAME and
@@ -48,8 +48,9 @@ jobs:
             target: linux-x86_64
           - runner: ubuntu-24.04-arm
             target: linux-arm64
-          - runner: macos-15
+          - runner: ubuntu-24.04-arm
             target: macos-arm64
+            attr: cli-macos-arm64
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -58,8 +59,9 @@ jobs:
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
       - name: Checks and the CLI
         run: |
-          nix flake check -L
-          nix build -L .#cli
+          # The macOS build skips the checks: the linux-arm64 job runs them.
+          [ -n "${{ matrix.attr }}" ] || nix flake check -L
+          nix build -L ".#${{ matrix.attr || 'cli' }}"
           mkdir -p dist
           cp result/bin/unpipe "dist/unpipe-${{ needs.version.outputs.version }}-${{ matrix.target }}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -79,8 +79,12 @@
             fenixPkgs.stable.rustc
             fenixPkgs.stable.clippy
           ]
-          ++ lib.optional isLinux fenixPkgs.targets.${muslTarget}.stable.rust-std
+          ++ lib.optionals isLinux [
+            fenixPkgs.targets.${muslTarget}.stable.rust-std
+            fenixPkgs.targets.${macTarget}.stable.rust-std
+          ]
         );
+        macTarget = "aarch64-apple-darwin";
         naersk' = pkgs.callPackage naersk {
           cargo = toolchain;
           rustc = toolchain;
@@ -151,6 +155,47 @@
             '';
           }
         );
+        # The CLI for Apple silicon, cross-built on Linux: GitHub's macOS
+        # runners queue for hours, and nixpkgs builds nothing for Intel Macs.
+        # The CLI needs nothing of macOS but libSystem, which zig carries (no
+        # Apple SDK); zig's linker signs it ad hoc, as arm64 macOS requires.
+        # Its tests run on Linux only.
+        cli-macos-arm64 = naersk'.buildPackage {
+          inherit version;
+          src = rustSrc;
+          name = "unpipe-macos-arm64";
+          pname = "unpipe-macos-arm64";
+          nativeBuildInputs = [
+            pkgs.cargo-zigbuild
+            pkgs.zig
+          ];
+          CARGO_BUILD_TARGET = macTarget;
+          cargoBuildOptions =
+            o:
+            o
+            ++ [
+              "-p"
+              "unpipe"
+            ];
+          cargoBuild = _: "cargo $cargo_options zigbuild $cargo_build_options >> $cargo_build_output_json";
+          # zig and cargo-zigbuild keep caches under HOME.
+          preBuild = ''
+            export HOME=$TMPDIR XDG_CACHE_HOME=$TMPDIR/cache ZIG_GLOBAL_CACHE_DIR=$TMPDIR/zig ZIG_LOCAL_CACHE_DIR=$TMPDIR/zig-local
+          '';
+          # Linux's strip and patchelf know nothing of Mach-O: the binary stays as zig wrote it.
+          dontStrip = true;
+          dontPatchELF = true;
+          dontFixup = true;
+          # What macOS has (libSystem, and the iconv std names): anything else
+          # would not be there on a Mac.
+          postInstall = ''
+            if ${pkgs.llvmPackages.llvm}/bin/llvm-otool -L $out/bin/unpipe | tail -n +2 | grep -v -E '^\s+(/usr/lib/|/System/)'; then
+              echo "unpipe links libraries outside /usr/lib and /System" >&2
+              exit 1
+            fi
+          '';
+          meta.mainProgram = "unpipe";
+        };
         # unpipe.crisidev.org: the page, its files, shared reports, the proxy (off by default).
         server = crate "unpipe-server" "unpipe-server";
 
@@ -272,13 +317,16 @@
           # What CI joins the images with (pinned by flake.lock, like the rest).
           inherit (pkgs) regclient;
         }
-        // lib.optionalAttrs isLinux { inherit container; };
+        // lib.optionalAttrs isLinux { inherit container cli-macos-arm64; };
 
         apps.default = flake-utils.lib.mkApp { drv = cli; };
 
         # `nix flake check`: what CI runs. No kernel, no machines.
         checks = {
           inherit cli server site;
+        }
+        // lib.optionalAttrs isLinux { inherit cli-macos-arm64; }
+        // {
           # The workspace's tests, run with cargo-nextest.
           rust-tests = rustPackage {
             pname = "unpipe-rs-tests";

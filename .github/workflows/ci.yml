@@ -1,7 +1,6 @@
 name: ci
 
-# Pull requests and pushes to main, on Linux amd64 and arm64 and macOS arm64
-# (the release's systems): `nix flake check`
+# Pull requests and pushes to main, on amd64 and arm64: `nix flake check`
 # (the CLI, the server and the page built; Rust tests and clippy; the TS type
 # checks and tests), then the server's image. Pushes to main also publish
 # docker.io/crisidev/unpipe:main (both architectures). Everything is built
@@ -33,8 +32,6 @@ jobs:
             arch: amd64
           - runner: ubuntu-24.04-arm
             arch: arm64
-          - runner: macos-15
-            arch: darwin-arm64
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
