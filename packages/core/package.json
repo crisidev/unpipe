@@ -1,6 +1,6 @@
 {
   "name": "@unpipe/core",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "The engine: runs a script in a machine and reports what it did. Portable: no node: imports (it runs in the page too).",
   "type": "module"

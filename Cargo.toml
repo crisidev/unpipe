@@ -5,7 +5,7 @@ resolver = "3"
 # One version for the whole project (package.json says the same; a release
 # tag vX.Y.Z must match both).
 [workspace.package]
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/crisidev/unpipe"
