@@ -6,12 +6,13 @@
 //! reaches a server), come from the site's exact Origin, and name this
 //! listener as its Host (no DNS rebinding). /wisp carries the guest's TCP
 //! under the same policy as the server's proxy; /hello tells the page this
-//! is its proxy, /probe whether it reaches the internet; /dns answers the page's lookups through this machine's
+//! is its proxy, /probe whether it reaches the internet, /done that the page
+//! is done with it (the command then stops); /dns answers the page's lookups through this machine's
 //! resolver, public names only, and only with addresses the policy allows
 //! (its LAN names and private answers stay out of the guest).
 
 use std::net::SocketAddr;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -34,7 +35,9 @@ pub struct Proxy {
     sessions: AtomicUsize,
     /// When the last session ended, or the proxy started.
     idle_since: Mutex<Instant>,
-    /// Woken when a session starts or ends.
+    /// The page said it is done with this proxy (/done).
+    done: AtomicBool,
+    /// Woken when a session starts or ends, and when the page is done.
     pub changed: Notify,
 }
 
@@ -43,12 +46,17 @@ const SESSIONS: usize = 1;
 
 impl Proxy {
     pub fn new(wisp: Wisp, token: String, origin: String) -> Arc<Proxy> {
-        Arc::new(Proxy { wisp: Arc::new(wisp), token, origin, sessions: AtomicUsize::new(0), idle_since: Mutex::new(Instant::now()), changed: Notify::new() })
+        Arc::new(Proxy { wisp: Arc::new(wisp), token, origin, sessions: AtomicUsize::new(0), idle_since: Mutex::new(Instant::now()), done: AtomicBool::new(false), changed: Notify::new() })
     }
 
     /// How long no session has been open, or None while one is.
     pub fn idle(&self) -> Option<Duration> {
         (self.sessions.load(Ordering::SeqCst) == 0).then(|| self.idle_since.lock().unwrap().elapsed())
+    }
+
+    /// The page is done with this proxy, and no session is open: time to stop.
+    pub fn finished(&self) -> bool {
+        self.done.load(Ordering::SeqCst) && self.sessions.load(Ordering::SeqCst) == 0
     }
 
     /// The request comes from the page this launch opened.
@@ -114,6 +122,17 @@ async fn probe(State(app): State<Arc<App>>, headers: HeaderMap, Query(q): Query<
     (cors(&app.proxy.origin), [(header::CACHE_CONTROL, "no-store")], axum::Json(serde_json::json!({ "ok": p.ok, "ms": p.ms, "error": p.error }))).into_response()
 }
 
+/// The page is done with this proxy (its run is over): the command stops
+/// once no session is open. Only the page this launch opened can say so.
+async fn done(State(app): State<Arc<App>>, headers: HeaderMap, Query(q): Query<WispQuery>) -> Response {
+    if !app.proxy.allowed(&headers, &app.host, q.k.as_deref()) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    app.proxy.done.store(true, Ordering::SeqCst);
+    app.proxy.changed.notify_waiters();
+    (StatusCode::NO_CONTENT, cors(&app.proxy.origin)).into_response()
+}
+
 #[derive(Deserialize)]
 struct DnsQuery {
     k: Option<String>,
@@ -165,6 +184,7 @@ pub async fn bind(proxy: Arc<Proxy>) -> std::io::Result<(SocketAddr, impl std::f
     let app = Arc::new(App { proxy, host: addr.to_string() });
     let router = Router::new().route("/wisp", get(wisp)).route("/dns", get(dns).options(preflight)).route("/hello", get(hello).options(preflight))
         .route("/probe", get(probe).options(preflight))
+        .route("/done", get(done).options(preflight))
         .with_state(app);
     Ok((addr, async move { axum::serve(listener, router).await }))
 }

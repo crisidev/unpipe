@@ -56,7 +56,7 @@
         <li>Your browser opens the page with the script in the URL's fragment (the part after <code>#</code>), which is never sent to a server.</li>
         <li>The page shows the script. Nothing runs until you press run.</li>
         <li>The command runs a proxy on 127.0.0.1 for this launch only. The run's network goes through it, so its traffic comes from your machine.</li>
-        <li>The proxy answers only the page it opened, which holds a one-time token. It exits after 10 minutes without a run, or on Ctrl-C.</li>
+        <li>The proxy answers only the page it opened, which holds a one-time token. It exits when the run is over (the page tells it so), after 10 minutes with no run, or on Ctrl-C. To run again, run the command again.</li>
       </ul>
       <table>
         <thead><tr><th>option</th><th>what it does</th></tr></thead>

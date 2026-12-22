@@ -6,7 +6,7 @@ import type { Arch, ScriptEnd } from "../../core/src/engine.ts";
 import type { Report } from "../../core/src/report.ts";
 import { downloadEstimate, forgetOld, isKept, isSaved, machineIndex, type MachineIndex } from "./machine.ts";
 import { Monitor } from "./monitor.ts";
-import { localAnswers, probeNetwork, serverHasNetwork, type Network } from "./net.ts";
+import { localAnswers, probeNetwork, releaseLocal, serverHasNetwork, type Network } from "./net.ts";
 import { showPanel, type NoNetwork } from "./panel.ts";
 import { renderReportView } from "./reportview.ts";
 import { argsFromFragment, checkArgs, fromFragment, localProxy, MAX_ARGS, MAX_ARGS_BYTES, MAX_SCRIPT, sha256, shellOf } from "./script.ts";
@@ -349,6 +349,9 @@ async function run(job: Job, network: Network, found: { foundMs?: number; silent
     w.__done = "error";
   } finally {
     running = false;
+    // The command that opened this page is not needed past its run: it stops.
+    const local = localProxy(location.hash);
+    if (local) releaseLocal(local.port, local.token);
   }
 }
 

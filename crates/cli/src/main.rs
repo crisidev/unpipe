@@ -30,7 +30,8 @@ const MAX_FRAGMENT: usize = 1 << 20;
 /// Arguments for the script (after --): as many, and as long, as a person types.
 const MAX_ARGS: usize = 64;
 const MAX_ARGS_BYTES: usize = 4096;
-/// How long the proxy waits for the page, and stays once a run is over.
+/// How long the proxy waits for the page, and with no session open, when
+/// the page never says it is done (/done: a closed tab, an older page).
 const IDLE: Duration = Duration::from_secs(10 * 60);
 
 const USAGE: &str = "usage: curl -fsSL URL | unpipe [options] [-- ARGS]
@@ -226,10 +227,14 @@ async fn run() -> Result<(), String> {
     } else {
         eprintln!("unpipe: open this in your browser:\n\n{url}\n");
     }
-    eprintln!("unpipe: the run's connections go out from this machine. Ctrl-C to stop.");
+    eprintln!("unpipe: the run's connections go out from this machine. It stops when the run is over; Ctrl-C to stop now.");
     let server = tokio::spawn(serve);
     loop {
         let changed = proxy.changed.notified();
+        if proxy.finished() {
+            eprintln!("unpipe: the run is over: stopping");
+            break;
+        }
         match proxy.idle() {
             Some(d) if d >= IDLE => {
                 eprintln!("unpipe: no run for {} minutes: stopping", IDLE.as_secs() / 60);

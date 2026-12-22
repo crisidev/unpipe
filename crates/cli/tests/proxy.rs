@@ -35,15 +35,20 @@ async fn echo() -> SocketAddr {
 }
 
 async fn proxy() -> SocketAddr {
+    proxy_and_state().await.0
+}
+
+async fn proxy_and_state() -> (SocketAddr, std::sync::Arc<Proxy>) {
     let wisp = Wisp {
         policy: Policy { refuse: vec![] },
         limits: Limits { streams: 8, connects: 100, bytes: 1 << 20, session: Duration::from_secs(60), connect_timeout: Duration::from_secs(2) },
         resolver: Resolver::System,
         dev_target: Some(echo().await),
     };
-    let (addr, serve) = unpipe::bind(Proxy::new(wisp, TOKEN.into(), ORIGIN.into())).await.unwrap();
+    let proxy = Proxy::new(wisp, TOKEN.into(), ORIGIN.into());
+    let (addr, serve) = unpipe::bind(proxy.clone()).await.unwrap();
     tokio::spawn(serve);
-    addr
+    (addr, proxy)
 }
 
 type Ws = tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<TcpStream>>;
@@ -131,6 +136,31 @@ async fn lookups_answer_the_page_only() {
     let yes = http(addr, &pre(ORIGIN)).await;
     assert!(yes.starts_with("http/1.1 204") && yes.contains("access-control-allow-private-network: true"), "{yes}");
     assert!(http(addr, &pre("https://evil.example")).await.starts_with("http/1.1 403"));
+}
+
+#[tokio::test]
+async fn the_page_says_when_it_is_done() {
+    let (addr, proxy) = proxy_and_state().await;
+    let get = |path: &str, origin: &str| format!("GET {path} HTTP/1.1\r\nHost: {addr}\r\nOrigin: {origin}\r\nConnection: close\r\n\r\n");
+    // Only the launch's page: another token or origin changes nothing.
+    assert!(http(addr, &get("/done?k=wrong", ORIGIN)).await.starts_with("http/1.1 403"));
+    assert!(http(addr, &get(&format!("/done?k={TOKEN}"), "https://evil.example")).await.starts_with("http/1.1 403"));
+    assert!(!proxy.finished());
+    // Done while a run's session is open: finished once it closes.
+    let mut run = ws(addr, TOKEN, ORIGIN, None).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let ok = http(addr, &get(&format!("/done?k={TOKEN}"), ORIGIN)).await;
+    assert!(ok.starts_with("http/1.1 204") && ok.contains(&format!("access-control-allow-origin: {ORIGIN}")), "{ok}");
+    assert!(!proxy.finished(), "a session is still open");
+    run.close(None).await.unwrap();
+    drop(run);
+    for _ in 0..50 {
+        if proxy.finished() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(proxy.finished());
 }
 
 #[tokio::test]
