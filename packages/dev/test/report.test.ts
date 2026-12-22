@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { test } from "node:test";
 import { loadRun } from "../src/record.ts";
-import { buildReport } from "../../core/src/report.ts";
+import { buildReport, keptOutput } from "../../core/src/report.ts";
 
 const dir = new URL("../../../testdata/runs/", import.meta.url);
 const runs = readdirSync(dir).filter((f) => f.endsWith(".run.gz")).sort();
@@ -32,4 +32,19 @@ test("the report says when the run asked on its terminal, and what was typed", a
   // A shared report is untrusted.
   assert.equal(inputNote({ asked: "yes", typed: "<b>9</b>" }), "");
   assert.equal(inputNote("x"), "");
+});
+
+test("a long output keeps its start and its end, and says how much is left out", () => {
+  const short = "hello\n";
+  assert.equal(keptOutput(short, true, 100), short);
+  const lines = Array.from({ length: 50 }, (_, i) => `line ${i}`).join("\n") + "\n";
+  const kept = keptOutput(lines, true, 100);
+  assert.ok(kept.startsWith("line 0\nline 1\n"), kept);
+  assert.ok(kept.endsWith("line 48\nline 49\n"), kept);
+  const left = Number(/… ([\d,]+) characters left out …\n/.exec(kept)?.[1].replace(/,/g, ""));
+  const [head, end] = kept.split(/… [\d,]+ characters left out …\n/);
+  assert.equal(head.length + left + end.length, lines.length, "nothing counted twice or lost");
+  assert.ok(!/\x1b/.test(head.slice(-3)) && head.endsWith("\n") && /^line \d+\n/.test(end), "cut at lines' starts");
+  // Not a terminal: cut where the count says.
+  assert.ok(keptOutput("x".repeat(1000), false, 100).includes("… 900 characters left out …"));
 });

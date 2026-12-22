@@ -103,7 +103,8 @@ export interface Report {
   resources?: Resources;
   findings: Finding[];
   /**
-   * What the script printed (the end of it). With tty, it printed to a
+   * What the script printed: all of it up to 1 MiB, else its start and end
+   * (keptOutput). With tty, it printed to a
    * terminal: stdout holds the terminal's transcript, both streams as they
    * came, escape sequences and all (a renderer shows a safe subset and never
    * passes them on), and stderr is empty.
@@ -111,14 +112,28 @@ export interface Report {
   output: { stdout: string; stderr: string; tty?: boolean };
 }
 
-const tail = (s: string, n = 8000) => (s.length > n ? `…${s.slice(-n)}` : s);
-/** The same, for a terminal's transcript: cut at a line's start, so no escape sequence is cut in two. */
-const tailLines = (s: string, n = 8000) => {
-  if (s.length <= n) return s;
-  const t = s.slice(-n);
-  const nl = t.indexOf("\n");
-  return `…\n${nl >= 0 && nl < n / 2 ? t.slice(nl + 1) : t}`;
-};
+/** The most of a run's output a report keeps (a terminal's progress bars redraw a lot: rustup's fill hundreds of KiB). */
+export const OUTPUT_KEEP = 1 << 20;
+
+/**
+ * A run's output as a report keeps it: whole up to `max` characters; past
+ * that its start (a quarter) and its end, and a line between that says how
+ * much is left out. On a terminal (`lines`) both cuts fall at a line's start,
+ * so no escape sequence is cut in two.
+ */
+export function keptOutput(s: string, lines: boolean, max = OUTPUT_KEEP): string {
+  if (s.length <= max) return s;
+  let head = s.slice(0, max / 4);
+  let end = s.slice(-(max - max / 4));
+  if (lines) {
+    const a = head.lastIndexOf("\n");
+    if (a >= head.length / 2) head = head.slice(0, a + 1);
+    const b = end.indexOf("\n");
+    if (b >= 0 && b < end.length / 2) end = end.slice(b + 1);
+  }
+  const left = s.length - head.length - end.length;
+  return `${head}${head.endsWith("\n") ? "" : "\n"}… ${left.toLocaleString("en")} characters left out …\n${end}`;
+}
 
 /**
  * The guest's way out: "host" the dev CLI's machine, "local" the page's user's
@@ -292,7 +307,7 @@ export function buildReport(r: RunResult, meta: ReportMeta): Report {
     network: { lookups: r.lookups, connections },
     resources: resources(r),
     findings,
-    output: r.tty ? { stdout: tailLines(r.stdout), stderr: "", tty: true } : { stdout: tail(r.stdout), stderr: tail(r.stderr) },
+    output: r.tty ? { stdout: keptOutput(r.stdout, true), stderr: "", tty: true } : { stdout: keptOutput(r.stdout, false), stderr: keptOutput(r.stderr, false) },
   };
 }
 
