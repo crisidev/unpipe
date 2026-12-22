@@ -287,10 +287,11 @@
             # The server's tests listen on 127.0.0.1, which the macOS sandbox
             # refuses unless asked.
             __darwinAllowLocalNetworking = true;
-            # naersk keeps a test command's stdout (where nextest reports each
-            # test) out of the log: to stderr, so a failure says which test.
+            # In the build sandbox nextest says only "test run failed" (on
+            # macOS, where it failed): then cargo test runs them again, which
+            # names each failure and prints its output.
             cargoTestCommands = _: [
-              "cargo nextest run --workspace --all-features --cargo-profile release --no-fail-fast --no-tests=pass >&2"
+              "cargo nextest run --workspace --all-features --cargo-profile release --no-fail-fast --no-tests=pass >&2 || { cargo test --workspace --all-features --release --no-fail-fast >&2; exit 1; }"
             ];
           };
           # naersk passes -D warnings already.
