@@ -346,9 +346,9 @@ export function renderReportView(root: HTMLElement, rep: Report, opts: ReportVie
     bar.append(filter);
     p.append(bar);
     const groups = kinds.map((k) => {
-      // Directories are counted, not listed.
-      const files = k.all.filter((x) => x.type !== "d");
-      const dirs = k.all.length - files.length;
+      // Directories are listed too, quieter than files (and ending in /), and counted apart.
+      const files = k.all;
+      const dirs = k.all.filter((x) => x.type === "d").length;
       const d = h("details", "group");
       d.open = true;
       const sum = h("summary");
@@ -357,7 +357,7 @@ export function renderReportView(root: HTMLElement, rep: Report, opts: ReportVie
       const rows = new Rows<FileLine>((x) => {
         const t: Target = { kind: "file", path: String(x.path) };
         const li = h("li", `frow${flagged(t)}`);
-        li.append(h("span", k.cls, `${k.mark} `), short(x.path));
+        li.append(h("span", k.cls, `${k.mark} `), x.type === "d" ? h("span", "dim", `${short(x.path)}/`) : short(x.path));
         const who = actor(x.by, x.at);
         if (who) li.append(who);
         if (x.trusted === false) li.append(h("span", "by", "  (read in the run VM)"));
@@ -370,7 +370,7 @@ export function renderReportView(root: HTMLElement, rep: Report, opts: ReportVie
       const set = (q: string): boolean => {
         shown = q ? files.filter((x) => lower(String(x.path)).includes(q) || lower(String(x.by ?? "")).includes(q)) : files;
         rows.set(shown);
-        n.textContent = ` ${q ? `${count(shown.length)} of ` : ""}${count(files.length)}${dirs ? ` (and ${plural(dirs, "directory", "directories")})` : ""}`;
+        n.textContent = ` ${q ? `${count(shown.length)} of ` : ""}${count(files.length)}${dirs ? ` (${plural(dirs, "directory", "directories")})` : ""}`;
         d.hidden = !k.all.length || (!!q && !shown.length);
         return !d.hidden;
       };
