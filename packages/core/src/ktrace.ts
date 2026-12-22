@@ -346,15 +346,26 @@ export class KernelTrace {
       // when its job dies of one).
       !this.trace.calls.some((c) => c.proc === p.key && after(c.t) && !((c.name === "kill" || c.name === "tgkill") && Number(c.args[0]) === p.pid)) &&
       !this.trace.connects.some((c) => c.proc === p.key && after(c.t));
-    const odd = chain.filter((p) => !own(p));
+    // Threads and forks of theirs that never ran a program (a subshell) go
+    // with them, held to the same: made before the root, doing nothing
+    // after it. One that ran a program is not the launcher's doing: it stays.
+    const keys = new Set(chain.map((p) => p.key));
+    const forks: Proc[] = [];
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const p of this.trace.procs.values())
+        if (p.key !== root.key && !keys.has(p.key) && p.parent !== undefined && keys.has(p.parent) && !p.execs.length) {
+          keys.add(p.key);
+          forks.push(p);
+          grew = true;
+        }
+    }
+    const odd = [...chain.filter((p) => !own(p)), ...forks.filter((p) => (p.start !== undefined && after(p.start)) || !own(p))];
     if (odd.length) {
       this.launcherOdd = odd.map((p) => p.pid);
       return;
     }
-    const w = new Set(chain.map((p) => p.key));
-    // Threads and forks of theirs that never ran a program (a subshell) go
-    // too; one that ran a program is not the launcher's doing: it stays.
-    for (const p of this.trace.procs.values()) if (p.key !== root.key && p.parent !== undefined && w.has(p.parent) && !p.execs.length) w.add(p.key);
+    const w = keys;
     root.parent = q?.key;
     this.trace.launcher = [...w];
     for (const key of w) {

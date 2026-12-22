@@ -77,3 +77,63 @@ test("samples: CPU and memory totals, and every process, as the kernel took them
   kt.enable(false);
   assert.equal(dv.getUint32(KW + 64, true), 0);
 });
+
+/**
+ * A run as the terminal wrapper makes it (engine.ts scriptCommand): kwtty
+ * (there before) → sh (the wrapper) → setsid, then sh -m (the session's
+ * leader) → the root, made at 4.0. `extra` adds to it before finish().
+ */
+function launched(extra: (kt: KernelTrace, add: (key: number, pid: number, parent: number, start: string, argv?: string[]) => void) => void = () => {}) {
+  const kt = new KernelTrace(kernel().k, "unpipe-test");
+  const procs = kt.trace.procs;
+  const add = (key: number, pid: number, parent: number | undefined, start: string | undefined, argv?: string[]) => {
+    procs.set(key, { key, pid, parent, start, thread: false, execs: argv ? [{ path: `/bin/${argv[0]}`, argv, t: start ?? "0" }] : [] });
+    kt.trace.pids.set(pid, [...(kt.trace.pids.get(pid) ?? []), key]);
+  };
+  add(1, 100, undefined, undefined);
+  add(2, 300, 1, "3.900", ["sh"]);
+  add(3, 301, 2, "3.950", ["setsid"]);
+  add(4, 302, 3, "4.000", ["sh"]);
+  kt.trace.root = 4;
+  // Before the root: the wrapper opens the terminal. After: the leader lets the holder go, and re-raises.
+  kt.trace.files.push({ proc: 2, t: "3.910", op: "write", path: "/dev/pts/0" });
+  kt.trace.files.push({ proc: 3, t: "9.000", op: "create", path: "/run/unpipe-term/release-0" });
+  kt.trace.calls.push({ proc: 3, t: "9.001", name: "kill", ret: 0, args: [301n, 15n, 0n, 0n, 0n, 0n], strs: [] });
+  extra(kt, add);
+  kt.finish();
+  return kt;
+}
+
+test("unpipe's launcher is out of the trace when it did only its own", () => {
+  const kt = launched();
+  assert.deepEqual([...kt.trace.procs.keys()].sort(), [1, 4]);
+  assert.equal(kt.trace.procs.get(4)!.parent, 1, "the root hangs from what was there before");
+  assert.deepEqual(kt.trace.launcher?.sort(), [2, 3]);
+  assert.equal(kt.trace.files.length, 0);
+  assert.equal(kt.trace.calls.length, 0);
+  assert.deepEqual(kt.launcherOdd, []);
+});
+
+test("a launcher that does anything else stays, and says so", () => {
+  const cases: [string, Parameters<typeof launched>[0]][] = [
+    ["a file", (kt) => kt.trace.files.push({ proc: 3, t: "5.000", op: "write", path: "/etc/passwd" })],
+    ["a signal to another", (kt) => kt.trace.calls.push({ proc: 2, t: "5.000", name: "kill", ret: 0, args: [1n, 9n, 0n, 0n, 0n, 0n], strs: [] })],
+    ["a connection", (kt) => kt.trace.connects.push({ proc: 2, t: "5.000", family: "AF_INET", addr: "1.2.3.4", port: 443, result: "0" } as never)],
+    ["a program", (kt) => kt.trace.procs.get(3)!.execs.push({ path: "/usr/bin/curl", argv: ["curl"], t: "5.000" })],
+    // A fork that runs no program, made after the root: the launcher never makes one.
+    ["a fork made after the root", (_, add) => add(5, 303, 3, "5.000")],
+    ["a fork made before, writing after", (kt, add) => (add(5, 303, 2, "3.920"), kt.trace.files.push({ proc: 5, t: "6.000", op: "create", path: "/tmp/x" }))],
+  ];
+  for (const [what, extra] of cases) {
+    const kt = launched(extra);
+    assert.ok(kt.launcherOdd.length > 0, what);
+    assert.ok(kt.trace.procs.has(2) && kt.trace.procs.has(3), `${what}: the launcher stays`);
+    assert.equal(kt.trace.launcher, undefined, what);
+  }
+});
+
+test("a fork of the launcher that ran a program is not the launcher's", () => {
+  const kt = launched((_, add) => add(5, 303, 2, "3.920", ["true"]));
+  assert.deepEqual(kt.launcherOdd, []);
+  assert.ok(kt.trace.procs.has(5));
+});
