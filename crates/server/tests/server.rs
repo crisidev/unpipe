@@ -13,7 +13,7 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio_tungstenite::tungstenite::Message;
 use unpipe_wisp::Limits;
 use unpipe_wisp::policy::{Cidr, Resolver};
-use unpipe_server::{Config, router};
+use unpipe_server::{Analytics, Config, router};
 
 async fn echo() -> SocketAddr {
     let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -38,6 +38,10 @@ async fn server(bytes: u64) -> (SocketAddr, PathBuf) {
 }
 
 async fn server_with(bytes: u64, wisp: bool) -> (SocketAddr, PathBuf) {
+    server_full(bytes, wisp, None).await
+}
+
+async fn server_full(bytes: u64, wisp: bool, analytics: Option<Analytics>) -> (SocketAddr, PathBuf) {
     // One folder per server: tests run in parallel and each one clears its own.
     static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -60,6 +64,7 @@ async fn server_with(bytes: u64, wisp: bool) -> (SocketAddr, PathBuf) {
         proxy_hops: 0,
         resolver: Resolver::System,
         dev_target: Some(echo().await),
+        analytics,
     };
     let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = l.local_addr().unwrap();
@@ -258,6 +263,31 @@ async fn shares_gzipped_reports_as_sent() {
     let mut out = String::new();
     s.read_to_string(&mut out).await.unwrap();
     assert!(out.starts_with("HTTP/1.1 415"), "{out}");
+}
+
+#[tokio::test]
+async fn counts_visits_only_when_asked() {
+    for bad in [("http://u.example/script.js", "abc"), ("https://u.example/s.js\"><x", "abc"), ("https://u.example/script.js", "a b"), ("https:///x", "abc")] {
+        assert!(Analytics::new(bad.0, bad.1).is_err(), "{bad:?}");
+    }
+    let (addr, dir) = server_full(1 << 20, false, Some(Analytics::new("https://umami.example/script.js", "8054aeea-e78f").unwrap())).await;
+    std::fs::write(dir.join("site/index.html"), "<!DOCTYPE html><head><title>t</title></head><body>page</body>").unwrap();
+    std::fs::write(dir.join("site/app.js"), "let x = '</head>';").unwrap();
+    let page = raw(addr, "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n".into()).await;
+    let tag = r#"<script defer crossorigin="anonymous" src="https://umami.example/script.js" data-website-id="8054aeea-e78f" data-exclude-hash="true"></script>"#.to_ascii_lowercase();
+    assert!(page.contains(&format!("<title>t</title>{tag}\n</head><body>page")), "{page}");
+    assert!(page.contains("script-src 'self' 'wasm-unsafe-eval' https://umami.example;") && page.contains("connect-src 'self' https://umami.example ws://"), "{page}");
+    // Revalidated as before, the tracker included.
+    let etag = page.lines().find_map(|l| l.strip_prefix("etag: ")).unwrap().trim().to_string();
+    let again = raw(addr, format!("GET / HTTP/1.1\r\nHost: x\r\nIf-None-Match: {etag}\r\nConnection: close\r\n\r\n")).await;
+    assert!(again.starts_with("http/1.1 304"), "{again}");
+    // Not in scripts, not in shared reports' data.
+    let js = raw(addr, "GET /app.js HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n".into()).await;
+    assert!(js.ends_with("let x = '</head>';"), "{js}");
+    // Off by default.
+    let (plain, _) = server(1 << 20).await;
+    let page = raw(plain, "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n".into()).await;
+    assert!(!page.contains("umami") && page.contains("script-src 'self' 'wasm-unsafe-eval';"), "{page}");
 }
 
 async fn head(addr: SocketAddr, path: &str, extra: &str) -> String {

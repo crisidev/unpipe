@@ -224,20 +224,88 @@ async fn site_cache(State(root): State<Arc<str>>, req: Request, next: Next) -> R
     res
 }
 
+/// Visits counted by an Umami server (UNPIPE_UMAMI_SCRIPT and
+/// UNPIPE_UMAMI_WEBSITE_ID): its tracker in every page, and its origin let
+/// in by the CSP. Off unless both are set.
+#[derive(Clone)]
+pub struct Analytics {
+    script: String,
+    website_id: String,
+}
+
+impl Analytics {
+    /// An https URL and an id of letters, digits and dashes: they go into
+    /// the page's HTML and its CSP, so nothing that could leave either.
+    pub fn new(script: &str, website_id: &str) -> Result<Self, String> {
+        let plain = |s: &str, extra: &str| s.chars().all(|c| c.is_ascii_alphanumeric() || extra.contains(c));
+        let Some(rest) = script.strip_prefix("https://") else { return Err("UNPIPE_UMAMI_SCRIPT: an https:// URL".into()) };
+        if rest.is_empty() || !plain(rest, ".-_/:") || rest.starts_with('/') {
+            return Err("UNPIPE_UMAMI_SCRIPT: an https URL of letters, digits and . - _ / :".into());
+        }
+        if website_id.is_empty() || website_id.len() > 64 || !plain(website_id, "-") {
+            return Err("UNPIPE_UMAMI_WEBSITE_ID: letters, digits and dashes".into());
+        }
+        Ok(Analytics { script: script.into(), website_id: website_id.into() })
+    }
+
+    /// https://host[:port]: what the CSP lets in, for the script and its beacon.
+    fn origin(&self) -> &str {
+        let host_end = self.script["https://".len()..].find('/').map_or(self.script.len(), |i| i + "https://".len());
+        &self.script[..host_end]
+    }
+
+    /// The tag. crossorigin: the page is cross-origin isolated, so a script
+    /// from elsewhere loads only by CORS. exclude-hash: what follows # is
+    /// the script and the command's token (script.ts), never sent anywhere.
+    fn tag(&self) -> String {
+        format!(
+            "<script defer crossorigin=\"anonymous\" src=\"{}\" data-website-id=\"{}\" data-exclude-hash=\"true\"></script>",
+            self.script, self.website_id
+        )
+    }
+}
+
+/// Puts the tracker into each page (an HTML 200; a page is small) before
+/// </head>.
+async fn with_tracker(State(tag): State<Arc<str>>, req: Request, next: Next) -> Response {
+    let res = next.run(req).await;
+    let html = res.headers().get(header::CONTENT_TYPE).is_some_and(|v| v.as_bytes().starts_with(b"text/html"));
+    if res.status() != StatusCode::OK || !html {
+        return res;
+    }
+    let (mut parts, body) = res.into_parts();
+    let Ok(bytes) = axum::body::to_bytes(body, 1 << 20).await else {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    let page = String::from_utf8_lossy(&bytes);
+    let page = match page.find("</head>") {
+        Some(at) => format!("{}{tag}\n{}", &page[..at], &page[at..]),
+        None => page.into_owned(),
+    };
+    parts.headers.remove(header::CONTENT_LENGTH);
+    parts.headers.remove(header::ACCEPT_RANGES);
+    Response::from_parts(parts, axum::body::Body::from(page))
+}
+
 /// Headers on every response: cross-origin isolation (SharedArrayBuffer, which
 /// the kernel needs), and a page that loads nothing from anywhere else and
-/// connects only here and to the CLI's proxy on 127.0.0.1.
-fn hardened(router: Router) -> Router {
-    let csp = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; \
-               connect-src 'self' ws://127.0.0.1:* http://127.0.0.1:*; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
+/// connects only here and to the CLI's proxy on 127.0.0.1 (and, with
+/// analytics, the Umami server).
+fn hardened(router: Router, analytics: Option<&Analytics>) -> Router {
+    let umami = analytics.map(|a| format!(" {}", a.origin())).unwrap_or_default();
+    let csp = format!(
+        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'{umami}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; \
+         connect-src 'self'{umami} ws://127.0.0.1:* http://127.0.0.1:*; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+    );
     let set = |name: &'static str, value: &'static str| SetResponseHeaderLayer::overriding(HeaderName::from_static(name), HeaderValue::from_static(value));
+    let csp = SetResponseHeaderLayer::overriding(HeaderName::from_static("content-security-policy"), HeaderValue::from_str(&csp).expect("checked by Analytics::new"));
     router
         .layer(set("cross-origin-opener-policy", "same-origin"))
         .layer(set("cross-origin-embedder-policy", "require-corp"))
         .layer(set("cross-origin-resource-policy", "same-origin"))
         .layer(set("x-content-type-options", "nosniff"))
         .layer(set("referrer-policy", "no-referrer"))
-        .layer(set("content-security-policy", csp))
+        .layer(csp)
 }
 
 pub struct Config {
@@ -259,6 +327,7 @@ pub struct Config {
     pub resolver: Resolver,
     pub proxy_hops: usize,
     pub dev_target: Option<SocketAddr>,
+    pub analytics: Option<Analytics>,
 }
 
 /// The service; serve it with into_make_service_with_connect_info::<SocketAddr>().
@@ -276,7 +345,10 @@ pub fn router(cfg: Config) -> Router {
         router = router.route("/wisp/", get(wisp_ws)).route("/api/dns", get(dns)).route("/api/probe", get(probe));
     }
     if cfg.site {
-        let site_root = root_of(&cfg.site_dir);
+        // The tracker is part of what a page is: its validator names it too.
+        let tag: Arc<str> = cfg.analytics.as_ref().map(Analytics::tag).unwrap_or_default().into();
+        let site_root: Arc<str> = format!("{}\0{tag}", root_of(&cfg.site_dir)).into();
+        let page = |r: Router| if tag.is_empty() { r } else { r.layer(middleware::from_fn_with_state(tag.clone(), with_tracker)) };
         let files_root = root_of(&cfg.files_dir);
         router = router
             .route("/api/config", get(config))
@@ -284,7 +356,7 @@ pub fn router(cfg: Config) -> Router {
             .route("/api/reports/{id}", get(shared))
             .route_service(
                 "/r/{id}",
-                Router::new().fallback_service(ServeFile::new(cfg.site_dir.join("shared.html"))).layer(middleware::from_fn_with_state(site_root.clone(), site_cache)),
+                page(Router::new().fallback_service(ServeFile::new(cfg.site_dir.join("shared.html")))).layer(middleware::from_fn_with_state(site_root.clone(), site_cache)),
             )
             .nest_service(
                 "/files",
@@ -292,9 +364,9 @@ pub fn router(cfg: Config) -> Router {
                     .fallback_service(ServeDir::new(&cfg.files_dir).precompressed_gzip())
                     .layer(middleware::from_fn_with_state(files_root, files_cache)),
             )
-            .fallback_service(Router::new().fallback_service(ServeDir::new(cfg.site_dir).append_index_html_on_directories(true)).layer(middleware::from_fn_with_state(site_root, site_cache)));
+            .fallback_service(page(Router::new().fallback_service(ServeDir::new(cfg.site_dir).append_index_html_on_directories(true))).layer(middleware::from_fn_with_state(site_root, site_cache)));
     }
-    hardened(router.with_state(app))
+    hardened(router.with_state(app), cfg.analytics.as_ref())
 }
 
 #[cfg(test)]

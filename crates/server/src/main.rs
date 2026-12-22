@@ -7,7 +7,7 @@ use std::time::Duration;
 use tracing::{info, warn};
 use unpipe_wisp::Limits;
 use unpipe_wisp::policy::{Cidr, Resolver};
-use unpipe_server::{Config, router};
+use unpipe_server::{Analytics, Config, router};
 
 fn env(name: &str) -> Option<String> {
     std::env::var(name).ok().filter(|v| !v.is_empty())
@@ -77,6 +77,11 @@ async fn main() {
         proxy_hops: env_num("UNPIPE_PROXY_HOPS", 0) as usize,
         resolver,
         dev_target,
+        analytics: match (env("UNPIPE_UMAMI_SCRIPT"), env("UNPIPE_UMAMI_WEBSITE_ID")) {
+            (Some(s), Some(id)) => Some(Analytics::new(&s, &id).unwrap_or_else(|e| panic!("{e}"))),
+            (None, None) => None,
+            _ => panic!("UNPIPE_UMAMI_SCRIPT and UNPIPE_UMAMI_WEBSITE_ID: both or neither"),
+        },
     };
     let router = router(cfg);
     let listener = tokio::net::TcpListener::bind(listen).await.expect("bind");
