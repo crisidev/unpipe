@@ -16,6 +16,7 @@ use axum::body::Body;
 use axum::extract::Request;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use futures_util::StreamExt;
 use serde::Deserialize;
 use serde::de::{Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use sha2::{Digest, Sha256};
@@ -208,11 +209,14 @@ impl Reports {
         true
     }
 
-    fn weigh(&self, ip: IpAddr, bytes: usize) {
+    /// Adds a share's bytes: `charged` to its address, `received` to the day.
+    /// The day only ever counts bytes that came, so an address's failed
+    /// uploads (charged as the most they could be) cost others nothing.
+    fn weigh(&self, ip: IpAddr, charged: usize, received: usize) {
         if let Some(last) = self.recent.lock().unwrap().get_mut(&ip).and_then(|v| v.last_mut()) {
-            last.1 += bytes;
+            last.1 += charged;
         }
-        self.day.lock().unwrap().1 += bytes as u64;
+        self.day.lock().unwrap().1 += received as u64;
     }
 
     fn day_left(&self) -> bool {
@@ -245,19 +249,27 @@ impl Reports {
         if !self.charge(ip) {
             return (StatusCode::TOO_MANY_REQUESTS, "too many shares, try again later").into_response();
         }
-        let body = match tokio::time::timeout(READ_TIMEOUT, axum::body::to_bytes(body, MAX_SHARE)).await {
-            Ok(Ok(b)) => b,
-            // What was read is not known: counted as the most it could be.
-            Ok(Err(_)) => {
-                self.weigh(ip, MAX_SHARE);
-                return (StatusCode::PAYLOAD_TOO_LARGE, "too large").into_response();
+        // Read with a running count, so what arrived is known however it ends.
+        let mut got: Vec<u8> = Vec::new();
+        let read = async {
+            let mut chunks = body.into_data_stream();
+            while let Some(chunk) = chunks.next().await {
+                let chunk = chunk.map_err(|_| StatusCode::BAD_REQUEST)?;
+                if got.len() + chunk.len() > MAX_SHARE {
+                    return Err(StatusCode::PAYLOAD_TOO_LARGE);
+                }
+                got.extend_from_slice(&chunk);
             }
-            Err(_) => {
-                self.weigh(ip, MAX_SHARE);
-                return (StatusCode::REQUEST_TIMEOUT, "too slow").into_response();
-            }
+            Ok(())
         };
-        self.weigh(ip, body.len());
+        let read = tokio::time::timeout(READ_TIMEOUT, read).await.unwrap_or(Err(StatusCode::REQUEST_TIMEOUT));
+        if let Err(status) = read {
+            // Failed: its address is charged the most it could have been.
+            self.weigh(ip, MAX_SHARE, got.len());
+            return (status, "the share did not arrive whole").into_response();
+        }
+        self.weigh(ip, got.len(), got.len());
+        let body = got;
         if let Err(why) = check(&body) {
             return (StatusCode::BAD_REQUEST, why).into_response();
         }
@@ -389,7 +401,8 @@ mod tests {
         assert!(r.charge("192.0.2.2".parse().unwrap()));
         let other: IpAddr = "192.0.2.3".parse().unwrap();
         assert!(r.charge(other));
-        r.weigh(other, PER_HOUR_BYTES);
+        r.weigh(other, PER_HOUR_BYTES, 10);
+        assert_eq!(r.day.lock().unwrap().1, 10, "the day counts what came, not the charge");
         assert!(!r.charge(other));
     }
 
