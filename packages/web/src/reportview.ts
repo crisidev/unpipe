@@ -275,7 +275,8 @@ export function renderReportView(root: HTMLElement, rep: Report, opts: ReportVie
         body.append(
           new Rows<(typeof evidence)[number]>((e) => {
             const li = withActor(e?.text);
-            for (const t of model.targetsOf(e)) if (t.kind !== "tab" && t.kind !== "finding") li.append(" ", link(t, `${WORD[t.kind]} →`));
+            // A program by its pid (which of the curls it was), the rest by kind.
+            for (const t of model.targetsOf(e)) if (t.kind !== "tab" && t.kind !== "finding") li.append(" ", link(t, t.kind === "program" ? `pid ${model.nodes[t.i]?.pid ?? "?"} →` : `${WORD[t.kind]} →`));
             return li;
           }, 6, evidence).el,
         );
