@@ -36,7 +36,7 @@ import { bootMachine } from "../../core/src/boot.ts";
 import { createHostNet } from "./hostnet.ts";
 import { packJson, unpackJson } from "./record.ts";
 
-export { ARCHES, SETTLE_MS } from "../../core/src/engine.ts";
+export { ARCHES, Keyboard, SETTLE_MS } from "../../core/src/engine.ts";
 export type { Arch, RunOptions, RunResult } from "../../core/src/engine.ts";
 
 /**

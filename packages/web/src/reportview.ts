@@ -8,7 +8,7 @@
 // (paths, argv, host names, output) goes in as text, through esc() (text.ts)
 // or the terminal's renderer (ansi.ts), never as HTML, and no class name or
 // style comes from the report.
-import { DISK_UNREADABLE, type Report } from "../../core/src/report.ts";
+import { DISK_UNREADABLE, inputNote, type Report } from "../../core/src/report.ts";
 import { renderTerminal, type Span } from "./ansi.ts";
 import { at, buildModel, closedAtFirst, lasted, parseHash, pidOfActor, tabOf, targetHash, targetKey, userName, visibleRows, type Tab, type Target } from "./reportmodel.ts";
 import { spanNodes } from "./term.ts";
@@ -198,7 +198,8 @@ export function renderReportView(root: HTMLElement, rep: Report, opts: ReportVie
   const verdict = h("div", "verdict");
   const what = h("div", "what");
   const st = h("p", "status");
-  st.append(h("span", status.cls, status.text), ` after ${seconds(Number(r.durationMs) || 0)} · ${plural(programs, "program")} run`);
+  const input = inputNote(r.input);
+  st.append(h("span", status.cls, status.text), ` after ${seconds(Number(r.durationMs) || 0)} · ${plural(programs, "program")} run${input ? ` · ${input}` : ""}`);
   what.append(h("p", "source", opts.source ?? names.source), h("p", "command", opts.command ?? names.command), st, h("p", "facts", factsLine(rep)));
   verdict.append(what, ...(opts.actions ?? []));
   root.append(verdict);

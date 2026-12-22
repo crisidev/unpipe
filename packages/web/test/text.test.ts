@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Report } from "../../core/src/report.ts";
 import {
+  shellQuote,
+  shellWords,
   collectedLine,
   downloadNote,
   downloadingLine,
@@ -162,7 +164,7 @@ test("the report's verdict lines", () => {
 
   const script = { source: "pasted", sha256: "b758dc5c7949aaaa", size: 769, shell: "sh", args: [] as string[] };
   assert.deepEqual(reportNames(script), { source: "pasted script", command: "sh install.sh" });
-  assert.deepEqual(reportNames({ ...script, source: "stdin", args: ["--yes", "a\nb"] }), { source: "script from your terminal", command: "sh install.sh --yes a\\x0ab" });
+  assert.deepEqual(reportNames({ ...script, source: "stdin", args: ["--yes", "a\nb"] }), { source: "script from your terminal", command: "sh install.sh --yes 'a\\x0ab'" });
   assert.deepEqual(reportNames({ ...script, url: "https://get.docker.com" }), { source: "https://get.docker.com", command: "curl -fsSL https://get.docker.com | sh" });
 
   const rep = { unpipe: "0.1.0", script, environment: { arch: "aarch64", image: "i", user: "user", network: "none", cpus: 1, memoryMiB: 4096 } } as unknown as Report;
@@ -170,4 +172,19 @@ test("the report's verdict lines", () => {
   // A report from before presets: the one machine there was.
   const old = { ...rep, environment: { arch: "x86_64" } } as unknown as Report;
   assert.equal(factsLine(old), "sha256 b758dc5c7949… · 769 bytes · sh · x86_64 · 1 CPU · 2 GiB · unpipe 0.1.0");
+});
+
+test("arguments are split as a shell splits them, and quoted back", () => {
+  assert.deepEqual(shellWords("-y --default-toolchain none"), ["-y", "--default-toolchain", "none"]);
+  assert.deepEqual(shellWords(`  'a b' "c \\"d\\"" e\\ f '' $HOME *  `), ["a b", 'c "d"', "e f", "", "$HOME", "*"]);
+  assert.deepEqual(shellWords(""), []);
+  assert.deepEqual(shellWords("'open"), { error: "no closing '" });
+  for (const w of ["-y", "a b", "it's", "", "$HOME", "x;rm"]) assert.deepEqual(shellWords(shellQuote(w)), [w]);
+  assert.equal(shellQuote("--default-toolchain=nightly"), "--default-toolchain=nightly");
+  assert.equal(shellQuote("a b"), "'a b'");
+});
+
+test("the prompt and the settings show the arguments", () => {
+  assert.equal(runNames("#!/bin/sh\necho\n", true, "sh", ["-y", "a b"]).command, "sh install.sh -y 'a b'");
+  assert.equal(settingsSummary({ arch: "x86_64", cpus: 2, memoryMiB: 2048, timeoutS: 600, graceS: 10, args: ["-y"] }), "x86_64 · 2 CPU · 2 GiB · 600 s · 10 s after exit · -- -y");
 });

@@ -83,6 +83,8 @@ export interface Report {
     signal?: string;
     timedOut: boolean;
     stopped?: string;
+    /** On a terminal: whether the run opened it to read (it may have asked something), and the bytes a person typed into it. */
+    input?: { asked: boolean; typed: number };
     leftovers: ProcessReport[];
     integrity: { complete: boolean; problems: string[] };
   };
@@ -281,7 +283,7 @@ export function buildReport(r: RunResult, meta: ReportMeta): Report {
       cpus: r.cpus ?? 1,
       memoryMiB: r.memoryMiB ?? MEMORY_MIB,
     },
-    run: { durationMs: r.durationMs, exitCode: r.exitCode, signal: r.signal, timedOut: r.timedOut, stopped: r.stopped, leftovers, integrity: r.integrity },
+    run: { durationMs: r.durationMs, exitCode: r.exitCode, signal: r.signal, timedOut: r.timedOut, stopped: r.stopped, input: r.input, leftovers, integrity: r.integrity },
     processes,
     files: { created, modified, deleted, transient },
     network: { lookups: r.lookups, connections },
@@ -289,6 +291,20 @@ export function buildReport(r: RunResult, meta: ReportMeta): Report {
     findings,
     output: r.tty ? { stdout: tailLines(r.stdout), stderr: "", tty: true } : { stdout: tail(r.stdout), stderr: tail(r.stderr) },
   };
+}
+
+/**
+ * Whether the run asked on its terminal and what was typed: "" when it did
+ * neither. A shared report is untrusted: anything but the right types is
+ * nothing.
+ */
+export function inputNote(input: unknown): string {
+  const i = input as { asked?: unknown; typed?: unknown } | null | undefined;
+  const typed = typeof i?.typed === "number" && Number.isSafeInteger(i.typed) && i.typed > 0 ? i.typed : 0;
+  const asked = i?.asked === true;
+  if (!asked && !typed) return "";
+  const keys = typed ? `${typed.toLocaleString("en")} ${typed === 1 ? "byte" : "bytes"} typed` : "nothing typed";
+  return asked ? `asked on its terminal, ${keys}` : keys;
 }
 
 // ---- terminal rendering ----
@@ -327,7 +343,7 @@ export function renderReport(rep: Report, opts: { color?: boolean } = {}): strin
   out.push(dim(`  sha256 ${s.sha256}  ${s.size} bytes  ${s.shell}  ${e.arch} ${e.cpus} CPU ${e.memoryMiB / 1024} GiB ${e.image}`));
   const r = rep.run;
   const status = r.stopped ? red(`machine ${r.stopped}`) : r.timedOut ? yellow("timed out") : r.signal ? red(`killed by ${r.signal}`) : r.exitCode === 0 ? green("exit 0") : red(`exit ${r.exitCode ?? "?"}`);
-  out.push(`  ${status} after ${(r.durationMs / 1000).toFixed(1)} s, ${rep.processes.reduce((n, p) => n + p.execs.length, 0)} programs run`);
+  out.push(`  ${status} after ${(r.durationMs / 1000).toFixed(1)} s, ${rep.processes.reduce((n, p) => n + p.execs.length, 0)} programs run${inputNote(r.input) ? `, ${inputNote(r.input)}` : ""}`);
   out.push("");
 
   out.push(bold("findings"));

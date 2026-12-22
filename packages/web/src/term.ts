@@ -67,6 +67,7 @@ export class Term {
   }
 
   reset(): void {
+    this.stopListening();
     this.#root.replaceChildren();
     this.#line = undefined;
     this.#screen = new Screen();
@@ -182,4 +183,104 @@ export class Term {
   idle(): void {
     this.#cursor.remove();
   }
+
+  /** Where typing lands (listen): a box out of sight, as browser terminals do, so a phone's keyboard opens too. */
+  #input?: HTMLTextAreaElement;
+  #stopListening?: () => void;
+
+  /**
+   * The script reads its terminal: from now on, what the reader types goes
+   * to it, as keys a terminal sends (onKeys), until stopListening(). What it
+   * echoes comes back as output: nothing is drawn here.
+   */
+  listen(onKeys: (keys: string) => void): void {
+    if (this.#input) return;
+    const box = el("textarea", "keys");
+    box.setAttribute("aria-label", "type to the script");
+    box.autocapitalize = "off";
+    box.autocomplete = "off";
+    box.spellcheck = false;
+    this.#input = box;
+    this.#root.after(box);
+    this.#root.classList.add("asking");
+    const send = (keys: string) => keys && onKeys(keys);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.isComposing || e.metaKey) return;
+      const k = keyBytes(e, (document.getSelection()?.toString() ?? "") !== "");
+      if (k === undefined) return;
+      e.preventDefault();
+      send(k);
+    };
+    const onInput = (e: Event) => {
+      if ((e as InputEvent).isComposing) return;
+      send(box.value.replace(/\r?\n/g, "\r"));
+      box.value = "";
+    };
+    const onCompose = () => {
+      send(box.value);
+      box.value = "";
+    };
+    const onPaste = (e: ClipboardEvent) => {
+      e.preventDefault();
+      send((e.clipboardData?.getData("text/plain") ?? "").replace(/\r?\n/g, "\r"));
+    };
+    const focus = () => {
+      // A selection being made is the reader's, not a click to type.
+      if ((document.getSelection()?.toString() ?? "") === "") box.focus({ preventScroll: true });
+    };
+    box.addEventListener("keydown", onKey);
+    box.addEventListener("input", onInput);
+    box.addEventListener("compositionend", onCompose);
+    box.addEventListener("paste", onPaste);
+    this.#root.addEventListener("click", focus);
+    this.#root.addEventListener("keydown", onKey);
+    this.#stopListening = () => {
+      this.#root.removeEventListener("click", focus);
+      this.#root.removeEventListener("keydown", onKey);
+      this.#root.classList.remove("asking");
+      box.remove();
+    };
+    box.focus({ preventScroll: true });
+  }
+
+  /** The script is over: typing goes nowhere again. */
+  stopListening(): void {
+    this.#stopListening?.();
+    this.#stopListening = undefined;
+    this.#input = undefined;
+  }
+}
+
+/**
+ * The bytes a terminal sends for a key, or undefined for a key it leaves to
+ * the browser (or one the input event brings: plain text). Ctrl-C with text
+ * selected copies.
+ */
+export function keyBytes(e: Pick<KeyboardEvent, "key" | "ctrlKey" | "altKey" | "shiftKey">, selecting = false): string | undefined {
+  const special: Record<string, string> = {
+    Enter: "\r",
+    Backspace: "\x7f",
+    Tab: "\t",
+    Escape: "\x1b",
+    ArrowUp: "\x1b[A",
+    ArrowDown: "\x1b[B",
+    ArrowRight: "\x1b[C",
+    ArrowLeft: "\x1b[D",
+    Home: "\x1b[H",
+    End: "\x1b[F",
+    Delete: "\x1b[3~",
+    PageUp: "\x1b[5~",
+    PageDown: "\x1b[6~",
+  };
+  if (e.key in special && !e.ctrlKey) return (e.altKey ? "\x1b" : "") + (e.key === "Tab" && e.shiftKey ? "\x1b[Z" : special[e.key]);
+  if (e.ctrlKey && !e.altKey && e.key.length === 1) {
+    if (selecting && e.key.toLowerCase() === "c") return undefined;
+    const c = e.key.toUpperCase().charCodeAt(0);
+    // Ctrl-A … Ctrl-Z, Ctrl-@ [ \ ] ^ _ : the control characters.
+    if (c >= 0x40 && c <= 0x5f) return String.fromCharCode(c & 0x1f);
+    if (e.key === " ") return "\x00";
+    return undefined;
+  }
+  if (e.altKey && !e.ctrlKey && e.key.length === 1) return "\x1b" + e.key;
+  return undefined;
 }

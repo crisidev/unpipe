@@ -42,6 +42,16 @@
     <div>
       <p>Nowhere but your browser. A pasted script stays in the page. A script sent by the <code>unpipe</code> command travels in the part of the URL after <code>#</code>, which browsers never send to a server.</p>
       <p>A script that came from the command is shown first and never starts on its own: a link can carry any script, so you press run.</p>
+      <p>Its arguments go the same way. <code>unpipe -- -y</code> runs it as <code>sh -s -- -y</code> would; on the page they are under settings.</p>
+    </div>
+  </section>
+
+  <section class="topic">
+    <h2>The terminal</h2>
+    <div>
+      <p>The script runs on a terminal, as <code>curl … | sh</code> typed at yours: its standard input is the script, and <code>/dev/tty</code> is the terminal. Installers that ask a question open <code>/dev/tty</code>.</p>
+      <p>When the script opens it to read, the page says so and takes your typing: click the terminal and answer as you would at your own. Ctrl-C stops what it runs. Until then, typing goes nowhere.</p>
+      <p>The report says whether the run asked, and how many bytes were typed: what you typed is part of what the script did.</p>
     </div>
   </section>
 

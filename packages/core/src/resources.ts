@@ -41,9 +41,11 @@ export function resources(r: RunResult): Resources | undefined {
   if (!samples.length) return undefined;
   const used = (s: (typeof samples)[number]) => s.mem.total - s.mem.available;
   const run = new Map<number, ProcUse>();
+  // unpipe's launcher is not the run's (Trace.launcher).
+  const launcher = new Set(r.trace.launcher ?? []);
   for (const s of samples)
     for (const p of s.procs) {
-      if (!p.made) continue;
+      if (!p.made || launcher.has(p.pid)) continue;
       const u = run.get(p.pid);
       run.set(p.pid, { pid: p.pid, comm: p.comm, cpu: Math.max(u?.cpu ?? 0, cpuOf(p)), rss: Math.max(u?.rss ?? 0, p.rss) });
     }
@@ -63,7 +65,7 @@ export function resources(r: RunResult): Resources | undefined {
     const base = [...samples].reverse().find((s) => s.t <= end);
     const before = new Map((base?.procs ?? []).map((p) => [p.pid, cpuOf(p)]));
     const procs = last.procs
-      .filter((p) => p.made)
+      .filter((p) => p.made && !launcher.has(p.pid))
       .map((p) => ({ pid: p.pid, comm: p.comm, cpu: cpuOf(p) - (p.born > (base?.t ?? -Infinity) ? 0 : (before.get(p.pid) ?? cpuOf(p))), rss: p.rss }))
       .filter((p) => p.cpu > 0)
       .sort((a, b) => b.cpu - a.cpu);

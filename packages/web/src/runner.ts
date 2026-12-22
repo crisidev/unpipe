@@ -4,7 +4,7 @@
 // page (main.ts) draws what this posts: the download, the phases, samples,
 // the script's output as it comes, its exit, then the report. One worker
 // serves every run of a page, so the compiled kernel is kept between runs.
-import { runOn, type Arch, type HostCounters, type ScriptEnd } from "../../core/src/engine.ts";
+import { Keyboard, runOn, type Arch, type HostCounters, type ScriptEnd } from "../../core/src/engine.ts";
 import type { Sample } from "../../core/src/ktrace.ts";
 import { buildReport, DISK_UNREADABLE, type Report } from "../../core/src/report.ts";
 import { loadMachine, type Fetched, type MachineIndex } from "./machine.ts";
@@ -17,6 +17,8 @@ export interface RunRequest {
   arch: Arch;
   mib: number;
   cpus: number;
+  /** The script's own arguments: sh -s -- ARGS. */
+  args: string[];
   network: Network;
   script: Uint8Array;
   shell: "sh" | "bash";
@@ -41,6 +43,8 @@ export type RunEvent =
   | { t: "sample"; s: Sample; st: HostCounters }
   | { t: "output"; stream: "stdout" | "stderr"; chunk: string }
   | { t: "exit"; end: ScriptEnd }
+  /** One of the run's programs opened its terminal to read: it may be waiting for the reader to type (KeysRequest). */
+  | { t: "asked" }
   /** A machine file failed to come from the server during the run (once). */
   | { t: "disk"; problem: string }
   | { t: "done"; report: Report }
@@ -50,6 +54,14 @@ export type RunEvent =
 const TERMINAL_ROWS = 40;
 
 const post = (e: RunEvent) => (self as unknown as Worker).postMessage(e);
+
+/** What the reader types into the running script's terminal: keys as a terminal sends them. */
+export interface KeysRequest {
+  keys: string;
+}
+
+/** The running script's keyboard (one per run). */
+let keyboard: Keyboard | undefined;
 
 /**
  * The run's machine files that failed to come (the distro is read in pieces
@@ -99,7 +111,7 @@ async function run(q: RunRequest) {
       {
         script: q.script,
         shell: q.shell,
-        args: [],
+        args: q.args,
         timeoutMs: q.timeoutMs,
         graceMs: q.graceMs,
         arch: q.arch,
@@ -109,6 +121,8 @@ async function run(q: RunRequest) {
         terminal: { cols: q.cols, rows: TERMINAL_ROWS },
         onOutput: (stream, chunk) => post({ t: "output", stream, chunk }),
         onExit: (end) => post({ t: "exit", end }),
+        keyboard: (keyboard = new Keyboard()),
+        onAsk: () => post({ t: "asked" }),
       },
       (phase) => {
         const now = performance.now();
@@ -120,7 +134,7 @@ async function run(q: RunRequest) {
     if (unreadable) r.integrity = { complete: false, problems: [unreadable, ...r.integrity.problems] };
     const report = buildReport(
       { ...r, timings },
-      { source: q.source, sha256: await sha256(q.script), size: q.script.length, shell: q.shell, args: [], version: q.version, network: q.network.kind },
+      { source: q.source, sha256: await sha256(q.script), size: q.script.length, shell: q.shell, args: q.args, version: q.version, network: q.network.kind },
     );
     post({ t: "done", report });
   } catch (e) {
@@ -128,16 +142,21 @@ async function run(q: RunRequest) {
     if (unreadable) throw new Error(`The machine broke: ${unreadable}. Run it again.`);
     throw e;
   } finally {
+    keyboard = undefined;
     watching = false;
     net.backend.close?.();
   }
 }
 
 let busy = false;
-self.onmessage = (ev: MessageEvent<RunRequest>) => {
+self.onmessage = (ev: MessageEvent<RunRequest | KeysRequest>) => {
+  if ("keys" in ev.data) {
+    if (typeof ev.data.keys === "string") keyboard?.type(ev.data.keys.slice(0, 4096));
+    return;
+  }
   if (busy) return post({ t: "error", message: "a run is already going on" });
   busy = true;
-  run(ev.data)
+  run(ev.data as RunRequest)
     .catch((e: unknown) => post({ t: "error", message: e instanceof Error ? e.message : String(e) }))
     .finally(() => (busy = false));
 };

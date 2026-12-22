@@ -66,6 +66,8 @@ or paste the script itself"></textarea>
         <span><input id="timeout" type="number" value="600" min="10" max="1800" aria-label="time limit, seconds"> s</span>
         <span class="k">after exit</span>
         <span><input id="grace" type="number" value="10" min="0" max="120" aria-label="watch after exit, seconds"> s <span class="hint">how long to keep watching</span></span>
+        <span class="k">arguments</span>
+        <span><input id="args" type="text" spellcheck="false" autocomplete="off" placeholder="-y" aria-label="arguments for the script"> <span class="hint" id="args-hint">for the script, as sh -s -- ARGS</span></span>
       </div>
     </details>
     <span class="dim small push" id="progress"></span>
@@ -96,6 +98,7 @@ or paste the script itself"></textarea>
       </div>
       <div class="term" id="term" role="log" tabindex="0" aria-label="the run"></div>
     </div>
+    <p class="hint ask" id="ask" hidden>The script reads its terminal: click it and type, as you would at your own. Ctrl-C stops what it runs.</p>
     <div class="row" id="next" hidden><button class="btn primary" id="to-report">read the report →</button></div>
   </div>
   <aside id="monitor" aria-label="the machine" hidden></aside>

@@ -56,7 +56,8 @@ connection, through a proxy on `127.0.0.1` that only that page can use.
 curl -fsSL https://get.docker.com | unpipe
 unpipe install.sh
 unpipe --arch arm64 install.sh
-unpipe --site https://your.host install.sh   # your own server
+curl -sSf https://sh.rustup.rs | unpipe -- -y   # arguments for the script, as sh -s -- -y
+unpipe --site https://your.host install.sh      # your own server
 ```
 
 Install it with Cargo, or take a binary from a

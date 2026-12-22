@@ -27,11 +27,14 @@ const MAX_SCRIPT: usize = 4 << 20;
 /// The biggest fragment: browsers take URLs of a few MB, and opening one goes
 /// through a command line.
 const MAX_FRAGMENT: usize = 1 << 20;
+/// Arguments for the script (after --): as many, and as long, as a person types.
+const MAX_ARGS: usize = 64;
+const MAX_ARGS_BYTES: usize = 4096;
 /// How long the proxy waits for the page, and stays once a run is over.
 const IDLE: Duration = Duration::from_secs(10 * 60);
 
-const USAGE: &str = "usage: curl -fsSL URL | unpipe [options]
-       unpipe [options] SCRIPT
+const USAGE: &str = "usage: curl -fsSL URL | unpipe [options] [-- ARGS]
+       unpipe [options] SCRIPT [-- ARGS]
 
 Opens unpipe in your browser with the script, and gives the run your
 connection through a proxy on 127.0.0.1 (one page, this launch only). The
@@ -41,21 +44,39 @@ options:
   --arch x86_64|arm64   the machine to run it on (the page's default: x86_64)
   --no-open             print the URL instead of opening a browser
   --site URL            the page (default https://unpipe.crisidev.org)
+  -- ARGS               arguments for the script, as `sh -s -- ARGS`
+                        (curl -sSf https://sh.rustup.rs | unpipe -- -y)
   -h, --help            this
   -V, --version         the version";
 
+#[derive(Debug)]
 struct Args {
     arch: Option<String>,
     open: bool,
     site: String,
     file: Option<String>,
+    /// What follows --: the script's own arguments, as `sh -s -- ARGS`.
+    script_args: Vec<String>,
 }
 
 fn parse() -> Result<Args, String> {
-    let mut a = Args { arch: None, open: true, site: SITE.into(), file: None };
-    let mut it = std::env::args().skip(1);
+    parse_from(std::env::args().skip(1))
+}
+
+fn parse_from(args: impl IntoIterator<Item = String>) -> Result<Args, String> {
+    let mut a = Args { arch: None, open: true, site: SITE.into(), file: None, script_args: Vec::new() };
+    let mut it = args.into_iter();
     while let Some(arg) = it.next() {
         match arg.as_str() {
+            "--" => {
+                a.script_args = it.by_ref().collect();
+                if a.script_args.len() > MAX_ARGS || a.script_args.iter().map(|s| s.len() + 1).sum::<usize>() > MAX_ARGS_BYTES {
+                    return Err(format!("the script's arguments: at most {MAX_ARGS}, {MAX_ARGS_BYTES} bytes in all"));
+                }
+                if a.script_args.iter().any(|s| s.contains('\0')) {
+                    return Err("the script's arguments cannot hold a NUL".into());
+                }
+            }
             "-h" | "--help" => {
                 println!("{USAGE}");
                 std::process::exit(0);
@@ -128,6 +149,11 @@ fn fragment(script: &[u8]) -> Result<String, String> {
     Ok(b64)
 }
 
+/// The script's arguments in the fragment: base64url of a JSON array.
+fn args_fragment(args: &[String]) -> String {
+    URL_SAFE_NO_PAD.encode(serde_json::to_vec(args).expect("strings serialise"))
+}
+
 fn token() -> Result<String, String> {
     let mut b = [0u8; 16];
     getrandom::fill(&mut b).map_err(|e| format!("no randomness: {e}"))?;
@@ -181,7 +207,10 @@ async fn run() -> Result<(), String> {
     let proxy = Proxy::new(wisp, token.clone(), origin.clone());
     let (addr, serve) = unpipe::bind(proxy.clone()).await.map_err(|e| format!("the local proxy: {e}"))?;
     let query = args.arch.as_deref().map(|a| format!("?arch={a}")).unwrap_or_default();
-    let url = format!("{origin}/{query}#s={frag}&p={}&k={token}", addr.port());
+    let mut url = format!("{origin}/{query}#s={frag}&p={}&k={token}", addr.port());
+    if !args.script_args.is_empty() {
+        url.push_str(&format!("&a={}", args_fragment(&args.script_args)));
+    }
     eprintln!("unpipe: {} bytes of script, proxy on {addr} for {origin}", script.len());
     if args.open && open_browser(&url).is_ok() {
         eprintln!("unpipe: opened your browser; if nothing appeared, open:\n\n{url}\n");
@@ -238,5 +267,33 @@ mod tests {
         assert_eq!(super::origin("http://127.0.0.1:8765/").unwrap(), "http://127.0.0.1:8765");
         assert!(super::origin("ftp://x").is_err());
         assert!(super::origin("unpipe.crisidev.org").is_err());
+    }
+
+    fn parse(args: &[&str]) -> Result<super::Args, String> {
+        super::parse_from(args.iter().map(|s| s.to_string()))
+    }
+
+    #[test]
+    fn what_follows_two_dashes_is_the_scripts() {
+        let a = parse(&["--arch", "arm64", "--", "-y", "--default-toolchain", "none"]).unwrap();
+        assert_eq!(a.arch.as_deref(), Some("arm64"));
+        assert_eq!(a.script_args, ["-y", "--default-toolchain", "none"]);
+        assert!(a.file.is_none());
+        // Options and names after -- are the script's, not ours.
+        let a = parse(&["install.sh", "--", "--arch", "x"]).unwrap();
+        assert_eq!(a.file.as_deref(), Some("install.sh"));
+        assert_eq!(a.script_args, ["--arch", "x"]);
+        assert!(parse(&["--", "a\0b"]).is_err());
+        assert!(parse(&["--"].into_iter().chain(std::iter::repeat_n("x", 65)).collect::<Vec<_>>()).is_err());
+        assert!(parse(&["-y"]).is_err());
+        assert!(parse(&[]).unwrap().script_args.is_empty());
+    }
+
+    #[test]
+    fn arguments_travel_as_base64url_json() {
+        use base64::Engine;
+        let f = super::args_fragment(&["-y".into(), "a b".into()]);
+        let back: Vec<String> = serde_json::from_slice(&base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(f).unwrap()).unwrap();
+        assert_eq!(back, ["-y", "a b"]);
     }
 }

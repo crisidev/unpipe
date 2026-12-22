@@ -67,10 +67,44 @@ export function scriptFacts(text: string, piped: boolean): { title: string; meta
 }
 
 /** What a run is called and the command shown at its prompt. */
-export function runNames(text: string, piped: boolean, shell: string): { source: string; command: string } {
+export function runNames(text: string, piped: boolean, shell: string, args: string[] = []): { source: string; command: string } {
   const one = piped ? null : oneLiner(text);
   if (one) return { source: esc(one.url), command: esc(text.trim()) };
-  return { source: piped ? "script from your terminal" : "pasted script", command: `${shell} install.sh` };
+  return { source: piped ? "script from your terminal" : "pasted script", command: esc([`${shell} install.sh`, ...args.map(shellQuote)].join(" ")) };
+}
+
+/** A word as a shell would need it typed: as it is when it is plain, else in single quotes. */
+export function shellQuote(word: string): string {
+  return /^[A-Za-z0-9_@%+=:,./-]+$/.test(word) ? word : `'${word.replace(/'/g, `'\\''`)}'`;
+}
+
+/**
+ * The words of a line, as a shell splits it: blanks part them, and quotes
+ * (single, double) and backslashes keep blanks in one. No expansion: $ and *
+ * are only characters. An unclosed quote is an error.
+ */
+export function shellWords(line: string): string[] | { error: string } {
+  const words: string[] = [];
+  let word: string | undefined;
+  let quote: "'" | '"' | undefined;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (quote) {
+      if (c === quote) quote = undefined;
+      else if (c === "\\" && quote === '"' && (line[i + 1] === '"' || line[i + 1] === "\\")) word += line[++i];
+      else word += c;
+    } else if (/\s/.test(c)) {
+      if (word !== undefined) words.push(word);
+      word = undefined;
+    } else if (c === "'" || c === '"') {
+      quote = c;
+      word ??= "";
+    } else if (c === "\\" && i + 1 < line.length) word = (word ?? "") + line[++i];
+    else word = (word ?? "") + c;
+  }
+  if (quote) return { error: `no closing ${quote}` };
+  if (word !== undefined) words.push(word);
+  return words;
 }
 
 export const gib = (mib: number): string => `${mib / 1024} GiB`;
@@ -81,10 +115,13 @@ export interface Settings {
   memoryMiB: number;
   timeoutS: number;
   graceS: number;
+  /** The script's arguments, as typed. */
+  args?: string[];
 }
 
 /** The settings as one line. */
-export const settingsSummary = (s: Settings): string => `${s.arch} · ${s.cpus} CPU · ${gib(s.memoryMiB)} · ${s.timeoutS} s · ${s.graceS} s after exit`;
+export const settingsSummary = (s: Settings): string =>
+  `${s.arch} · ${s.cpus} CPU · ${gib(s.memoryMiB)} · ${s.timeoutS} s · ${s.graceS} s after exit${s.args?.length ? ` · -- ${s.args.map(shellQuote).join(" ")}` : ""}`;
 
 /**
  * What the first run with the chosen machine downloads, or that it is kept.
@@ -208,7 +245,7 @@ export const programCount = (rep: Report): number => rep.processes.reduce((n, p)
 /** The report's name for its script, and the command that ran it. */
 export function reportNames(s: Report["script"]): { source: string; command: string } {
   if (s.url) return { source: esc(s.url), command: `curl -fsSL ${esc(s.url)} | ${esc(s.shell)}` };
-  const args = Array.isArray(s.args) ? s.args.map((a) => esc(a)) : [];
+  const args = Array.isArray(s.args) ? s.args.map((a) => esc(shellQuote(String(a)))) : [];
   return { source: s.source === "stdin" ? "script from your terminal" : "pasted script", command: [esc(s.shell), "install.sh", ...args].join(" ") };
 }
 

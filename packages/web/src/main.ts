@@ -9,8 +9,8 @@ import { Monitor } from "./monitor.ts";
 import { localAnswers, probeNetwork, serverHasNetwork, type Network } from "./net.ts";
 import { showPanel, type NoNetwork } from "./panel.ts";
 import { renderReportView } from "./reportview.ts";
-import { fromFragment, localProxy, shellOf } from "./script.ts";
-import type { RunEvent, RunRequest } from "./runner.ts";
+import { argsFromFragment, checkArgs, fromFragment, localProxy, MAX_ARGS, MAX_ARGS_BYTES, shellOf } from "./script.ts";
+import type { KeysRequest, RunEvent, RunRequest } from "./runner.ts";
 import { Term, type Step } from "./term.ts";
 import {
   bootedLine,
@@ -27,6 +27,8 @@ import {
   scriptFacts,
   seconds,
   settingsSummary,
+  shellQuote,
+  shellWords,
   testingNetworkLine,
   took,
   watchLine,
@@ -75,6 +77,12 @@ const radios = (name: string) => [...document.querySelectorAll<HTMLInputElement>
 const archNow = () => picked("arch") as Arch;
 const memNow = () => Number(picked("mem"));
 const cpusNow = () => Number(picked("cpus"));
+/** The script's arguments, as typed in the settings, or why they cannot be. */
+const argsNow = (): string[] | { error: string } => {
+  const words = shellWords($<HTMLInputElement>("args").value);
+  if ("error" in words) return words;
+  return checkArgs(words) ?? { error: `at most ${MAX_ARGS} arguments, ${MAX_ARGS_BYTES} bytes in all, no NUL` };
+};
 /** A number field's value, within its own bounds. */
 const number = (id: string) => {
   const e = $<HTMLInputElement>(id);
@@ -87,7 +95,11 @@ async function settingsChanged(index: MachineIndex | null) {
   const arch = archNow();
   const mib = memNow();
   const cpus = cpusNow();
-  $("summary").textContent = settingsSummary({ arch, cpus, memoryMiB: mib, timeoutS: number("timeout"), graceS: number("grace") });
+  const args = argsNow();
+  $("summary").textContent = settingsSummary({ arch, cpus, memoryMiB: mib, timeoutS: number("timeout"), graceS: number("grace"), args: Array.isArray(args) ? args : [] });
+  const hint = $("args-hint");
+  hint.textContent = Array.isArray(args) ? "for the script, as sh -s -- ARGS" : `arguments: ${args.error}`;
+  hint.classList.toggle("bad", !Array.isArray(args));
   if (!index?.machines[arch]) return void ($("progress").textContent = "");
   const kept = await isKept(index, arch, cpus, mib);
   // The reader may have chosen again while the cache was asked.
@@ -133,13 +145,20 @@ let pending: Job | undefined;
 
 async function start(job: Job) {
   if (running) return;
+  const args = argsNow();
+  if (!Array.isArray(args)) {
+    // Not run with arguments it was not given: the settings say what is wrong.
+    $<HTMLDetailsElement>("settings").open = true;
+    $("args").focus();
+    return;
+  }
   $("nonet").hidden = true;
   $<HTMLButtonElement>("run").disabled = true;
   const chosen = await chooseNetwork();
   $<HTMLButtonElement>("run").disabled = false;
   if (chosen.why) {
     pending = job;
-    showPanel($("nonet"), job.text, archNow(), chosen.why);
+    showPanel($("nonet"), job.text, archNow(), chosen.why, args);
     return;
   }
   await run(job, chosen.network, chosen);
@@ -152,7 +171,9 @@ async function run(job: Job, network: Network, found: { foundMs?: number; silent
   const arch = archNow();
   const graceS = number("grace"), timeoutS = number("timeout");
   const shell = shellOf(script);
-  const names = runNames(text, source === "stdin", shell);
+  const typed = argsNow();
+  const args = Array.isArray(typed) ? typed : [];
+  const names = runNames(text, source === "stdin", shell, args);
   w.__done = undefined;
   w.__report = undefined;
 
@@ -227,11 +248,19 @@ async function run(job: Job, network: Network, found: { foundMs?: number; silent
             return mon.push(m.s, m.st);
           case "output":
             return then(() => tm.write(m.stream, m.chunk));
+          case "asked":
+            // The script reads its terminal: the reader may answer it, as at their own.
+            return then(() => {
+              tm.listen((keys) => wk.postMessage({ keys } satisfies KeysRequest));
+              $("ask").hidden = false;
+            });
           case "exit":
             return then(() => {
               // 4. The end, and the watch after it: unpipe's own steps again.
               const end = m.end;
               exit = end;
+              tm.stopListening();
+              $("ask").hidden = true;
               tm.endOutput();
               tm.blank();
               step = tm.step(exitLine(end));
@@ -245,6 +274,8 @@ async function run(job: Job, network: Network, found: { foundMs?: number; silent
           case "done":
             return resolve(m.report);
           case "error":
+            tm.stopListening();
+            $("ask").hidden = true;
             return reject(new Error(m.message));
         }
       };
@@ -284,6 +315,7 @@ async function run(job: Job, network: Network, found: { foundMs?: number; silent
         arch,
         mib: memNow(),
         cpus: cpusNow(),
+        args,
         network,
         script,
         shell,
@@ -357,7 +389,7 @@ function showReport(rep: Report, names: { source: string; command: string }) {
     line.hidden = false;
   });
   // A pasted one-liner is shown as it was typed: the report itself does not record its words.
-  const oneLiner = names.command !== `${rep.script.shell} install.sh`;
+  const oneLiner = rep.script.source !== "stdin" && !names.command.startsWith(`${rep.script.shell} install.sh`);
   renderReportView($("report"), rep, { actions: [json, share], ...(oneLiner ? names : {}) });
   // The share line sits right under the verdict.
   $("report").querySelector(".verdict")?.after(line);
@@ -450,6 +482,12 @@ async function main() {
 
   piped = await fromFragment(location.hash).catch(() => null);
   if (piped) {
+    // unpipe -- ARGS: the script's arguments, shown in the settings, where they can be changed.
+    const given = argsFromFragment(location.hash);
+    if (given.length) {
+      $<HTMLInputElement>("args").value = given.map(shellQuote).join(" ");
+      void settingsChanged(null);
+    }
     // Shown, never run on its own: a link can carry any script, so the reader starts it.
     // A block as tall as the script, not a text box.
     const text = new TextDecoder().decode(piped);

@@ -179,6 +179,19 @@ export class KernelTrace {
   readonly samples: Sample[] = [];
   /** Called with each sample as the drain reads it. */
   onSample?: (s: Sample) => void;
+  /**
+   * The terminals a run program asks a person on: /dev/tty, and the
+   * script's /dev/pts/N (RunOptions.terminal). onAsk is called once, the
+   * first time one of the run's programs opens one of them to read.
+   */
+  terminals: string[] = ["/dev/tty"];
+  onAsk?: () => void;
+  #asked = false;
+  /** Whether a run program opened one of `terminals` to read (onAsk was due). */
+  get asked(): boolean {
+    return this.#asked;
+  }
+
   readonly trace: Trace = {
     procs: new Map(),
     pids: new Map(),
@@ -296,18 +309,56 @@ export class KernelTrace {
   /** After the last drain: settle execs still waiting for their syscall record. */
   finish(): void {
     for (const key of [...this.#pending.keys()]) this.#flushPending(key);
+    const root = this.trace.root !== undefined ? this.trace.procs.get(this.trace.root) : undefined;
+    if (root) this.#dropLauncher(root);
+  }
+
+  /**
+   * The root's ancestors made while the trace ran are unpipe's launcher
+   * (the shells that give the script its terminal: engine.ts scriptCommand):
+   * out of the trace, with what they did, and the root hangs from the
+   * nearest ancestor that was already there. Done at the end: the kernel's
+   * records of a fork can come after the child's.
+   */
+  #dropLauncher(root: Proc): void {
+    const w = new Set<number>();
+    let q = root.parent !== undefined ? this.trace.procs.get(root.parent) : undefined;
+    while (q && q.start !== undefined && !w.has(q.key)) {
+      w.add(q.key);
+      q = q.parent !== undefined ? this.trace.procs.get(q.parent) : undefined;
+    }
+    if (!w.size) return;
+    root.parent = q?.key;
+    for (const key of w) {
+      const p = this.trace.procs.get(key)!;
+      (this.trace.launcher ??= []).push(p.pid);
+      this.trace.procs.delete(key);
+      const keys = this.trace.pids.get(p.pid)?.filter((k) => k !== key) ?? [];
+      if (keys.length) this.trace.pids.set(p.pid, keys);
+      else this.trace.pids.delete(p.pid);
+      this.#pending.delete(key);
+    }
+    // Threads and forks of theirs that never ran a program (a subshell) go too.
+    for (const p of [...this.trace.procs.values()])
+      if (p.key !== root.key && p.parent !== undefined && w.has(p.parent)) w.add(p.key), this.trace.procs.delete(p.key);
+    this.trace.files = this.trace.files.filter((f) => !w.has(f.proc));
+    this.trace.calls = this.trace.calls.filter((c) => !w.has(c.proc));
+    this.trace.connects = this.trace.connects.filter((c) => !w.has(c.proc));
+  }
+
+  /** Whether p is the root or comes from it. */
+  #under(p: Proc): boolean {
+    const root = this.trace.root;
+    if (root === undefined) return false;
+    for (let q: Proc | undefined = p, n = 0; q && n < 1000; q = q.parent !== undefined ? this.trace.procs.get(q.parent) : undefined, n++)
+      if (q.key === root) return true;
+    return false;
   }
 
   /** Processes under the root that had not exited by the last drain (keys). */
   alive(): number[] {
-    const root = this.trace.root;
-    if (root === undefined) return [];
-    const under = (p: Proc): boolean => {
-      for (let q: Proc | undefined = p, n = 0; q && n < 1000; q = q.parent !== undefined ? this.trace.procs.get(q.parent) : undefined, n++)
-        if (q.key === root) return true;
-      return false;
-    };
-    return [...this.trace.procs.values()].filter((p) => !p.thread && !p.exit && under(p)).map((p) => p.key);
+    if (this.trace.root === undefined) return [];
+    return [...this.trace.procs.values()].filter((p) => !p.thread && !p.exit && this.#under(p)).map((p) => p.key);
   }
 
   /** Processes made while the trace ran (by anyone): how many, and how many have not exited. */
@@ -553,6 +604,16 @@ export class KernelTrace {
         const fl = f1(F.FLAGS);
         const flags = Number(fl && fl.length >= 8 ? new DataView(fl.buffer, fl.byteOffset, 8).getBigUint64(0, true) : args[2]);
         if (flags & (O_WRONLY | O_RDWR | O_CREAT | O_TRUNC)) push(flags & O_CREAT ? "create" : "write", fdpath ?? path);
+        // Open to read (O_RDONLY is 0): the run may ask a person something.
+        if (ok && !this.#asked && (flags & O_WRONLY) === 0) {
+          const file = fdpath ?? path;
+          if (file && this.terminals.includes(file) && this.#under(p)) {
+            this.#asked = true;
+            try {
+              this.onAsk?.();
+            } catch {}
+          }
+        }
         return;
       }
       case "unlinkat":

@@ -32,3 +32,10 @@ test("the panel says why there is no network and what to run", () => {
     command: "unpipe install.sh",
   });
 });
+
+test("the command keeps the script's arguments", () => {
+  assert.equal(cliCommand("curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y", "x86_64").command, "curl -fsSL 'https://sh.rustup.rs' | unpipe -- -y");
+  assert.equal(cliCommand("curl -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain 'nightly 1'", "arm64").command, "curl -fsSL 'https://sh.rustup.rs' | unpipe --arch arm64 -- -y --default-toolchain 'nightly 1'");
+  assert.equal(cliCommand("#!/bin/sh\necho hi\n", "x86_64", ["-y", "a b"]).command, "unpipe install.sh -- -y 'a b'");
+  assert.equal(cliCommand("#!/bin/sh\necho hi\n", "x86_64").command, "unpipe install.sh");
+});

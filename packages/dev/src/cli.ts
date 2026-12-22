@@ -8,7 +8,7 @@ import { parseArgs } from "node:util";
 import pkg from "../../../package.json" with { type: "json" };
 import { saveRun } from "./record.ts";
 import { buildReport, renderReport } from "../../core/src/report.ts";
-import { ARCHES, type Arch, run } from "./vm.ts";
+import { ARCHES, type Arch, Keyboard, run } from "./vm.ts";
 
 const USAGE = `unpipe ${pkg.version}: see what an install script does before you pipe it to sh
 
@@ -37,6 +37,10 @@ options:
                       been running for this long (default 2; 0 = watch the
                       whole grace: something set to start later, such as a
                       timer, is then seen if it starts within it)
+  --terminal          run it on a terminal, shown on stderr as it prints, and
+                      type into it from yours once it asks (opens /dev/tty);
+                      with keys piped in instead, they are typed a second
+                      after it asks (the script then comes from FILE or URL)
   --json              print the report as JSON on stdout
   -o, --output FILE   also write the JSON report to FILE
   --record FILE       also save the run itself (trace, file diff, network),
@@ -56,6 +60,38 @@ async function readStdin(): Promise<Uint8Array> {
   return Buffer.concat(chunks);
 }
 
+/**
+ * --terminal: the run prints to a terminal of this one's size, shown on
+ * stderr; what is typed here goes to it once it asks (raw, key by key), or
+ * keys piped in are typed a second after it asks.
+ */
+async function terminalOptions(stdinTaken: boolean) {
+  const keyboard = new Keyboard();
+  const out = process.stderr;
+  let onAsk: (() => void) | undefined;
+  if (!stdinTaken && process.stdin.isTTY) {
+    onAsk = () => {
+      process.stdin.setRawMode(true);
+      process.stdin.on("data", (b: Buffer) => keyboard.type(b.toString("utf8")));
+      process.stdin.resume();
+    };
+  } else if (!stdinTaken) {
+    const keys = new TextDecoder().decode(await readStdin()).replace(/\n/g, "\r");
+    onAsk = () => void setTimeout(() => keyboard.type(keys), 1000);
+  }
+  const end = () => {
+    if (process.stdin.isTTY) process.stdin.setRawMode(false);
+    process.stdin.pause();
+  };
+  return {
+    terminal: { cols: out.columns ?? 100, rows: out.rows ?? 30 },
+    keyboard,
+    onAsk,
+    onOutput: (_: string, text: string) => void out.write(text),
+    onExit: end,
+  };
+}
+
 async function main(): Promise<number> {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
@@ -68,6 +104,7 @@ async function main(): Promise<number> {
       grace: { type: "string", default: "10" },
       settle: { type: "string", default: "2" },
       json: { type: "boolean", default: false },
+      terminal: { type: "boolean", default: false },
       output: { type: "string", short: "o" },
       record: { type: "string" },
       quiet: { type: "boolean", short: "q", default: false },
@@ -115,7 +152,9 @@ async function main(): Promise<number> {
   if (!ARCHES.includes(arch as Arch)) throw new Error(`--arch must be one of ${ARCHES.join(", ")}`);
 
   const memoryMiB = Number(values.memory);
+  const tty = values.terminal ? await terminalOptions(source === "stdin") : {};
   const result = await run({
+    ...tty,
     script,
     arch: arch as Arch,
     memoryMiB,

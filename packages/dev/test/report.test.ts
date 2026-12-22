@@ -21,3 +21,15 @@ for (const f of runs) {
     assert.deepEqual(report, JSON.parse(readFileSync(golden, "utf8")));
   });
 }
+
+test("the report says when the run asked on its terminal, and what was typed", async () => {
+  const { inputNote } = await import("../../core/src/report.ts");
+  assert.equal(inputNote(undefined), "");
+  assert.equal(inputNote({ asked: false, typed: 0 }), "");
+  assert.equal(inputNote({ asked: true, typed: 0 }), "asked on its terminal, nothing typed");
+  assert.equal(inputNote({ asked: true, typed: 1 }), "asked on its terminal, 1 byte typed");
+  assert.equal(inputNote({ asked: true, typed: 1234 }), "asked on its terminal, 1,234 bytes typed");
+  // A shared report is untrusted.
+  assert.equal(inputNote({ asked: "yes", typed: "<b>9</b>" }), "");
+  assert.equal(inputNote("x"), "");
+});

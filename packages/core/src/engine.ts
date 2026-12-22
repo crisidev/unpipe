@@ -212,8 +212,41 @@ export interface RunOptions {
    * and the result holds it as stdout, with tty set.
    */
   terminal?: { cols: number; rows: number };
+  /**
+   * With terminal: what a person types into it (Keyboard.type), as at
+   * their own terminal: the line discipline echoes it and hands it to
+   * whichever of the script's programs reads /dev/tty.
+   */
+  keyboard?: Keyboard;
+  /**
+   * With terminal: called once, when one of the run's programs first opens
+   * the terminal to read (/dev/tty, or its /dev/pts/N): it may wait for a
+   * person to type.
+   */
+  onAsk?: () => void;
   /** How the script's shell ended, as soon as it has (before grace and collection). */
   onExit?: (end: ScriptEnd) => void;
+}
+
+/**
+ * What a person types into a run's terminal (RunOptions.keyboard). Typing
+ * goes nowhere while no terminal is open: before the run, after it, or on
+ * a run without one.
+ */
+export class Keyboard {
+  #sink: ((data: string) => void) | undefined;
+  /** Bytes typed into a run's terminal so far (UTF-8). */
+  typed = 0;
+  /** Type `data` into the terminal: keys as a terminal sends them ("\r" for Enter, "\x03" for Ctrl-C). */
+  type(data: string): void {
+    if (!this.#sink || !data) return;
+    this.typed += new TextEncoder().encode(data).length;
+    this.#sink(data);
+  }
+  /** The engine's: where typing goes, or undefined for nowhere. */
+  connect(sink: ((data: string) => void) | undefined): void {
+    this.#sink = sink;
+  }
 }
 
 /** RunOptions.onExit: the shell's exit status or signal number, as the guest gave them. */
@@ -235,6 +268,11 @@ export interface RunResult {
   stderr: string;
   /** The script printed to a terminal (RunOptions.terminal): stdout is its transcript, stderr empty. */
   tty?: boolean;
+  /**
+   * On a terminal: whether one of its programs opened it to read (it may
+   * have asked a person something), and how many bytes were typed into it.
+   */
+  input?: { asked: boolean; typed: number };
   exitCode?: number;
   signal?: string;
   timedOut: boolean;
@@ -318,6 +356,7 @@ export async function runOn(machine: Machine, net: NetLog, opts: RunOptions, mar
       stdout: w.r.stdout,
       stderr: w.r.stderr,
       tty: w.tty || undefined,
+      input: w.tty ? { asked: kt.asked, typed: w.typed } : undefined,
       exitCode: rootProc?.exit?.code,
       signal: rootProc?.exit?.signal,
       timedOut: w.timedOut,
@@ -341,8 +380,18 @@ const TERM_NAME = "xterm-256color";
 
 /**
  * The command that runs the script, as the user, under a marker $0 (the
- * trace's root). pts: the terminal its stdout and stderr go to. Its stdin is
- * the script either way, as under `curl … | sh`.
+ * trace's root). pts: its terminal (openTerminal), where its stdout and
+ * stderr go. Its stdin is the script either way, as under `curl … | sh`.
+ *
+ * On a terminal, the script runs as a person's shell runs `curl … | sh`: in
+ * a session whose controlling terminal it is (so /dev/tty opens, and asks
+ * the person), as a foreground job of a shell with job control (setsid -c,
+ * sh -m) that stays the session's leader. The script's shell is no
+ * session leader, so its end hangs nothing up: what it leaves running goes
+ * on as it would at a terminal. That shell, its wrapper and setsid run
+ * before the marker: none of them is one of the run's programs. Its exit
+ * status comes back through both shells; killed by a signal, they die of
+ * the same one (a status above 128 is taken for a signal, as $? does).
  */
 function scriptCommand(opts: RunOptions, marker: string, pts?: number): string {
   const env = [
@@ -355,14 +404,26 @@ function scriptCommand(opts: RunOptions, marker: string, pts?: number): string {
     `LANG=C.UTF-8`,
   ];
   // The marker is $0 of a shell that execs on, so the script never sees it.
-  return (
-    (pts === undefined ? "" : `exec >/dev/pts/${pts} 2>&1 && `) +
-    `cd ${GUEST_HOME} && exec /bin/sh -c ${shq(
+  const job =
+    `/bin/sh -c ${shq(
       `exec setpriv --reuid=${GUEST_USER} --regid=${GUEST_USER} --init-groups -- env -i ${env.map(shq).join(" ")} ` +
         `${opts.shell} -s -- "$@" < /run/unpipe/script.sh`,
-    )} ${marker} ${opts.args.map(shq).join(" ")}`
-  );
+    )} ${marker} ${opts.args.map(shq).join(" ")}`;
+  if (pts === undefined) return `cd ${GUEST_HOME} && exec ${job}`;
+  const tty = `/dev/pts/${pts}`;
+  // Dying of the signal the job died of; a signal that cannot be raised (one the shell ignores) leaves the status.
+  const reraise = `if [ "$s" -gt 128 ]; then trap - $((s - 128)) 2>/dev/null; kill -$((s - 128)) $$; fi; exit "$s"`;
+  // The leader catches Ctrl-C and Ctrl-\ for itself (dash kills itself when
+  // its job dies of one, before it lets the holder go); a caught signal is
+  // the default again in the job, where an ignored one would stay ignored.
+  // setsid runs in the foreground, not after &: what is started after & has
+  // them ignored, for good.
+  const leader = `trap : INT QUIT; ${job}; s=$?; : > ${releasePath(pts)}; ${reraise}`;
+  return `exec <${tty} >${tty} 2>&1 && cd ${GUEST_HOME} && setsid -c /bin/sh -mc ${shq(leader)}; s=$?; ${reraise}`;
 }
+
+/** The fifo the terminal's holder waits on (openTerminal): a write lets it go. */
+const releasePath = (pts: number) => `/run/unpipe-term/release-${pts}`;
 
 type Exec = Awaited<ReturnType<typeof root>>;
 
@@ -374,24 +435,39 @@ const TERMINAL_END_MS = 5000;
 
 /**
  * The terminal a script prints to: a pty of the guest's, held open by a
- * program of ours (cat, which waits for input that comes only at the end:
- * rootStreamed). The script's stdout and
- * stderr are opened on it (scriptCommand), but it is nobody's controlling
- * terminal but the holder's: the script's stdin is still the script, and
- * /dev/tty does not open, so a script that asks a question gets no answer
- * at once (as on pipes) in place of waiting for one until the time limit.
- * Made before the recording begins, so the holder is not one of the run's
- * programs. Undefined when the guest cannot (the run then prints to pipes).
+ * program of ours that never reads it (a shell waiting on a fifo, which
+ * the script's session leader writes once the script is done:
+ * scriptCommand), so what a person types goes to the script alone. The
+ * script's session takes it as its controlling terminal (scriptCommand):
+ * the script's stdin is still the script, as under `curl … | sh`, and
+ * /dev/tty asks the person. Suspending (Ctrl-Z) is off: no shell of theirs
+ * would bring the script back. Made before the recording begins, so the
+ * holder is not one of the run's programs. Undefined when the guest cannot
+ * (the run then prints to pipes).
  */
 async function openTerminal(vm: KernelInstance, size: { cols: number; rows: number }): Promise<Pty | undefined> {
   const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(Number(n)) || lo));
+  let term: Pty | undefined;
   try {
-    const term = await vm.spawn("cat", [], { user: "root", cols: clamp(size.cols, 20, 300), rows: clamp(size.rows, 5, 200), term: TERM_NAME, timeout: 30_000 });
+    // The holder makes its fifo (named after its pty) and waits on it.
+    const dir = await root(vm, "mkdir -p /run/unpipe-term").catch(() => undefined);
+    if (dir?.exitCode !== 0) return undefined;
+    term = await vm.spawn("sh", ["-c", `f=/run/unpipe-term/release-$(basename "$(tty)") && mkfifo -m 600 "$f" && read -r x < "$f"`], {
+      user: "root",
+      cols: clamp(size.cols, 20, 300),
+      rows: clamp(size.rows, 5, 200),
+      term: TERM_NAME,
+      timeout: 30_000,
+    });
     // The script's user owns its terminal, as a person owns theirs: it can open /dev/stdout again.
-    const own = await root(vm, `chown ${GUEST_USER} /dev/pts/${term.pts}`).catch(() => undefined);
-    if (own?.exitCode === 0) return term;
-    await term.close().catch(() => {});
+    const tty = `/dev/pts/${term.pts}`;
+    const ready = await root(
+      vm,
+      `for i in $(seq 100); do [ -p ${releasePath(term.pts)} ] && break; sleep 0.05; done; [ -p ${releasePath(term.pts)} ] && chown ${GUEST_USER} ${tty} && stty -F ${tty} susp undef`,
+    ).catch(() => undefined);
+    if (ready?.exitCode === 0) return term;
   } catch {}
+  await term?.close().catch(() => {});
   return undefined;
 }
 
@@ -450,11 +526,10 @@ async function rootStreamed(vm: KernelInstance, cmd: string, signal: AbortSignal
     await Promise.all([collect(p.stdout, "stdout"), collect(p.stderr, term ? "stdout" : "stderr"), stdin]);
     const end = await p.ended;
     if (term && screen) {
-      // The script's shell is gone: end the terminal, which sends what is
-      // left of its output first (a daemon may hold it open for ever). Its
-      // holder reads end of file and leaves on its own: a signal would be a
-      // call the trace records, and a finding.
-      void term.write("\x04").catch(() => {});
+      // The script's shell is gone, and its session leader has let the
+      // terminal's holder go: the terminal ends once it has sent what is
+      // left of its output (a daemon may hold it open for ever, or the
+      // leader may have been killed: then it is hung up).
       const late = setTimeout(() => void term.close().catch(() => {}), TERMINAL_END_MS);
       await screen.catch(() => {});
       clearTimeout(late);
@@ -484,6 +559,8 @@ async function watch(vm: KernelInstance, net: NetLog, upper: string, uBefore: Un
   let drainer: ReturnType<typeof setInterval> | undefined;
   /** The terminal the script prints to (RunOptions.terminal). */
   let term: Pty | undefined;
+  /** What had been typed on the keyboard before this run (it may outlive one). */
+  const typed0 = opts.keyboard?.typed ?? 0;
   let r: Exec | undefined;
   let timedOut = false;
   let durationMs = 0;
@@ -519,6 +596,13 @@ async function watch(vm: KernelInstance, net: NetLog, upper: string, uBefore: Un
 
     progress("running the script");
     if (opts.onOutput && opts.terminal) term = await openTerminal(vm, opts.terminal);
+    if (term) {
+      const t = term;
+      kt.terminals = ["/dev/tty", `/dev/pts/${t.pts}`];
+      kt.onAsk = opts.onAsk;
+      opts.keyboard?.connect((data) => void t.write(data).catch(() => {}));
+      void t.ended.catch(() => {}).finally(() => opts.keyboard?.connect(undefined));
+    }
     const t0 = Date.now();
     // What runs already (systemd, journald), while the guest is still ours.
     const ps = await root(vm, PROGRAMS_SCRIPT);
@@ -567,6 +651,9 @@ async function watch(vm: KernelInstance, net: NetLog, upper: string, uBefore: Un
     // What the disk will not hold: /run (a tmpfs), the mount table and kernel
     // settings. Only the run VM can read them, after the script: untrusted.
     const quick = AbortSignal.timeout(READ_TIMEOUT_MS);
+    // The terminal's fifo and its directory are unpipe's (openTerminal): gone
+    // before /run is read, unrecorded. Whatever else is in there stays, and shows.
+    if (term) await root(vm, `rm -f ${releasePath(term.pts)}; rmdir /run/unpipe-term 2>/dev/null; true`, undefined, quick).catch(() => null);
     const runList = await root(vm, RUN_LIST_SCRIPT, undefined, quick).catch(() => null);
     const kState = await root(vm, KERNEL_STATE_SCRIPT, undefined, quick).catch(() => null);
     const units = await root(vm, UNITS_SCRIPT, undefined, quick).catch(() => null);
@@ -601,7 +688,7 @@ async function watch(vm: KernelInstance, net: NetLog, upper: string, uBefore: Un
     await vm.exited.catch(() => {});
     mark("stop");
   }
-  return { kt: kt!, r, tty: term !== undefined, timedOut, stopped, durationMs, runAfter, kAfter, uAfter, logs };
+  return { kt: kt!, r, tty: term !== undefined, typed: (opts.keyboard?.typed ?? 0) - typed0, timedOut, stopped, durationMs, runAfter, kAfter, uAfter, logs };
 }
 
 /**
