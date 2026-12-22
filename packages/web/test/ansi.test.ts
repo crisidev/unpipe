@@ -61,6 +61,7 @@ test("every other escape sequence is dropped, never passed on", () => {
 test("control, zero-width and bidi characters are shown", () => {
   assert.deepEqual(text("a\x01b\x7fc\x9bd"), ["a\\x01b\\x7fc\\x9bd"]);
   assert.deepEqual(text("rtl \u202e gpj.exe \u2066x\u200b\ufeff"), ["rtl \\u202e gpj.exe \\u2066x\\u200b\\ufeff"]);
+  assert.deepEqual(text("a\u00adb\u061cc\u{e0041}d"), ["a\\u00adb\\u061cc\\u{e0041}d"]);
   assert.deepEqual(text("bell\x07 nul\x00 tab\there"), ["bell nul tab\there"]);
   assert.deepEqual(text("emoji 🙂 ünï"), ["emoji 🙂 ünï"]);
 });

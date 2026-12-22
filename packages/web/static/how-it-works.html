@@ -94,6 +94,7 @@
         <li>None. Connections are still recorded, and refused.</li>
       </ul>
       <p>In every case: TCP over IPv4 only, carried over a WebSocket. Private and local addresses (your LAN, loopback, cloud metadata, tailnets) are refused, and so is outgoing mail on port 25. A refused attempt is a finding.</p>
+      <p>Through the command, the script still reaches whatever your connection reaches at a public address: a service that lets in your address alone, your router's own page at your public address, a company network on public addresses over your VPN. Run it where that is nothing you mind, as you would run the script itself.</p>
     </div>
   </section>
 

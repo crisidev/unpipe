@@ -34,11 +34,13 @@ jobs:
             arch: arm64
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: cachix/install-nix-action@v31
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
 
-      - uses: nix-community/cache-nix-action@v6
+      - uses: nix-community/cache-nix-action@135667ec418502fa5a3598af6fb9eb733888ce6a # v6.1.3
         with:
           primary-key: nix-${{ matrix.arch }}-${{ hashFiles('flake.lock', 'Cargo.lock', 'package-lock.json') }}
           restore-prefixes-first-match: nix-${{ matrix.arch }}-
@@ -56,14 +58,19 @@ jobs:
         env:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
-        run: nix run .#container.copyTo -- --dest-creds "${DOCKERHUB_USERNAME}:${DOCKERHUB_TOKEN}" "docker://${IMAGE}:main-${{ matrix.arch }}"
+        run: |
+          # The token goes in a file only this job reads, never on a command line.
+          auth="$(mktemp)"
+          printf '{"auths":{"docker.io":{"auth":"%s"}}}' "$(printf '%s:%s' "${DOCKERHUB_USERNAME}" "${DOCKERHUB_TOKEN}" | base64 -w0)" > "${auth}"
+          nix run .#container.copyTo -- --dest-authfile "${auth}" "docker://${IMAGE}:main-${{ matrix.arch }}"
+          rm -f "${auth}"
 
   main-image:
     needs: check
     if: github.event_name == 'push' && github.repository == 'crisidev/unpipe'
     runs-on: ubuntu-24.04
     steps:
-      - uses: cachix/install-nix-action@v31
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
 
       # One tag for both architectures: the runtime picks the host's.
       - name: Join :main-amd64 and :main-arm64 as :main
@@ -71,6 +78,6 @@ jobs:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
-          regctl() { nix shell nixpkgs#regclient.regctl -c regctl "$@"; }
+          regctl() { nix shell "github:${GITHUB_REPOSITORY}/${GITHUB_SHA}#regclient" -c regctl "$@"; }
           echo "${DOCKERHUB_TOKEN}" | regctl registry login docker.io -u "${DOCKERHUB_USERNAME}" --pass-stdin
           regctl index create "${IMAGE}:main" --ref "${IMAGE}:main-amd64" --ref "${IMAGE}:main-arm64"

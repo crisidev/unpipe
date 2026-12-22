@@ -16,7 +16,7 @@ use std::net::{IpAddr, SocketAddr};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use axum::extract::{ConnectInfo, DefaultBodyLimit, Path, Query, Request, State, WebSocketUpgrade};
+use axum::extract::{ConnectInfo, Path, Query, Request, State, WebSocketUpgrade};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::middleware::{self, Next};
@@ -62,13 +62,14 @@ impl App {
 }
 
 /// What limits count a client by: its IPv4 address (also when written as
-/// IPv4-mapped IPv6), or its IPv6 /64, which one subscriber holds whole.
+/// IPv4-mapped IPv6), or its IPv6 /56: a subscriber is often given one
+/// whole, and counting by /64 would give each of them 256 quotas.
 pub fn client_key(ip: IpAddr) -> IpAddr {
     match ip {
         IpAddr::V4(_) => ip,
         IpAddr::V6(v6) => match v6.to_ipv4_mapped() {
             Some(v4) => IpAddr::V4(v4),
-            None => IpAddr::V6((u128::from(v6) & !((1u128 << 64) - 1)).into()),
+            None => IpAddr::V6((u128::from(v6) & !((1u128 << 72) - 1)).into()),
         },
     }
 }
@@ -143,13 +144,13 @@ async fn dns(State(app): State<Arc<App>>, Query(q): Query<DnsQuery>) -> Response
     ([(header::CACHE_CONTROL, "no-store")], Json(app.wisp.lookup(&q.name).await)).into_response()
 }
 
-async fn share(State(app): State<Arc<App>>, ConnectInfo(peer): ConnectInfo<SocketAddr>, headers: HeaderMap, body: axum::body::Bytes) -> Response {
+async fn share(State(app): State<Arc<App>>, ConnectInfo(peer): ConnectInfo<SocketAddr>, headers: HeaderMap, body: axum::body::Body) -> Response {
     let ip = app.client(peer, &headers);
-    app.reports.upload(ip, body).await
+    app.reports.upload(ip, &headers, body).await
 }
 
-async fn shared(State(app): State<Arc<App>>, Path(id): Path<String>) -> Response {
-    app.reports.get(&id).await
+async fn shared(State(app): State<Arc<App>>, Path(id): Path<String>, req: Request) -> Response {
+    app.reports.get(&id, req).await
 }
 
 /// A validator for the files that keep their name across builds (the page,
@@ -279,7 +280,7 @@ pub fn router(cfg: Config) -> Router {
         let files_root = root_of(&cfg.files_dir);
         router = router
             .route("/api/config", get(config))
-            .route("/api/reports", post(share).layer(DefaultBodyLimit::max(reports::MAX_SHARE)))
+            .route("/api/reports", post(share))
             .route("/api/reports/{id}", get(shared))
             .route_service(
                 "/r/{id}",
@@ -301,11 +302,12 @@ mod tests {
     use super::client_key;
 
     #[test]
-    fn clients_are_counted_by_v4_or_v6_64() {
+    fn clients_are_counted_by_v4_or_v6_56() {
         let k = |s: &str| client_key(s.parse().unwrap()).to_string();
         assert_eq!(k("1.2.3.4"), "1.2.3.4");
         assert_eq!(k("::ffff:1.2.3.4"), "1.2.3.4");
-        assert_eq!(k("2001:db8:1:2:aaaa:bbbb:cccc:dddd"), "2001:db8:1:2::");
-        assert_eq!(k("2001:db8:1:2::1"), k("2001:db8:1:2:ffff::9"));
+        assert_eq!(k("2001:db8:1:2:aaaa:bbbb:cccc:dddd"), "2001:db8:1::");
+        assert_eq!(k("2001:db8:1:2::1"), k("2001:db8:1:ff:ffff::9"));
+        assert_ne!(k("2001:db8:1:2::1"), k("2001:db8:1:100::1"));
     }
 }

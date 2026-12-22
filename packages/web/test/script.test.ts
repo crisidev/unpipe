@@ -1,7 +1,8 @@
 // A script and its arguments handed over in the URL fragment (src/script.ts).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { argsFromFragment, checkArgs } from "../src/script.ts";
+import { gzipSync } from "node:zlib";
+import { argsFromFragment, checkArgs, fromFragment, MAX_SCRIPT } from "../src/script.ts";
 
 const b64url = (s: string) => Buffer.from(s).toString("base64url");
 
@@ -19,4 +20,14 @@ test("arguments are bounded as the command bounds them", () => {
   assert.equal(checkArgs(Array(64).fill("x"))?.length, 64);
   assert.equal(checkArgs(Array(65).fill("x")), undefined);
   assert.equal(checkArgs("-y"), undefined);
+});
+
+test("a link's script unzips up to the CLI's limit, no further", async () => {
+  const link = (b: Uint8Array) => `#s=${Buffer.from(gzipSync(b)).toString("base64url")}`;
+  const small = new TextEncoder().encode("echo hi\n");
+  assert.deepEqual(await fromFragment(link(small)), small);
+  assert.equal((await fromFragment(link(new Uint8Array(MAX_SCRIPT))))?.length, MAX_SCRIPT);
+  // 64 MiB of zeros: a link of a few dozen KiB.
+  assert.equal(await fromFragment(link(new Uint8Array(64 << 20))), null);
+  assert.equal(await fromFragment("#s=not*base64"), null);
 });

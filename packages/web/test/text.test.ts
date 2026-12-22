@@ -36,6 +36,8 @@ test("guest strings show their control and invisible characters", () => {
   assert.equal(esc("evil\u202egnp.exe"), "evil\\u202egnp.exe");
   assert.equal(esc("a\u200bb\ufeffc\u2028d\u2066e"), "a\\u200bb\\ufeffc\\u2028d\\u2066e");
   assert.equal(esc("\x9b0m"), "\\x9b0m");
+  // Soft hyphen, Arabic letter mark, invisible operators, interlinear annotation, tags: the same set as arguments.
+  assert.equal(esc("a\u00adb\u061cc\u2062d\ufff9e\u{e0041}f"), "a\\u00adb\\u061cc\\u2062d\\ufff9e\\u{e0041}f");
   assert.equal(esc("<img src=x onerror=1> & plain ünïcode"), "<img src=x onerror=1> & plain ünïcode");
   assert.equal(esc(42), "42");
   assert.equal(esc(undefined), "undefined");

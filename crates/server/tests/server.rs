@@ -204,6 +204,13 @@ async fn shares_reports_and_names() {
     let (status, got) = http(addr, format!("GET /api/reports/{id} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")).await;
     assert_eq!((status, got.as_str()), (200, doc.as_str()));
     assert_eq!(http(addr, post(r#"{"report":{"schema":1}}"#)).await.0, 400);
+    // Only the page shares: another site's form or fetch is refused.
+    let plain = format!("POST /api/reports HTTP/1.1\r\nHost: x\r\nContent-Type: text/plain\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{doc}", doc.len());
+    assert_eq!(http(addr, plain).await.0, 415);
+    let cross = format!("POST /api/reports HTTP/1.1\r\nHost: x\r\nOrigin: https://evil.example\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{doc}", doc.len());
+    assert_eq!(http(addr, cross).await.0, 403);
+    let (status, got) = http(addr, format!("GET /api/reports/{} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n", "0".repeat(64))).await;
+    assert_eq!(status, 404, "{got}");
     assert_eq!(http(addr, "GET /api/reports/..%2F..%2Fetc HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n".into()).await.0, 404);
     let (status, names) = http(addr, "GET /api/dns?name=localhost HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n".into()).await;
     assert_eq!((status, names.as_str()), (200, "[]"));

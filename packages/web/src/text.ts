@@ -9,8 +9,21 @@ import type { NetworkKind, Report } from "../../core/src/report.ts";
 
 const CONTROL = /[\x00-\x1f\x7f-\x9f]/g;
 const CONTROL_KEEP_WS = /[\x00-\x08\x0b-\x1f\x7f-\x9f]/g;
-/** Zero-width, bidi and line-separator characters: they reorder or hide text. */
-const INVISIBLE = /[\u200b-\u200f\u202a-\u202e\u2066-\u2069\u2028\u2029\ufeff]/g;
+/**
+ * Characters that hide or reorder text: soft hyphen, bidi marks and
+ * overrides, zero-width ones, line separators, invisible operators,
+ * interlinear annotation, tags. One set for what the script printed, the
+ * paths it touched and the arguments it takes (crates/cli/src/main.rs
+ * unsafe_char says the same).
+ */
+const INVISIBLE_RANGES: readonly (readonly [number, number])[] = [
+  [0xad, 0xad], [0x61c, 0x61c], [0x180e, 0x180e], [0x200b, 0x200f], [0x2028, 0x202e],
+  [0x2060, 0x206f], [0xfeff, 0xfeff], [0xfff9, 0xfffb], [0xe0000, 0xe007f],
+];
+export const invisible = (code: number): boolean => INVISIBLE_RANGES.some(([a, b]) => code >= a && code <= b);
+/** INVISIBLE_RANGES as a regular expression's class body (with the u flag). */
+export const INVISIBLE_CLASS = INVISIBLE_RANGES.map(([a, b]) => (a === b ? `\\u{${a.toString(16)}}` : `\\u{${a.toString(16)}}-\\u{${b.toString(16)}}`)).join("");
+const INVISIBLE = new RegExp(`[${INVISIBLE_CLASS}]`, "gu");
 
 /**
  * A string the guest chose, made safe to read: control characters as \xNN
@@ -21,7 +34,10 @@ const INVISIBLE = /[\u200b-\u200f\u202a-\u202e\u2066-\u2069\u2028\u2029\ufeff]/g
 export function esc(s: unknown, keepWs = false): string {
   return String(s)
     .replace(keepWs ? CONTROL_KEEP_WS : CONTROL, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, "0")}`)
-    .replace(INVISIBLE, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+    .replace(INVISIBLE, (c) => {
+      const code = c.codePointAt(0)!;
+      return code > 0xffff ? `\\u{${code.toString(16)}}` : `\\u${code.toString(16).padStart(4, "0")}`;
+    });
 }
 
 /** A path, escaped, with the guest user's home as ~. */

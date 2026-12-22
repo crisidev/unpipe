@@ -149,9 +149,72 @@ export interface Entry {
   src: string;
   /** Read by the clean VM (true) or by the run VM after the script (false). */
   trusted: boolean;
+  /** An upper-layer directory that hides all the image has there (markOpaque). */
+  opaque?: boolean;
 }
 
 export type Listing = Map<string, Entry>;
+
+/**
+ * Guest shell: the upper layer's opaque directories. One the image has,
+ * deleted whole and made again (rm -rf DIR; mkdir DIR), leaves no whiteout
+ * per entry: overlayfs marks the new directory trusted.overlay.opaque=y and
+ * hides everything the image had under it. The images have no getfattr, so
+ * perl asks the kernel (lgetxattr, by its number on each architecture).
+ * Records: "PATH\0" (relative) per opaque directory, then "OK\0" if every
+ * directory could be checked.
+ */
+export const opaqueScript = (upper: string) => `cd ${upper} || exit 1
+case "$(uname -m)" in x86_64) nr=192 ;; aarch64) nr=9 ;; *) exit 1 ;; esac
+find . -xdev -mindepth 1 -type d -print0 | perl -0ne '
+  BEGIN { $nr = shift @ARGV; $name = "trusted.overlay.opaque"; $bad = 0 }
+  chomp; my $v = "\\0" x 8;
+  my $n = syscall($nr, $_, $name, $v, 8);
+  if ($n > 0) { print substr($_, 2), "\\0" if substr($v, 0, 1) eq "y" }
+  elsif ($! != 61) { $bad = 1 }
+  END { print "OK\\0" unless $bad }' "$nr"`;
+
+/** Mark the listing's opaque directories (opaqueScript's output); false if the check did not finish. */
+export function markOpaque(listing: Listing, out: string): boolean {
+  const recs = out.split("\0");
+  for (const rel of recs) {
+    const e = listing.get(`/${rel}`);
+    if (rel && rel !== "OK" && e?.upper && e.type === "d") e.opaque = true;
+  }
+  return recs.includes("OK");
+}
+
+/** Guest shell: what the image has under each NUL-terminated guest directory on stdin, as "LOWER\tTYPE\tPATH\0". */
+export const HIDDEN_SCRIPT = `xargs -0 -r sh -c 'for p; do for l in ${LOWERS.join(" ")}; do [ -d "$l$p" ] && [ ! -L "$l$p" ] && find "$l$p" -mindepth 1 -printf "$l\\t%y\\t%p\\0"; done; done' sh 2>/dev/null`;
+
+/** The directories the run made opaque: opaque now, not in the base. */
+export function newlyOpaque(before: Listing, after: Listing): string[] {
+  return [...after.values()].filter((e) => e.opaque && !before.get(e.path)?.opaque).map((e) => e.path);
+}
+
+/**
+ * What the image has under the newly opaque directories that the run's root
+ * no longer shows: deleted, though no whiteout says so. `under` is
+ * HIDDEN_SCRIPT's output for them.
+ */
+export function hiddenDeletions(before: Listing, after: Listing, under: string): string[] {
+  const top = LOWERS[LOWERS.length - 1]; // lowerdir=layer:distro: the layer is on top
+  const image = new Map<string, string>(); // guest path → find's %y in the topmost layer that has it
+  const recs = under.split("\0").flatMap((rec) => {
+    const m = /^([^\t]+)\t(\w)\t([^]*)$/.exec(rec);
+    return m && LOWERS.includes(m[1]) && m[3].startsWith(`${m[1]}/`) ? [{ top: m[1] === top, type: m[2], path: m[3].slice(m[1].length) }] : [];
+  });
+  for (const r of [...recs.filter((x) => x.top), ...recs.filter((x) => !x.top)]) if (!image.has(r.path)) image.set(r.path, r.type);
+  const whiteout = (e: Entry | undefined) => !!e?.upper && e.type === "c";
+  const gone: string[] = [];
+  for (const [path, type] of image) {
+    // A whiteout in the image's top layer, or in the base: nothing the run deleted.
+    if (type === "c" || whiteout(before.get(path))) continue;
+    const now = after.get(path);
+    if (!now || whiteout(now)) gone.push(path);
+  }
+  return gone;
+}
 
 /**
  * Parse a listing. `kinds` limits the record kinds taken: the run VM's

@@ -263,7 +263,8 @@ export function buildModel(rep: Report): Model {
       for (const t of targetsOf(e)) {
         const k = targetKey(t);
         const xs = findingsOf.get(k) ?? [];
-        if (!xs.includes(fi)) xs.push(fi);
+        // In finding order: the last one is the only one this finding could be (includes() was quadratic).
+        if (xs[xs.length - 1] !== fi) xs.push(fi);
         findingsOf.set(k, xs);
       }
   });

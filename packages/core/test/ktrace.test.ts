@@ -117,6 +117,7 @@ test("unpipe's launcher is out of the trace when it did only its own", () => {
 test("a launcher that does anything else stays, and says so", () => {
   const cases: [string, Parameters<typeof launched>[0]][] = [
     ["a file", (kt) => kt.trace.files.push({ proc: 3, t: "5.000", op: "write", path: "/etc/passwd" })],
+    ["a file through the fifo's name", (kt) => kt.trace.files.push({ proc: 3, t: "5.000", op: "create", path: "/run/unpipe-term/release-0/../../../etc/x" })],
     ["a signal to another", (kt) => kt.trace.calls.push({ proc: 2, t: "5.000", name: "kill", ret: 0, args: [1n, 9n, 0n, 0n, 0n, 0n], strs: [] })],
     ["a connection", (kt) => kt.trace.connects.push({ proc: 2, t: "5.000", family: "AF_INET", addr: "1.2.3.4", port: 443, result: "0" } as never)],
     ["a program", (kt) => kt.trace.procs.get(3)!.execs.push({ path: "/usr/bin/curl", argv: ["curl"], t: "5.000" })],

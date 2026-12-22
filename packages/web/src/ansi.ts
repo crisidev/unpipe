@@ -9,7 +9,7 @@
 // names from a fixed set (CLASSES below), never anything the script chose.
 // No DOM here: the terminal (term.ts) and the report (reportview.ts) build
 // text nodes from it, and test/ansi.test.ts reads it as it is.
-import { esc } from "./text.ts";
+import { esc, invisible } from "./text.ts";
 
 /** A run of text in one style: `cls` is class names from the fixed set, or "". */
 export interface Span {
@@ -146,8 +146,7 @@ function sgr(style: Style, params: string): Style {
 }
 
 /** A character that is shown as it is: not a control, zero-width or bidi one. */
-const plain = (code: number) =>
-  (code >= 0x20 && code < 0x7f) || (code > 0x9f && !(code >= 0x200b && code <= 0x200f) && !(code >= 0x2028 && code <= 0x202e) && !(code >= 0x2066 && code <= 0x2069) && code !== 0xfeff);
+const plain = (code: number) => (code >= 0x20 && code < 0x7f) || (code > 0x9f && !invisible(code));
 
 type State = "text" | "esc" | "csi" | "string" | "string-esc" | "charset";
 

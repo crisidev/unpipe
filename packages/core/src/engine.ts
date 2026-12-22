@@ -9,7 +9,12 @@ import {
   LOWER_SCRIPT,
   RUN_LIST_SCRIPT,
   diffListings,
+  HIDDEN_SCRIPT,
+  hiddenDeletions,
   listScript,
+  markOpaque,
+  newlyOpaque,
+  opaqueScript,
   lowerInput,
   parseKernelState,
   parseListing,
@@ -340,7 +345,7 @@ export async function runOn(machine: Machine, net: NetLog, opts: RunOptions, mar
     }
     progress("collecting changes from a clean machine");
     // The hashes the run's base-disk files are checked against (diffListings).
-    const fs = await collect(machine, disk, before, w.runAfter, new Map(tpl.hashes), mark);
+    const fs = await collect(machine, disk, before, w.runAfter, new Map(tpl.hashes), mark, problems);
 
     const { kt } = w;
     const trace = kt.trace;
@@ -695,7 +700,7 @@ async function watch(vm: KernelInstance, net: NetLog, upper: string, uBefore: Un
  * The file diff, read by a clean VM from the run's disk: the listing, what
  * the image held, the base files' hashes, and the hashes of what changed.
  */
-async function collect(machine: Machine, disk: BlockDevice, before: Listing, runAfter: Listing | undefined, hashes: Map<string, string>, mark: (phase: string) => void): Promise<FsDiff> {
+async function collect(machine: Machine, disk: BlockDevice, before: Listing, runAfter: Listing | undefined, hashes: Map<string, string>, mark: (phase: string) => void, problems: string[]): Promise<FsDiff> {
   // No trace ring here: this machine only reads the disk.
   const cmdline = `${BOOT_CMDLINE} kw.root=initramfs`;
   const fx = await createKernel({ ...machine.boot, disks: [disk], memoryMiB: MEMORY_MIB, log: quiet, cmdline });
@@ -717,6 +722,15 @@ async function collect(machine: Machine, disk: BlockDevice, before: Listing, run
       // This machine's own sha256sum, on the run's disk.
       hash: sha256,
     });
+    // A directory of the image deleted whole and made again: what it had is
+    // hidden with one opaque mark, not a whiteout each.
+    if (!markOpaque(after, (await root(fx, opaqueScript(machine.upper))).stdout)) problems.push("could not read which directories hide the image's (overlayfs opaque): a deleted image directory made again may go unreported");
+    const opaque = newlyOpaque(before, after);
+    if (opaque.length) {
+      const under = await root(fx, HIDDEN_SCRIPT, opaque.map((p) => `${p}\0`).join(""));
+      const known = new Set(fs.deleted);
+      fs.deleted = [...fs.deleted, ...hiddenDeletions(before, after, under.stdout).filter((p) => !known.has(p))].sort();
+    }
     mark("diff");
     // Only what the clean VM can read; /run died with the run VM.
     const hashable = [...fs.created, ...fs.modified].filter((c) => c.trusted && c.type === "f" && c.size <= HASH_LIMIT);

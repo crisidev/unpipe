@@ -2,7 +2,7 @@
 // from the terminal through the unpipe command (crates/cli), whose proxy
 // gives the run the user's own connection. Text only into the DOM.
 import type { Arch } from "../../core/src/engine.ts";
-import { checkArgs } from "./script.ts";
+import { checkArgs, UNSAFE_ARG } from "./script.ts";
 import { shellQuote, shellWords } from "./text.ts";
 
 /**
@@ -20,7 +20,8 @@ export function cliCommand(text: string, arch: Arch, args: string[] = []): { com
     const ok = checkArgs(words) ?? [];
     return ok.length ? ` -- ${ok.map(shellQuote).join(" ")}` : "";
   };
-  if (m) {
+  // A URL that does not read as what it is (bidi or invisible characters) is not offered to paste.
+  if (m && !UNSAFE_ARG.test(m[1])) {
     const given = /^\s+-s\s+--\s+(.+)$/.exec(m[2] ?? "");
     const words = given ? shellWords(given[1]) : [];
     return { command: `curl -fsSL '${m[1]}' | unpipe${flag}${tail(Array.isArray(words) ? words : [])}`, fromUrl: true };

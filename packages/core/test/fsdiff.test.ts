@@ -1,7 +1,7 @@
 // The file diff's pieces that run on the host.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { lowerInput, parseLower } from "../src/fsdiff.ts";
+import { type Entry, lowerInput, parseLower } from "../src/fsdiff.ts";
 
 test("lower lookups: one find over each path under each layer, the first layer wins", () => {
   const paths = ["/etc/passwd", "/usr/bin/a\tb", "/new", "/etc/x\ny"];
@@ -56,4 +56,31 @@ test("a unit's journal: the service's own error lines, not systemd's about it", 
   ].join("\n");
   assert.deepEqual(pickLogLines(journal), ['time="x" level=fatal msg="Error: failed to find cpuset cgroup (v2)"']);
   assert.deepEqual(pickLogLines("Failed to start x.service - X.\n"), ["Failed to start x.service - X."]);
+});
+
+test("a directory of the image deleted whole and made again: what it had is deleted, though no whiteout says so", async () => {
+  const { hiddenDeletions, markOpaque, newlyOpaque } = await import("../src/fsdiff.ts");
+  const entry = (path: string, type: string): [string, Entry] => [path, { path, type, mode: "755", size: 0, mtime: "1.0", uid: 0, upper: true, src: `/data/u${path}`, trusted: true }];
+  // The base already hid /var/old; the run made /etc/logrotate.d opaque, and wrote a new apt there.
+  const before = new Map([entry("/var/old", "d"), entry("/etc/logrotate.d/gone", "c")]);
+  assert.equal(markOpaque(before, "var/old\0OK\0"), true);
+  const after = new Map([entry("/var/old", "d"), entry("/etc", "d"), entry("/etc/logrotate.d", "d"), entry("/etc/logrotate.d/apt", "f")]);
+  assert.equal(markOpaque(after, "var/old\0etc/logrotate.d\0etc/nope\0OK\0"), true);
+  assert.equal(after.get("/etc")?.opaque, undefined);
+  assert.deepEqual(newlyOpaque(before, after), ["/etc/logrotate.d"]);
+  const L = "/run/kw-lower/kw/layer", D = "/run/kw-lower/kw/distro";
+  const under = [
+    `${D}\tf\t${D}/etc/logrotate.d/dpkg`, // deleted
+    `${D}\tf\t${D}/etc/logrotate.d/apt`, // there again
+    `${D}\td\t${D}/etc/logrotate.d/sub`, // deleted, and what it held
+    `${D}\tf\t${D}/etc/logrotate.d/sub/x\ty`,
+    `${D}\tf\t${D}/etc/logrotate.d/hidden`, // the image's own layer deleted it
+    `${L}\tc\t${L}/etc/logrotate.d/hidden`,
+    `${D}\tf\t${D}/etc/logrotate.d/gone`, // the base had deleted it
+    `${L}\tf\t/elsewhere/x`, // not under its layer: ignored
+    "",
+  ].join("\0");
+  assert.deepEqual(hiddenDeletions(before, after, under).sort(), ["/etc/logrotate.d/dpkg", "/etc/logrotate.d/sub", "/etc/logrotate.d/sub/x\ty"]);
+  // A check that did not finish says so.
+  assert.equal(markOpaque(new Map(), "etc\0"), false);
 });

@@ -219,6 +219,7 @@ table.procs { width: 100%; border-collapse: collapse; margin-top: 1.8rem; font-s
 /* --- report --- */
 .verdict { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.75rem 1rem; }
 .verdict .what { flex: 1; min-width: 16rem; }
+.verdict .claim { color: var(--red); font-weight: 700; margin-bottom: 0.15rem; }
 .verdict .source { font-weight: 700; overflow-wrap: anywhere; }
 .verdict .command { margin-top: 0.15rem; overflow-wrap: anywhere; }
 .verdict .command::before { content: "$ "; color: var(--green); }

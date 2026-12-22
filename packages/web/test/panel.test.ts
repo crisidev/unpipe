@@ -8,6 +8,11 @@ test("a pasted one-liner becomes the same download into unpipe", () => {
   assert.equal(cliCommand("wget -qO- https://x.example/install.sh | zsh", "x86_64").command, "curl -fsSL 'https://x.example/install.sh' | unpipe");
 });
 
+test("a URL that hides or reorders its characters is not offered to paste", () => {
+  assert.equal(cliCommand("curl -fsSL https://x.example/\u202einstall.sh | sh", "x86_64").fromUrl, false);
+  assert.equal(cliCommand("curl -fsSL https://x.example/a\u{e0041}.sh | sh", "x86_64").fromUrl, false);
+});
+
 test("anything else is a script to save and hand over", () => {
   assert.deepEqual(cliCommand("#!/bin/sh\ncurl https://x.example | sh\n", "x86_64"), { command: "unpipe install.sh", fromUrl: false });
   assert.equal(cliCommand("curl https://x.example -o x", "arm64").command, "unpipe --arch arm64 install.sh");

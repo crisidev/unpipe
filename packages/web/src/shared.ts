@@ -25,7 +25,7 @@ async function main() {
   // Built aside: a report that breaks half-way shows nothing of itself.
   const view = document.createElement("div");
   try {
-    renderReportView(view, rep, { address: true });
+    renderReportView(view, rep, { address: true, claimed: true });
   } catch {
     return say("This is not a report this page can read.");
   }

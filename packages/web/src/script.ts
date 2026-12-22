@@ -2,6 +2,8 @@
 // /#s=<base64url of the gzipped script>&p=<port>&k=<token>, and
 // &a=<base64url of a JSON array> for `unpipe -- ARGS`): it never reaches a
 // server, and neither do its arguments or the CLI's proxy address.
+import { INVISIBLE_CLASS } from "./text.ts";
+
 const fragment = (hash: string) => new URLSearchParams(hash.replace(/^#/, ""));
 
 export async function fromFragment(hash: string): Promise<Uint8Array | null> {
@@ -9,9 +11,28 @@ export async function fromFragment(hash: string): Promise<Uint8Array | null> {
   if (!s || !/^[A-Za-z0-9_-]+$/.test(s)) return null;
   const b64 = s.replace(/-/g, "+").replace(/_/g, "/");
   const bin = Uint8Array.from(atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4)), (c) => c.charCodeAt(0));
-  const text = await new Response(new Blob([bin as BlobPart]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
-  return new Uint8Array(text);
+  // Read up to the CLI's limit, no further: a small link can unzip to gigabytes.
+  const reader = new Blob([bin as BlobPart]).stream().pipeThrough(new DecompressionStream("gzip")).getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > MAX_SCRIPT) {
+      void reader.cancel();
+      return null;
+    }
+    parts.push(value);
+  }
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const p of parts) out.set(p, (at += p.length) - p.length);
+  return out;
 }
+
+/** The largest script a link carries (crates/cli says the same). */
+export const MAX_SCRIPT = 4 << 20;
 
 /** Arguments for the script: as many, and as long, as a person types (crates/cli says the same). */
 export const MAX_ARGS = 64;
@@ -23,7 +44,7 @@ export const MAX_ARGS_BYTES = 4096;
  * the arguments, and the page puts them in a command to copy and paste
  * into a terminal: they must read as what they are.
  */
-export const UNSAFE_ARG = /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]/;
+export const UNSAFE_ARG = new RegExp(`[\\u0000-\\u001f\\u007f-\\u009f${INVISIBLE_CLASS}]`, "u");
 
 /** The script's arguments, as a list a run can take: undefined when they are not. */
 export function checkArgs(args: unknown): string[] | undefined {

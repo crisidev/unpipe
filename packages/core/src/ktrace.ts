@@ -129,8 +129,8 @@ const NOTABLE = new Set([
   "swapon", "swapoff", "unshare", "setns",
 ]);
 const SIGNAL_CALLS = new Set(["kill", "tkill", "tgkill", "rt_sigqueueinfo", "rt_tgsigqueueinfo", "pidfd_send_signal"]);
-/** The fifos the terminal's holder waits on (engine.ts releasePath): the launcher writes one. */
-const RELEASE_PREFIX = "/run/unpipe-term/release-";
+/** The fifos the terminal's holder waits on (engine.ts releasePath): the launcher writes one. Exactly: a path through one ("release-1/../../etc/x") is not one. */
+const RELEASE = /^\/run\/unpipe-term\/release-\d+$/;
 /** Calls kept per name: a flood past it is dropped, counted, and makes the run incomplete. */
 export const CALLS_PER_NAME = 10_000;
 /** clone(2) flags that make namespaces. */
@@ -340,7 +340,7 @@ export class KernelTrace {
     const own = (p: Proc) =>
       !p.execs.some((e) => after(e.t)) &&
       // The fifo, and /dev/null (the re-raise's trap - SIG 2>/dev/null).
-      !this.trace.files.some((f) => f.proc === p.key && after(f.t) && !((f.path.startsWith(RELEASE_PREFIX) || f.path === "/dev/null") && (f.op === "create" || f.op === "write"))) &&
+      !this.trace.files.some((f) => f.proc === p.key && after(f.t) && !((RELEASE.test(f.path) || f.path === "/dev/null") && (f.op === "create" || f.op === "write"))) &&
       // Its own signals: kill(its pid, sig), as the shell's kill $$ makes
       // it, and tgkill(its pid, …), as raise() does (dash raises SIGINT
       // when its job dies of one).

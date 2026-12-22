@@ -6,7 +6,7 @@
 import type { BlockDevice, CreateKernelOptions, DiskSnapshotState, NetBackend } from "unkernel";
 import { createKernel, encodeSnapshot } from "unkernel";
 import { quiet, root, TRACE_CMDLINE } from "./engine.ts";
-import { DATA_SHM, DATA_TMP, KERNEL_STATE_SCRIPT, listScript, parseKernelState, parseListing, parseSha256sum, RUN_LIST_SCRIPT } from "./fsdiff.ts";
+import { DATA_SHM, DATA_TMP, KERNEL_STATE_SCRIPT, listScript, markOpaque, opaqueScript, parseKernelState, parseListing, parseSha256sum, RUN_LIST_SCRIPT } from "./fsdiff.ts";
 import type { KernelState, Listing } from "./fsdiff.ts";
 import { parseUnits, UNITS_SCRIPT } from "./guest.ts";
 import type { Units } from "./guest.ts";
@@ -63,6 +63,8 @@ export async function bootMachine(o: {
     const setup = await root(vm, `mount --bind ${DATA_TMP} /tmp && mount --bind ${DATA_SHM} /dev/shm`);
     if (setup.exitCode !== 0) throw new Error(`setup failed: ${setup.stderr}`);
     const before = parseListing((await root(vm, `${listScript(o.base.upper)}\n${RUN_LIST_SCRIPT}`)).stdout, o.base.upper);
+    // Directories already opaque here hide nothing the run deletes.
+    if (!markOpaque(before, (await root(vm, opaqueScript(o.base.upper))).stdout)) problems.push("could not read which directories hide the image's (overlayfs opaque): a deleted image directory made again may go unreported");
     // The base disk's hashes hold for files boot left alone; those it
     // changed (ldconfig's cache, systemd's state) are hashed now.
     const hashes = new Map(o.base.hashes);

@@ -4,103 +4,243 @@
 //! and size, never their content.
 
 use std::collections::HashMap;
+use std::fmt;
 use std::net::IpAddr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use axum::body::Bytes;
-use axum::http::{StatusCode, header};
+use axum::body::Body;
+use axum::extract::Request;
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use serde_json::Value;
+use serde::Deserialize;
+use serde::de::{Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use sha2::{Digest, Sha256};
+use tokio::sync::Semaphore;
+use tower::ServiceExt;
+use tower_http::services::ServeFile;
 
 /// The largest share (a report of get.docker.com is 1.3 MB).
 pub const MAX_SHARE: usize = 4 << 20;
 /// The report schema the page writes (src/report.ts).
 const SCHEMA: u64 = 2;
-/// Shares one address may upload in an hour.
+/// Shares one address may upload in an hour, and their bytes.
 const PER_HOUR: usize = 30;
+const PER_HOUR_BYTES: usize = 32 << 20;
+/// The bytes all addresses together may upload in a day.
+const PER_DAY_BYTES: u64 = 2 << 30;
+/// Uploads read at once: what a share holds in memory is its body, so this
+/// bounds them all (checking one costs no more).
+const UPLOADS: usize = 4;
+/// How long a body may take to arrive: a slow one holds an upload slot.
+const READ_TIMEOUT: Duration = Duration::from_secs(60);
+/// The share of the volume past which new shares are refused, so a full
+/// volume never breaks anything else.
+const FULL: f64 = 0.8;
 
 pub struct Reports {
     pub dir: PathBuf,
-    recent: Mutex<HashMap<IpAddr, Vec<Instant>>>,
+    /// Each address's shares in the last hour: when, and their bytes.
+    recent: Mutex<HashMap<IpAddr, Vec<(Instant, usize)>>>,
+    /// Bytes shared since the day's start.
+    day: Mutex<(Instant, u64)>,
+    uploads: Arc<Semaphore>,
 }
 
 pub fn valid_id(id: &str) -> bool {
     id.len() == 64 && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
+/// Any JSON array or object, read and dropped. A share is checked for its
+/// shape only, and reading one this way builds nothing, however many
+/// elements it has (a parsed tree of 4 MB of `{},` was 80 MB).
+struct Seq;
+struct Obj;
+
+impl<'de> Deserialize<'de> for Seq {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Seq, D::Error> {
+        struct V;
+        impl<'de> Visitor<'de> for V {
+            type Value = Seq;
+            fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+                f.write_str("an array")
+            }
+            fn visit_seq<A: SeqAccess<'de>>(self, mut a: A) -> Result<Seq, A::Error> {
+                while a.next_element::<IgnoredAny>()?.is_some() {}
+                Ok(Seq)
+            }
+        }
+        d.deserialize_seq(V)
+    }
+}
+
+impl<'de> Deserialize<'de> for Obj {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Obj, D::Error> {
+        struct V;
+        impl<'de> Visitor<'de> for V {
+            type Value = Obj;
+            fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+                f.write_str("an object")
+            }
+            fn visit_map<A: MapAccess<'de>>(self, mut a: A) -> Result<Obj, A::Error> {
+                while a.next_entry::<IgnoredAny, IgnoredAny>()?.is_some() {}
+                Ok(Obj)
+            }
+        }
+        d.deserialize_map(V)
+    }
+}
+
 /// What a share must look like: { report: <a schema-2 report> }. No script
 /// text: a shared report is read, never run again.
-fn check(doc: &Value) -> Result<(), &'static str> {
-    let obj = doc.as_object().ok_or("not an object")?;
-    if obj.keys().any(|k| k != "report") {
-        return Err("unknown fields");
-    }
-    let r = obj.get("report").and_then(Value::as_object).ok_or("no report")?;
-    if r.get("schema").and_then(Value::as_u64) != Some(SCHEMA) {
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Share {
+    report: Shape,
+}
+
+#[derive(Deserialize)]
+#[allow(dead_code)]
+struct Shape {
+    schema: u64,
+    script: Script,
+    environment: Obj,
+    run: Obj,
+    processes: Seq,
+    files: Obj,
+    network: Obj,
+    findings: Seq,
+    output: Obj,
+}
+
+#[derive(Deserialize)]
+struct Script {
+    sha256: String,
+}
+
+fn check(body: &[u8]) -> Result<(), &'static str> {
+    let share: Share = serde_json::from_slice(body).map_err(|_| "not an unpipe report")?;
+    if share.report.schema != SCHEMA {
         return Err("not a schema 2 report");
     }
-    for k in ["findings", "processes"] {
-        if !r.get(k).is_some_and(Value::is_array) {
-            return Err("report without findings or processes");
-        }
-    }
-    for k in ["script", "environment", "run", "files", "network", "output"] {
-        if !r.get(k).is_some_and(Value::is_object) {
-            return Err("report missing a section");
-        }
-    }
-    let sha = r["script"].get("sha256").and_then(Value::as_str).ok_or("report without the script's sha256")?;
-    if !valid_id(sha) {
+    if !valid_id(&share.report.script.sha256) {
         return Err("bad script sha256");
     }
     Ok(())
 }
 
+/// Whether an upload comes from the page itself. Its content type is
+/// application/json, which another site can only send after a preflight this
+/// server never answers; and a browser says where a request comes from: no
+/// other site, not even another crisidev.org one, may share through a
+/// visitor. Without either header (curl) the content type is enough.
+fn from_the_page(h: &HeaderMap) -> Result<(), (StatusCode, &'static str)> {
+    let json = h.get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).is_some_and(|v| v.split(';').next().is_some_and(|t| t.trim().eq_ignore_ascii_case("application/json")));
+    if !json {
+        return Err((StatusCode::UNSUPPORTED_MEDIA_TYPE, "not application/json"));
+    }
+    if h.get("sec-fetch-site").is_some_and(|v| v != "same-origin" && v != "none") {
+        return Err((StatusCode::FORBIDDEN, "not from this site"));
+    }
+    if let Some(origin) = h.get(header::ORIGIN) {
+        let host = h.get(header::HOST).and_then(|v| v.to_str().ok());
+        let same = origin.to_str().ok().and_then(|o| o.split_once("://")).is_some_and(|(_, o)| Some(o) == host);
+        if !same {
+            return Err((StatusCode::FORBIDDEN, "not from this site"));
+        }
+    }
+    Ok(())
+}
+
+/// How full the volume holding `dir` is, 0 to 1 (None: unknown).
+fn used(dir: &Path) -> Option<f64> {
+    use std::os::unix::ffi::OsStrExt;
+    let c = std::ffi::CString::new(dir.as_os_str().as_bytes()).ok()?;
+    // SAFETY: statvfs fills the struct it is given, from a NUL-terminated path.
+    let mut s: libc::statvfs = unsafe { std::mem::zeroed() };
+    if unsafe { libc::statvfs(c.as_ptr(), &mut s) } != 0 || s.f_blocks == 0 {
+        return None;
+    }
+    Some(1.0 - s.f_bavail as f64 / s.f_blocks as f64)
+}
+
+/// Temporary files' names: two uploads of the same bytes never share one.
+static TMP: AtomicU64 = AtomicU64::new(0);
+
 impl Reports {
     pub fn new(dir: PathBuf) -> Reports {
-        Reports { dir, recent: Mutex::new(HashMap::new()) }
+        Reports { dir, recent: Mutex::new(HashMap::new()), day: Mutex::new((Instant::now(), 0)), uploads: Arc::new(Semaphore::new(UPLOADS)) }
     }
 
     fn path(&self, id: &str) -> PathBuf {
         self.dir.join(&id[..2]).join(format!("{id}.json"))
     }
 
-    fn allow(&self, ip: IpAddr) -> bool {
+    /// Counts a share against its address before its body is read, so one
+    /// over its quota costs nothing; its bytes are added once known.
+    fn charge(&self, ip: IpAddr) -> bool {
         let mut recent = self.recent.lock().unwrap();
         let now = Instant::now();
         recent.retain(|_, v| {
-            v.retain(|t| now.duration_since(*t) < Duration::from_secs(3600));
+            v.retain(|(t, _)| now.duration_since(*t) < Duration::from_secs(3600));
             !v.is_empty()
         });
         let v = recent.entry(ip).or_default();
-        if v.len() >= PER_HOUR {
+        if v.len() >= PER_HOUR || v.iter().map(|(_, n)| n).sum::<usize>() >= PER_HOUR_BYTES {
             return false;
         }
-        v.push(now);
+        v.push((now, 0));
         true
     }
 
-    pub async fn upload(&self, ip: IpAddr, body: Bytes) -> Response {
-        if body.len() > MAX_SHARE {
+    fn weigh(&self, ip: IpAddr, bytes: usize) {
+        if let Some(last) = self.recent.lock().unwrap().get_mut(&ip).and_then(|v| v.last_mut()) {
+            last.1 += bytes;
+        }
+        self.day.lock().unwrap().1 += bytes as u64;
+    }
+
+    fn day_left(&self) -> bool {
+        let mut day = self.day.lock().unwrap();
+        if day.0.elapsed() >= Duration::from_secs(86400) {
+            *day = (Instant::now(), 0);
+        }
+        day.1 < PER_DAY_BYTES
+    }
+
+    pub async fn upload(&self, ip: IpAddr, headers: &HeaderMap, body: Body) -> Response {
+        if let Err(e) = from_the_page(headers) {
+            return e.into_response();
+        }
+        let length = headers.get(header::CONTENT_LENGTH).and_then(|v| v.to_str().ok()?.parse::<usize>().ok());
+        if length.is_some_and(|n| n > MAX_SHARE) {
             return (StatusCode::PAYLOAD_TOO_LARGE, "too large").into_response();
         }
-        let doc: Value = match serde_json::from_slice(&body) {
-            Ok(v) => v,
-            Err(_) => return (StatusCode::BAD_REQUEST, "not JSON").into_response(),
-        };
-        if let Err(why) = check(&doc) {
-            return (StatusCode::BAD_REQUEST, why).into_response();
-        }
-        if !self.allow(ip) {
+        if !self.charge(ip) {
             return (StatusCode::TOO_MANY_REQUESTS, "too many shares, try again later").into_response();
+        }
+        let Ok(_slot) = self.uploads.clone().try_acquire_owned() else {
+            return (StatusCode::SERVICE_UNAVAILABLE, "busy, try again in a moment").into_response();
+        };
+        if !self.day_left() || used(&self.dir).is_some_and(|u| u >= FULL) {
+            return (StatusCode::INSUFFICIENT_STORAGE, "no room for more shares today").into_response();
+        }
+        let body = match tokio::time::timeout(READ_TIMEOUT, axum::body::to_bytes(body, MAX_SHARE)).await {
+            Ok(Ok(b)) => b,
+            Ok(Err(_)) => return (StatusCode::PAYLOAD_TOO_LARGE, "too large").into_response(),
+            Err(_) => return (StatusCode::REQUEST_TIMEOUT, "too slow").into_response(),
+        };
+        self.weigh(ip, body.len());
+        if let Err(why) = check(&body) {
+            return (StatusCode::BAD_REQUEST, why).into_response();
         }
         let id = hex::encode(Sha256::digest(&body));
         let path = self.path(&id);
         if tokio::fs::metadata(&path).await.is_err() {
-            let tmp = path.with_extension(format!("tmp{}", std::process::id()));
+            let tmp = path.with_extension(format!("tmp{}-{}", std::process::id(), TMP.fetch_add(1, Ordering::Relaxed)));
             let ok = async {
                 tokio::fs::create_dir_all(path.parent().unwrap()).await?;
                 tokio::fs::write(&tmp, &body).await?;
@@ -117,21 +257,35 @@ impl Reports {
         (StatusCode::CREATED, [(header::CONTENT_TYPE, "application/json")], format!("{{\"id\":\"{id}\"}}")).into_response()
     }
 
-    pub async fn get(&self, id: &str) -> Response {
+    /// A share, streamed from its file: however many read it, and however
+    /// slowly, none holds it whole in memory.
+    pub async fn get(&self, id: &str, req: Request) -> Response {
         if !valid_id(id) {
             return StatusCode::NOT_FOUND.into_response();
         }
-        match tokio::fs::read(self.path(id)).await {
-            Ok(b) => ([(header::CONTENT_TYPE, "application/json"), (header::CACHE_CONTROL, "public, max-age=31536000, immutable")], b).into_response(),
-            Err(_) => StatusCode::NOT_FOUND.into_response(),
+        let path = self.path(id);
+        if !tokio::fs::metadata(&path).await.is_ok_and(|m| m.is_file()) {
+            return StatusCode::NOT_FOUND.into_response();
         }
+        let Ok(res) = ServeFile::new(path).oneshot(req).await;
+        let mut res = res.map(Body::new);
+        if res.status().is_success() {
+            let h = res.headers_mut();
+            h.insert(header::CONTENT_TYPE, HeaderValue::from_static("application/json"));
+            h.insert(header::CACHE_CONTROL, HeaderValue::from_static("public, max-age=31536000, immutable"));
+        }
+        res
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
+    use serde_json::{Value, json};
+
+    fn check(v: &Value) -> Result<(), &'static str> {
+        super::check(&serde_json::to_vec(v).unwrap())
+    }
 
     fn report() -> Value {
         json!({"unpipe": "0.0.0", "schema": 2, "script": {"sha256": "a".repeat(64)}, "environment": {}, "run": {}, "processes": [], "files": {}, "network": {}, "findings": [], "output": {}})
@@ -149,6 +303,53 @@ mod tests {
         r["script"]["sha256"] = json!("../etc");
         assert!(check(&json!({"report": r})).is_err());
         assert!(check(&json!([])).is_err());
+        let mut r = report();
+        r["findings"] = json!({});
+        assert!(check(&json!({"report": r})).is_err());
+        let mut r = report();
+        r.as_object_mut().unwrap().remove("output");
+        assert!(check(&json!({"report": r})).is_err());
+        // Big and wide: checked without building it.
+        let mut r = report();
+        r["findings"] = Value::Array(vec![json!({"a": [1, {"b": null}]}); 100_000]);
+        assert!(check(&json!({"report": r})).is_ok());
+        assert!(super::check(b"{\"report\":{}} trailing").is_err());
+    }
+
+    #[test]
+    fn only_the_page_shares() {
+        let h = |pairs: &[(&str, &str)]| {
+            let mut m = HeaderMap::new();
+            for (k, v) in pairs {
+                m.insert(axum::http::HeaderName::from_bytes(k.as_bytes()).unwrap(), HeaderValue::from_str(v).unwrap());
+            }
+            from_the_page(&m).map_err(|e| e.0.as_u16())
+        };
+        let json = ("content-type", "application/json");
+        assert_eq!(h(&[json]), Ok(()));
+        assert_eq!(h(&[("content-type", "application/json; charset=utf-8"), ("host", "unpipe.example"), ("origin", "https://unpipe.example"), ("sec-fetch-site", "same-origin")]), Ok(()));
+        assert_eq!(h(&[("content-type", "text/plain")]), Err(415));
+        assert_eq!(h(&[]), Err(415));
+        assert_eq!(h(&[json, ("sec-fetch-site", "cross-site")]), Err(403));
+        assert_eq!(h(&[json, ("sec-fetch-site", "same-site")]), Err(403));
+        assert_eq!(h(&[json, ("host", "unpipe.example"), ("origin", "https://evil.example")]), Err(403));
+        assert_eq!(h(&[json, ("host", "unpipe.example"), ("origin", "null")]), Err(403));
+        assert_eq!(h(&[json, ("origin", "https://unpipe.example")]), Err(403));
+    }
+
+    #[test]
+    fn quotas_count_before_the_body() {
+        let r = Reports::new(std::env::temp_dir());
+        let ip: IpAddr = "192.0.2.1".parse().unwrap();
+        for _ in 0..PER_HOUR {
+            assert!(r.charge(ip));
+        }
+        assert!(!r.charge(ip));
+        assert!(r.charge("192.0.2.2".parse().unwrap()));
+        let other: IpAddr = "192.0.2.3".parse().unwrap();
+        assert!(r.charge(other));
+        r.weigh(other, PER_HOUR_BYTES);
+        assert!(!r.charge(other));
     }
 
     #[test]

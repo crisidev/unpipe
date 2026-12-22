@@ -19,7 +19,7 @@ fn env_num(name: &str, default: u64) -> u64 {
 
 #[tokio::main]
 async fn main() {
-    tracing_subscriber::fmt().with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into())).init();
+    tracing_subscriber::fmt().with_env_filter(tracing_subscriber::EnvFilter::try_from_env("UNPIPE_LOG").or_else(|_| tracing_subscriber::EnvFilter::try_from_default_env()).unwrap_or_else(|_| "info".into())).init();
     let role = env("UNPIPE_ROLE").unwrap_or_else(|| "all".into());
     let (site_role, wisp_role) = match role.as_str() {
         "all" => (true, true),

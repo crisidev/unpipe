@@ -97,6 +97,12 @@ export interface ReportViewOptions {
    * its own. Not the page that ran it, whose fragment holds the script.
    */
   address?: boolean;
+  /**
+   * The report is someone else's word (a shared one): its outcome is shown as
+   * what it claims, in no colour of its own, so a hand-made "exit 0, nothing
+   * stood out" never looks like a run this page saw.
+   */
+  claimed?: boolean;
 }
 
 /** Rows a list shows before "show all". */
@@ -199,7 +205,8 @@ export function renderReportView(root: HTMLElement, rep: Report, opts: ReportVie
   const what = h("div", "what");
   const st = h("p", "status");
   const input = inputNote(r.input);
-  st.append(h("span", status.cls, status.text), ` after ${seconds(Number(r.durationMs) || 0)} · ${plural(programs, "program")} run${input ? ` · ${input}` : ""}`);
+  st.append(opts.claimed ? h("span", "dim", `claims ${status.text}`) : h("span", status.cls, status.text), ` after ${seconds(Number(r.durationMs) || 0)} · ${plural(programs, "program")} run${input ? ` · ${input}` : ""}`);
+  if (opts.claimed) what.append(h("p", "claim", "Unverified: what this report says it saw, not what unpipe saw."));
   what.append(h("p", "source", opts.source ?? names.source), h("p", "command", opts.command ?? names.command), st, h("p", "facts", factsLine(rep)));
   verdict.append(what, ...(opts.actions ?? []));
   root.append(verdict);
@@ -248,12 +255,12 @@ export function renderReportView(root: HTMLElement, rep: Report, opts: ReportVie
   {
     const p = pane("findings");
     const perSeverity = SEVERITIES.map((sev) => [sev, findings.filter((f) => severity(f.severity) === sev).length] as const).filter(([, n]) => n);
-    const tally = (): (string | HTMLElement)[] => (perSeverity.length ? perSeverity.flatMap(([sev, n], i) => [...(i ? [" · "] : []), h("span", sev, `${n} ${sev}`)]) : ["nothing stood out"]);
+    const tally = (): (string | HTMLElement)[] => (perSeverity.length ? perSeverity.flatMap(([sev, n], i) => [...(i ? [" · "] : []), h("span", sev, `${n} ${sev}`)]) : [opts.claimed ? "nothing stood out, it says" : "nothing stood out"]);
     tab("findings", count(findings.length), tally());
     const head = h("h2", "label");
     head.append(h("b", null, "findings"), ...tally());
     p.append(head);
-    if (!findings.length) p.append(h("p", "none", "Nothing stood out."));
+    if (!findings.length) p.append(h("p", "none", opts.claimed ? "Nothing stood out, it says." : "Nothing stood out."));
     const made = new Map<string, HTMLDetailsElement>();
     const WORD: Record<Exclude<Target["kind"], "tab" | "finding">, string> = { program: "program", file: "file", conn: "connection" };
     for (const sev of SEVERITIES)

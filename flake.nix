@@ -269,6 +269,8 @@
             debs-amd64
             debs-arm64
             ;
+          # What CI joins the images with (pinned by flake.lock, like the rest).
+          inherit (pkgs) regclient;
         }
         // lib.optionalAttrs isLinux { inherit container; };
 

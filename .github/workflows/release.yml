@@ -12,8 +12,9 @@ on:
   push:
     tags: ['v*']
 
+# Read only, but for the job that makes the release.
 permissions:
-  contents: write
+  contents: read
 
 env:
   IMAGE: docker.io/crisidev/unpipe
@@ -24,7 +25,9 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       # A tag that disagrees with Cargo.toml or package.json is a mistake.
       - id: version
         run: |
@@ -49,15 +52,17 @@ jobs:
             target: macos-x86_64
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: cachix/install-nix-action@v31
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
       - name: Checks and the CLI
         run: |
           nix flake check -L
           nix build -L .#cli
           mkdir -p dist
           cp result/bin/unpipe "dist/unpipe-${{ needs.version.outputs.version }}-${{ matrix.target }}"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cli-${{ matrix.target }}
           path: dist/
@@ -73,22 +78,29 @@ jobs:
             arch: arm64
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: cachix/install-nix-action@v31
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
       - name: Build and push :${{ needs.version.outputs.version }}-${{ matrix.arch }}
         env:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
           nix build -L .#container
-          nix run .#container.copyTo -- --dest-creds "${DOCKERHUB_USERNAME}:${DOCKERHUB_TOKEN}" \
-            "docker://${IMAGE}:${{ needs.version.outputs.version }}-${{ matrix.arch }}"
+          # The token goes in a file only this job reads, never on a command line.
+          auth="$(mktemp)"
+          printf '{"auths":{"docker.io":{"auth":"%s"}}}' "$(printf '%s:%s' "${DOCKERHUB_USERNAME}" "${DOCKERHUB_TOKEN}" | base64 -w0)" > "${auth}"
+          nix run .#container.copyTo -- --dest-authfile "${auth}" "docker://${IMAGE}:${{ needs.version.outputs.version }}-${{ matrix.arch }}"
+          rm -f "${auth}"
 
   release:
     needs: [version, cli, image]
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     steps:
-      - uses: cachix/install-nix-action@v31
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
 
       - name: Join the images as :${{ needs.version.outputs.version }} and :latest
         id: image
@@ -97,14 +109,14 @@ jobs:
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
           V: ${{ needs.version.outputs.version }}
         run: |
-          regctl() { nix shell nixpkgs#regclient.regctl -c regctl "$@"; }
+          regctl() { nix shell "github:${GITHUB_REPOSITORY}/${GITHUB_SHA}#regclient" -c regctl "$@"; }
           echo "${DOCKERHUB_TOKEN}" | regctl registry login docker.io -u "${DOCKERHUB_USERNAME}" --pass-stdin
           regctl index create "${IMAGE}:${V}" --ref "${IMAGE}:${V}-amd64" --ref "${IMAGE}:${V}-arm64"
           case "${V}" in *-*) ;; *) regctl image copy "${IMAGE}:${V}" "${IMAGE}:latest" ;; esac
           # A tag can be overwritten, a digest cannot: the release notes pin it.
           echo "digest=$(regctl image digest "${IMAGE}:${V}")" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           pattern: cli-*
           path: dist
