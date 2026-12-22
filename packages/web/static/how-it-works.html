@@ -40,7 +40,7 @@
   <section class="topic">
     <h2>Where the script goes</h2>
     <div>
-      <p>Nowhere but your browser. A pasted script stays in the page. A script sent by the <code>unpipe</code> command travels in the part of the URL after <code>#</code>, which browsers never send to a server.</p>
+      <p>Nowhere but your browser, unless you share its report, which holds the script. A pasted script stays in the page. A script sent by the <code>unpipe</code> command travels in the part of the URL after <code>#</code>, which browsers never send to a server.</p>
       <p>A script that came from the command is shown first and never starts on its own: a link can carry any script, so you press run.</p>
       <p>Its arguments go the same way. <code>unpipe -- -y</code> runs it as <code>sh -s -- -y</code> would; on the page they are under settings.</p>
     </div>
@@ -115,7 +115,7 @@
   <section class="topic">
     <h2>Shared reports</h2>
     <div>
-      <p>A report stays in your tab unless you press share. Sharing uploads the report (not the script) and gives you a link.</p>
+      <p>A report stays in your tab unless you press share. Sharing uploads the report, with the script in it (when it is text), and gives you a link: whoever opens it can run the same script again.</p>
       <p>A shared report is marked Unverified. It was made in someone's browser, and anyone can edit one before sharing it, to hide a finding or invent one. To be sure, run the script yourself.</p>
     </div>
   </section>

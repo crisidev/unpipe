@@ -19,8 +19,8 @@ script, or send one from your terminal:
 curl -fsSL https://get.docker.com | unpipe
 ```
 
-The script never reaches a server. It travels to the page in the URL's
-fragment, and runs in your tab.
+The script reaches no server unless you share the report. It travels to
+the page in the URL's fragment, and runs in your tab.
 
 ![sketchy.sh, a test installer, running in unpipe: the boot steps, the script's output, and the machine's CPU, memory, network and disk beside it](.github/screenshot.png)
 

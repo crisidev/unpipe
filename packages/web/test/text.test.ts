@@ -77,7 +77,7 @@ test("the script window's bar says what is in the box", () => {
   assert.equal(scriptFacts("#!/usr/bin/env bash\necho hé\n", false).title, "pasted script · 29 bytes · runs with bash");
   assert.equal(scriptFacts("curl -fsSL https://get.docker.com | sh", false).title, "one-liner · downloads get.docker.com as it runs · runs with sh");
   assert.equal(scriptFacts(" curl -sfL https://get.k3s.io | sudo bash -\n", false).title, "one-liner · downloads get.k3s.io as it runs · runs with bash");
-  assert.deepEqual(scriptFacts("echo hi\n", true), { title: "install.sh · 8 bytes · runs with sh", meta: "from the unpipe command · never sent to a server" });
+  assert.deepEqual(scriptFacts("echo hi\n", true), { title: "install.sh · 8 bytes · runs with sh", meta: "from the unpipe command · sent nowhere unless you share" });
   assert.equal(scriptFacts("x".repeat(1234), false).title, "pasted script · 1,234 bytes · runs with sh");
 });
 

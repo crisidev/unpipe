@@ -75,7 +75,7 @@ const byteCount = (text: string): string => `${new TextEncoder().encode(text).le
 
 /** The script window's bar: what is in the box, its size, what will run it; on the right, where it came from. */
 export function scriptFacts(text: string, piped: boolean): { title: string; meta: string } {
-  if (piped) return { title: `install.sh · ${byteCount(text)} · runs with ${shebangShell(text)}`, meta: "from the unpipe command · never sent to a server" };
+  if (piped) return { title: `install.sh · ${byteCount(text)} · runs with ${shebangShell(text)}`, meta: "from the unpipe command · sent nowhere unless you share" };
   if (!text.trim()) return { title: "", meta: "" };
   const one = oneLiner(text);
   if (one) return { title: `one-liner · downloads ${esc(one.host)} as it runs · runs with ${one.shell}`, meta: "" };

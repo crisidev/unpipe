@@ -364,6 +364,7 @@ function showReport(rep: Report, names: { source: string; command: string }) {
   const json = el("button", "btn", "↓ JSON"), share = el("button", "btn primary", "share");
   json.id = "download";
   share.id = "share";
+  share.title = "Uploads the report, with the script in it: anyone with the link can read both.";
   json.addEventListener("click", () => download(rep));
   let link: string | undefined;
   const line = $("shared");
@@ -383,7 +384,7 @@ function showReport(rep: Report, names: { source: string; command: string }) {
       link = r.link;
       const a = el("a", "", link);
       a.href = link;
-      line.replaceChildren("Shared: ", a, document.createElement("br"), el("span", "dim", "Anyone with the link can read it."));
+      line.replaceChildren("Shared: ", a, document.createElement("br"), el("span", "dim", "Anyone with the link can read it, script included."));
       share.textContent = "copy link";
     }
     line.hidden = false;

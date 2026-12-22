@@ -38,7 +38,8 @@ const USAGE: &str = "usage: curl -fsSL URL | unpipe [options] [-- ARGS]
 
 Opens unpipe in your browser with the script, and gives the run your
 connection through a proxy on 127.0.0.1 (one page, this launch only). The
-script never reaches a server: it travels in the URL's fragment.
+script reaches no server (unless you share its report, which holds it): it
+travels in the URL's fragment.
 
 options:
   --arch x86_64|arm64   the machine to run it on (the page's default: x86_64)
