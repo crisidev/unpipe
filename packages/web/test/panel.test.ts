@@ -38,4 +38,7 @@ test("the command keeps the script's arguments", () => {
   assert.equal(cliCommand("curl -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain 'nightly 1'", "arm64").command, "curl -fsSL 'https://sh.rustup.rs' | unpipe --arch arm64 -- -y --default-toolchain 'nightly 1'");
   assert.equal(cliCommand("#!/bin/sh\necho hi\n", "x86_64", ["-y", "a b"]).command, "unpipe install.sh -- -y 'a b'");
   assert.equal(cliCommand("#!/bin/sh\necho hi\n", "x86_64").command, "unpipe install.sh");
+  // Nothing in a command to paste that does not read as what it is.
+  assert.equal(cliCommand("#!/bin/sh\necho hi\n", "x86_64", ["-y", "\x1b[2J"]).command, "unpipe install.sh");
+  assert.equal(cliCommand("#!/bin/sh\necho hi\n", "x86_64", ["a\u202eb"]).command, "unpipe install.sh");
 });

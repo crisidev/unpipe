@@ -742,6 +742,10 @@ function traceProblems(kt: KernelTrace): string[] {
   const trace = kt.trace;
   if (trace.root === undefined || !trace.procs.has(trace.root)) problems.push("the trace recorded nothing");
   if (kt.lost) problems.push(`the kernel dropped ${kt.lost} trace records (its ring was full)`);
+  if (kt.launcherOdd.length)
+    problems.push(
+      `unpipe's own shells around the script (pid ${kt.launcherOdd.join(", ")}) did what they never do once it started (the script may have taken one over): they are shown with the run's programs`,
+    );
   // The kernel runs 32-bit x86 code too (i386 programs, and int 0x80 from
   // x86-64 ones), but does not decode its calls: it only counts them.
   const ia32 = new Map<string, number>(); // program → calls

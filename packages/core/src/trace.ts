@@ -85,10 +85,10 @@ export interface Trace {
   /** The key of the script's shell: the process that exec'd with the run's marker. */
   root?: number;
   /**
-   * The pids of unpipe's launcher: the root's ancestors made while the trace
-   * ran (the shells that give the script its terminal). The trace keeps
-   * nothing of theirs; the kernel's samples still list them, and these say
-   * which they are.
+   * The keys of unpipe's launcher: the root's ancestors made while the
+   * trace ran (the shells that give the script its terminal). The trace
+   * keeps nothing of theirs; the kernel's samples still list them (by key,
+   * SampleProc.key), and these say which they are.
    */
   launcher?: number[];
 }

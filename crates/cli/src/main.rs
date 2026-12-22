@@ -73,8 +73,8 @@ fn parse_from(args: impl IntoIterator<Item = String>) -> Result<Args, String> {
                 if a.script_args.len() > MAX_ARGS || a.script_args.iter().map(|s| s.len() + 1).sum::<usize>() > MAX_ARGS_BYTES {
                     return Err(format!("the script's arguments: at most {MAX_ARGS}, {MAX_ARGS_BYTES} bytes in all"));
                 }
-                if a.script_args.iter().any(|s| s.contains('\0')) {
-                    return Err("the script's arguments cannot hold a NUL".into());
+                if a.script_args.iter().any(|s| s.chars().any(unsafe_char)) {
+                    return Err("the script's arguments cannot hold control or invisible characters".into());
                 }
             }
             "-h" | "--help" => {
@@ -147,6 +147,14 @@ fn fragment(script: &[u8]) -> Result<String, String> {
         return Err(format!("the script compresses to {} KiB, too big for a URL", b64.len() >> 10));
     }
     Ok(b64)
+}
+
+/// What no argument may hold (the page says the same: packages/web/src/script.ts
+/// UNSAFE_ARG): control characters, and invisible and direction-changing ones.
+/// The page puts the arguments in a command to copy into a terminal.
+fn unsafe_char(c: char) -> bool {
+    c.is_control()
+        || matches!(c, '\u{ad}' | '\u{61c}' | '\u{180e}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}' | '\u{fff9}'..='\u{fffb}')
 }
 
 /// The script's arguments in the fragment: base64url of a JSON array.
@@ -284,6 +292,10 @@ mod tests {
         assert_eq!(a.file.as_deref(), Some("install.sh"));
         assert_eq!(a.script_args, ["--arch", "x"]);
         assert!(parse(&["--", "a\0b"]).is_err());
+        assert!(parse(&["--", "\u{1b}[2J"]).is_err());
+        assert!(parse(&["--", "a\u{202e}b"]).is_err());
+        assert!(parse(&["--", "\u{9b}"]).is_err());
+        assert!(parse(&["--", "naïve", "日本"]).is_ok());
         assert!(parse(&["--"].into_iter().chain(std::iter::repeat_n("x", 65)).collect::<Vec<_>>()).is_err());
         assert!(parse(&["-y"]).is_err());
         assert!(parse(&[]).unwrap().script_args.is_empty());

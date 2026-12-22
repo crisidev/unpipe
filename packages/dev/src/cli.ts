@@ -7,6 +7,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import pkg from "../../../package.json" with { type: "json" };
 import { saveRun } from "./record.ts";
+import { TermFilter } from "./termfilter.ts";
 import { buildReport, renderReport } from "../../core/src/report.ts";
 import { ARCHES, type Arch, Keyboard, run } from "./vm.ts";
 
@@ -37,7 +38,8 @@ options:
                       been running for this long (default 2; 0 = watch the
                       whole grace: something set to start later, such as a
                       timer, is then seen if it starts within it)
-  --terminal          run it on a terminal, shown on stderr as it prints, and
+  --terminal          run it on a terminal, shown on stderr as it prints (only
+                      text, colours and cursor moves: other escapes dropped), and
                       type into it from yours once it asks (opens /dev/tty);
                       with keys piped in instead, they are typed a second
                       after it asks (the script then comes from FILE or URL)
@@ -79,7 +81,10 @@ async function terminalOptions(stdinTaken: boolean) {
     const keys = new TextDecoder().decode(await readStdin()).replace(/\n/g, "\r");
     onAsk = () => void setTimeout(() => keyboard.type(keys), 1000);
   }
+  // The script's output is untrusted: only what is safe for this terminal reaches it.
+  const filter = new TermFilter();
   const end = () => {
+    out.write(filter.end());
     if (process.stdin.isTTY) process.stdin.setRawMode(false);
     process.stdin.pause();
   };
@@ -87,7 +92,7 @@ async function terminalOptions(stdinTaken: boolean) {
     terminal: { cols: out.columns ?? 100, rows: out.rows ?? 30 },
     keyboard,
     onAsk,
-    onOutput: (_: string, text: string) => void out.write(text),
+    onOutput: (_: string, text: string) => void out.write(filter.write(text)),
     onExit: end,
   };
 }

@@ -17,11 +17,19 @@ export async function fromFragment(hash: string): Promise<Uint8Array | null> {
 export const MAX_ARGS = 64;
 export const MAX_ARGS_BYTES = 4096;
 
+/**
+ * What no argument may hold (crates/cli says the same): control characters
+ * (C0, DEL, C1), and invisible and direction-changing ones. A link carries
+ * the arguments, and the page puts them in a command to copy and paste
+ * into a terminal: they must read as what they are.
+ */
+export const UNSAFE_ARG = /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]/;
+
 /** The script's arguments, as a list a run can take: undefined when they are not. */
 export function checkArgs(args: unknown): string[] | undefined {
   if (!Array.isArray(args) || !args.every((a) => typeof a === "string")) return undefined;
   if (args.length > MAX_ARGS || args.reduce((n, a) => n + new TextEncoder().encode(a).length + 1, 0) > MAX_ARGS_BYTES) return undefined;
-  return args.some((a) => a.includes("\0")) ? undefined : args;
+  return args.some((a) => UNSAFE_ARG.test(a)) ? undefined : args;
 }
 
 /** `unpipe -- ARGS`: the script's arguments from the fragment, [] when there are none (or they are not a list of words). */

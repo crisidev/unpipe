@@ -129,6 +129,8 @@ const NOTABLE = new Set([
   "swapon", "swapoff", "unshare", "setns",
 ]);
 const SIGNAL_CALLS = new Set(["kill", "tkill", "tgkill", "rt_sigqueueinfo", "rt_tgsigqueueinfo", "pidfd_send_signal"]);
+/** The fifos the terminal's holder waits on (engine.ts releasePath): the launcher writes one. */
+const RELEASE_PREFIX = "/run/unpipe-term/release-";
 /** Calls kept per name: a flood past it is dropped, counted, and makes the run incomplete. */
 export const CALLS_PER_NAME = 10_000;
 /** clone(2) flags that make namespaces. */
@@ -321,30 +323,55 @@ export class KernelTrace {
    * records of a fork can come after the child's.
    */
   #dropLauncher(root: Proc): void {
-    const w = new Set<number>();
+    const chain: Proc[] = [];
     let q = root.parent !== undefined ? this.trace.procs.get(root.parent) : undefined;
-    while (q && q.start !== undefined && !w.has(q.key)) {
-      w.add(q.key);
+    while (q && q.start !== undefined && !chain.includes(q)) {
+      chain.push(q);
       q = q.parent !== undefined ? this.trace.procs.get(q.parent) : undefined;
     }
-    if (!w.size) return;
+    if (!chain.length) return;
+    // Once the root is made, the launcher only waits: then it lets the
+    // terminal's holder go (the fifo) and dies of the signal its job died
+    // of (kill itself, after trace - SIG 2>/dev/null). A launcher that does anything else after (the script, as root,
+    // could take one over) stays in the trace, with all it did, and the
+    // report says so.
+    const t0 = Number(root.start ?? root.execs[0]?.t ?? NaN);
+    const after = (t: string) => !(Number(t) < t0);
+    const own = (p: Proc) =>
+      !p.execs.some((e) => after(e.t)) &&
+      // The fifo, and /dev/null (the re-raise's trap - SIG 2>/dev/null).
+      !this.trace.files.some((f) => f.proc === p.key && after(f.t) && !((f.path.startsWith(RELEASE_PREFIX) || f.path === "/dev/null") && (f.op === "create" || f.op === "write"))) &&
+      // Its own signals: kill(its pid, sig), as the shell's kill $$ makes
+      // it, and tgkill(its pid, …), as raise() does (dash raises SIGINT
+      // when its job dies of one).
+      !this.trace.calls.some((c) => c.proc === p.key && after(c.t) && !((c.name === "kill" || c.name === "tgkill") && Number(c.args[0]) === p.pid)) &&
+      !this.trace.connects.some((c) => c.proc === p.key && after(c.t));
+    const odd = chain.filter((p) => !own(p));
+    if (odd.length) {
+      this.launcherOdd = odd.map((p) => p.pid);
+      return;
+    }
+    const w = new Set(chain.map((p) => p.key));
+    // Threads and forks of theirs that never ran a program (a subshell) go
+    // too; one that ran a program is not the launcher's doing: it stays.
+    for (const p of this.trace.procs.values()) if (p.key !== root.key && p.parent !== undefined && w.has(p.parent) && !p.execs.length) w.add(p.key);
     root.parent = q?.key;
+    this.trace.launcher = [...w];
     for (const key of w) {
       const p = this.trace.procs.get(key)!;
-      (this.trace.launcher ??= []).push(p.pid);
       this.trace.procs.delete(key);
       const keys = this.trace.pids.get(p.pid)?.filter((k) => k !== key) ?? [];
       if (keys.length) this.trace.pids.set(p.pid, keys);
       else this.trace.pids.delete(p.pid);
       this.#pending.delete(key);
     }
-    // Threads and forks of theirs that never ran a program (a subshell) go too.
-    for (const p of [...this.trace.procs.values()])
-      if (p.key !== root.key && p.parent !== undefined && w.has(p.parent)) w.add(p.key), this.trace.procs.delete(p.key);
     this.trace.files = this.trace.files.filter((f) => !w.has(f.proc));
     this.trace.calls = this.trace.calls.filter((c) => !w.has(c.proc));
     this.trace.connects = this.trace.connects.filter((c) => !w.has(c.proc));
   }
+
+  /** The pids of launcher processes that did what the launcher never does (#dropLauncher): kept in the trace. */
+  launcherOdd: number[] = [];
 
   /** Whether p is the root or comes from it. */
   #under(p: Proc): boolean {

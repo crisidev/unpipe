@@ -2,6 +2,7 @@
 // from the terminal through the unpipe command (crates/cli), whose proxy
 // gives the run the user's own connection. Text only into the DOM.
 import type { Arch } from "../../core/src/engine.ts";
+import { checkArgs } from "./script.ts";
 import { shellQuote, shellWords } from "./text.ts";
 
 /**
@@ -14,7 +15,11 @@ export function cliCommand(text: string, arch: Arch, args: string[] = []): { com
   const flag = arch === "arm64" ? " --arch arm64" : "";
   const one = text.trim();
   const m = one.includes("\n") ? null : /^(?:curl|wget)\b[^|;&`$]*?(https?:\/\/[^\s'"|;&`$]+)[^|;&`$]*\|\s*(?:sudo\s+(?:-\S+\s+)*)?(?:ba|z|da)?sh\b(.*)$/.exec(one);
-  const tail = (words: string[]) => (words.length ? ` -- ${words.map(shellQuote).join(" ")}` : "");
+  // Only arguments that read as what they are go in a command to paste (checkArgs).
+  const tail = (words: string[]) => {
+    const ok = checkArgs(words) ?? [];
+    return ok.length ? ` -- ${ok.map(shellQuote).join(" ")}` : "";
+  };
   if (m) {
     const given = /^\s+-s\s+--\s+(.+)$/.exec(m[2] ?? "");
     const words = given ? shellWords(given[1]) : [];

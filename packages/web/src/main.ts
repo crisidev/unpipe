@@ -81,7 +81,7 @@ const cpusNow = () => Number(picked("cpus"));
 const argsNow = (): string[] | { error: string } => {
   const words = shellWords($<HTMLInputElement>("args").value);
   if ("error" in words) return words;
-  return checkArgs(words) ?? { error: `at most ${MAX_ARGS} arguments, ${MAX_ARGS_BYTES} bytes in all, no NUL` };
+  return checkArgs(words) ?? { error: `at most ${MAX_ARGS} arguments, ${MAX_ARGS_BYTES} bytes in all, no control or invisible characters` };
 };
 /** A number field's value, within its own bounds. */
 const number = (id: string) => {
