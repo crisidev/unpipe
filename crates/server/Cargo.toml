@@ -9,6 +9,7 @@ publish = false
 [dependencies]
 axum = { version = "0.8", features = ["ws"] }
 bytes = "1"
+flate2 = "1"
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 hex = "0.4"
 libc = "0.2"

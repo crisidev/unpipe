@@ -218,6 +218,48 @@ async fn shares_reports_and_names() {
     assert_eq!((status, page.as_str()), (200, "<!DOCTYPE html>page"));
 }
 
+#[tokio::test]
+async fn shares_gzipped_reports_as_sent() {
+    use std::io::{Read, Write};
+    let (addr, _) = server(1 << 20).await;
+    let doc = format!(
+        r#"{{"report":{{"unpipe":"0.0.0","schema":2,"script":{{"sha256":"{}"}},"environment":{{}},"run":{{}},"processes":[],"files":{{}},"network":{{}},"findings":[],"output":{{}}}}}}"#,
+        "cd".repeat(32)
+    );
+    let mut e = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+    e.write_all(doc.as_bytes()).unwrap();
+    let gz = e.finish().unwrap();
+    let send = |encoding: &str, body: &[u8]| {
+        let mut req = format!("POST /api/reports HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Encoding: {encoding}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len()).into_bytes();
+        req.extend_from_slice(body);
+        req
+    };
+    let mut s = TcpStream::connect(addr).await.unwrap();
+    s.write_all(&send("gzip", &gz)).await.unwrap();
+    let mut out = String::new();
+    s.read_to_string(&mut out).await.unwrap();
+    assert!(out.starts_with("HTTP/1.1 201"), "{out}");
+    let id = out.split('"').nth(3).unwrap().to_string();
+    let want = { use sha2::Digest; hex::encode(sha2::Sha256::digest(doc.as_bytes())) };
+    assert_eq!(id, want, "the id is the report's, gzipped or not");
+    // Served as it was sent, gzipped, for the browser to unzip.
+    let mut s = TcpStream::connect(addr).await.unwrap();
+    s.write_all(format!("GET /api/reports/{id} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n").as_bytes()).await.unwrap();
+    let mut res = Vec::new();
+    s.read_to_end(&mut res).await.unwrap();
+    let at = res.windows(4).position(|w| w == b"\r\n\r\n").unwrap();
+    let headers = String::from_utf8_lossy(&res[..at]).to_ascii_lowercase();
+    assert!(headers.starts_with("http/1.1 200") && headers.contains("content-encoding: gzip"), "{headers}");
+    let mut got = String::new();
+    flate2::read::GzDecoder::new(&res[at + 4..]).read_to_string(&mut got).unwrap();
+    assert_eq!(got, doc);
+    let mut s = TcpStream::connect(addr).await.unwrap();
+    s.write_all(&send("br", &gz)).await.unwrap();
+    let mut out = String::new();
+    s.read_to_string(&mut out).await.unwrap();
+    assert!(out.starts_with("HTTP/1.1 415"), "{out}");
+}
+
 async fn head(addr: SocketAddr, path: &str, extra: &str) -> String {
     let mut s = TcpStream::connect(addr).await.unwrap();
     s.write_all(format!("GET {path} HTTP/1.1\r\nHost: x\r\n{extra}Connection: close\r\n\r\n").as_bytes()).await.unwrap();

@@ -403,9 +403,16 @@ function download(rep: Report) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
+/** The largest share the server takes, as sent (crates/server/src/reports.rs MAX_SHARE). */
+const MAX_SHARE = 4 << 20;
+
 async function upload(rep: Report): Promise<{ link: string } | { error: string }> {
   try {
-    const r = await fetch("/api/reports", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ report: rep }) });
+    // Gzipped: a report is mostly paths and names, and shrinks about tenfold.
+    const json = new Blob([JSON.stringify({ report: rep })]);
+    const body = await new Response(json.stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
+    if (body.byteLength > MAX_SHARE) return { error: `the report is ${(body.byteLength / 2 ** 20).toFixed(1)} MiB gzipped, over the ${MAX_SHARE / 2 ** 20} MiB a share can be` };
+    const r = await fetch("/api/reports", { method: "POST", headers: { "Content-Type": "application/json", "Content-Encoding": "gzip" }, body });
     if (!r.ok) return { error: `${r.status} ${(await r.text()).slice(0, 200)}` };
     const { id } = (await r.json()) as { id: string };
     return { link: new URL(`/r/${encodeURIComponent(id)}`, location.href).href };

@@ -24,8 +24,13 @@ use tokio::sync::Semaphore;
 use tower::ServiceExt;
 use tower_http::services::ServeFile;
 
-/// The largest share (a report of get.docker.com is 1.3 MB).
+/// The largest share as sent: the page gzips a report (a report of
+/// get.docker.com is 1.3 MB, of a rustup install many times that, and
+/// either shrinks about tenfold).
 pub const MAX_SHARE: usize = 4 << 20;
+/// The largest report once unzipped: past it, a share is refused (a small
+/// gzip can unzip to gigabytes). Checked as it unzips, never held whole.
+pub const MAX_REPORT: u64 = 64 << 20;
 /// The report schema the page writes (src/report.ts).
 const SCHEMA: u64 = 2;
 /// Shares one address may upload in an hour, and their bytes.
@@ -134,15 +139,42 @@ struct Script {
     sha256: String,
 }
 
-fn check(body: &[u8]) -> Result<(), &'static str> {
-    let share: Share = serde_json::from_slice(body).map_err(|_| "not an unpipe report")?;
+/// Reads the report through, hashing it and counting it against MAX_REPORT.
+struct Counted<R> {
+    inner: R,
+    hash: Sha256,
+    read: u64,
+}
+
+impl<R: std::io::Read> std::io::Read for Counted<R> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let n = self.inner.read(buf)?;
+        self.read += n as u64;
+        if self.read > MAX_REPORT {
+            return Err(std::io::Error::other("over MAX_REPORT"));
+        }
+        self.hash.update(&buf[..n]);
+        Ok(n)
+    }
+}
+
+/// Checks a share's shape, gzipped (as the page sends it) or not, and
+/// gives its id: the sha256 of the report's JSON, however it came.
+fn check(body: &[u8], gzipped: bool) -> Result<String, (StatusCode, &'static str)> {
+    let inner: Box<dyn std::io::Read + '_> = if gzipped { Box::new(flate2::read::GzDecoder::new(body)) } else { Box::new(body) };
+    let mut counted = Counted { inner, hash: Sha256::new(), read: 0 };
+    let share: Share = match serde_json::from_reader(std::io::BufReader::new(&mut counted)) {
+        Ok(s) => s,
+        Err(_) if counted.read > MAX_REPORT => return Err((StatusCode::PAYLOAD_TOO_LARGE, "too large once unzipped")),
+        Err(_) => return Err((StatusCode::BAD_REQUEST, "not an unpipe report")),
+    };
     if share.report.schema != SCHEMA {
-        return Err("not a schema 2 report");
+        return Err((StatusCode::BAD_REQUEST, "not a schema 2 report"));
     }
     if !valid_id(&share.report.script.sha256) {
-        return Err("bad script sha256");
+        return Err((StatusCode::BAD_REQUEST, "bad script sha256"));
     }
-    Ok(())
+    Ok(hex::encode(counted.hash.finalize()))
 }
 
 /// Whether an upload comes from the page itself. Its content type is
@@ -188,8 +220,9 @@ impl Reports {
         Reports { dir, recent: Mutex::new(HashMap::new()), day: Mutex::new((Instant::now(), 0)), uploads: Arc::new(Semaphore::new(UPLOADS)), reading: Arc::default() }
     }
 
-    fn path(&self, id: &str) -> PathBuf {
-        self.dir.join(&id[..2]).join(format!("{id}.json"))
+    /// Where a share is kept: as sent, so .json or (gzipped) .json.gz.
+    fn path(&self, id: &str, gzipped: bool) -> PathBuf {
+        self.dir.join(&id[..2]).join(format!("{id}.json{}", if gzipped { ".gz" } else { "" }))
     }
 
     /// Counts a share against its address before its body is read, so one
@@ -270,12 +303,20 @@ impl Reports {
         }
         self.weigh(ip, got.len(), got.len());
         let body = got;
-        if let Err(why) = check(&body) {
-            return (StatusCode::BAD_REQUEST, why).into_response();
-        }
-        let id = hex::encode(Sha256::digest(&body));
-        let path = self.path(&id);
-        if tokio::fs::metadata(&path).await.is_err() {
+        let gzipped = match headers.get(header::CONTENT_ENCODING).map(|v| v.as_bytes()) {
+            None => false,
+            Some(b"gzip") => true,
+            Some(_) => return (StatusCode::UNSUPPORTED_MEDIA_TYPE, "gzip or nothing").into_response(),
+        };
+        // Unzipping and reading up to 64 MiB is CPU work: off the async threads.
+        let (checked, body) = tokio::task::spawn_blocking(move || (check(&body, gzipped), body)).await.expect("the check does not panic");
+        let id = match checked {
+            Ok(id) => id,
+            Err(e) => return e.into_response(),
+        };
+        let path = self.path(&id, gzipped);
+        let known = tokio::fs::metadata(self.path(&id, false)).await.is_ok() || tokio::fs::metadata(self.path(&id, true)).await.is_ok();
+        if !known {
             let tmp = path.with_extension(format!("tmp{}-{}", std::process::id(), TMP.fetch_add(1, Ordering::Relaxed)));
             let ok = async {
                 tokio::fs::create_dir_all(path.parent().unwrap()).await?;
@@ -288,7 +329,7 @@ impl Reports {
                 let _ = tokio::fs::remove_file(&tmp).await;
                 return (StatusCode::INTERNAL_SERVER_ERROR, "could not store it").into_response();
             }
-            tracing::info!(id, size = body.len(), "shared");
+            tracing::info!(id, size = body.len(), gzipped, "shared");
         }
         (StatusCode::CREATED, [(header::CONTENT_TYPE, "application/json")], format!("{{\"id\":\"{id}\"}}")).into_response()
     }
@@ -299,16 +340,28 @@ impl Reports {
         if !valid_id(id) {
             return StatusCode::NOT_FOUND.into_response();
         }
-        let path = self.path(id);
-        if !tokio::fs::metadata(&path).await.is_ok_and(|m| m.is_file()) {
-            return StatusCode::NOT_FOUND.into_response();
+        // Kept as it was sent: plain, or gzipped, which goes out as it is
+        // (every browser unzips it; curl wants --compressed).
+        let mut found = None;
+        for gzipped in [false, true] {
+            let path = self.path(id, gzipped);
+            if tokio::fs::metadata(&path).await.is_ok_and(|m| m.is_file()) {
+                found = Some((path, gzipped));
+                break;
+            }
         }
+        let Some((path, gzipped)) = found else {
+            return StatusCode::NOT_FOUND.into_response();
+        };
         let Ok(res) = ServeFile::new(path).oneshot(req).await;
         let mut res = res.map(Body::new);
         if res.status().is_success() {
             let h = res.headers_mut();
             h.insert(header::CONTENT_TYPE, HeaderValue::from_static("application/json"));
             h.insert(header::CACHE_CONTROL, HeaderValue::from_static("public, max-age=31536000, immutable"));
+            if gzipped {
+                h.insert(header::CONTENT_ENCODING, HeaderValue::from_static("gzip"));
+            }
         }
         res
     }
@@ -319,8 +372,34 @@ mod tests {
     use super::*;
     use serde_json::{Value, json};
 
-    fn check(v: &Value) -> Result<(), &'static str> {
-        super::check(&serde_json::to_vec(v).unwrap())
+    fn check(v: &Value) -> Result<String, (StatusCode, &'static str)> {
+        super::check(&serde_json::to_vec(v).unwrap(), false)
+    }
+
+    fn gzip(b: &[u8]) -> Vec<u8> {
+        use std::io::Write;
+        let mut e = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+        e.write_all(b).unwrap();
+        e.finish().unwrap()
+    }
+
+    #[test]
+    fn gzipped_shares_have_the_same_id_and_a_limit_once_unzipped() {
+        let doc = serde_json::to_vec(&json!({"report": report()})).unwrap();
+        let plain = super::check(&doc, false).unwrap();
+        assert_eq!(plain, hex::encode(Sha256::digest(&doc)), "the id is the report's sha256, as before");
+        assert_eq!(super::check(&gzip(&doc), true).unwrap(), plain);
+        assert_eq!(super::check(&doc, true).unwrap_err().0, StatusCode::BAD_REQUEST, "not gzip");
+        // A small gzip that unzips past MAX_REPORT: refused as it unzips.
+        let mut r = report();
+        r["findings"] = Value::Array(vec![]);
+        let mut big = serde_json::to_vec(&json!({"report": r})).unwrap();
+        big.truncate(big.len() - 2);
+        big.extend(std::iter::repeat_n(b' ', MAX_REPORT as usize));
+        big.extend(b"}}");
+        let bomb = gzip(&big);
+        assert!(bomb.len() < MAX_SHARE);
+        assert_eq!(super::check(&bomb, true).unwrap_err().0, StatusCode::PAYLOAD_TOO_LARGE);
     }
 
     fn report() -> Value {
@@ -349,7 +428,7 @@ mod tests {
         let mut r = report();
         r["findings"] = Value::Array(vec![json!({"a": [1, {"b": null}]}); 100_000]);
         assert!(check(&json!({"report": r})).is_ok());
-        assert!(super::check(b"{\"report\":{}} trailing").is_err());
+        assert!(super::check(b"{\"report\":{}} trailing", false).is_err());
     }
 
     #[test]
