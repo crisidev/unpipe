@@ -38,7 +38,7 @@
       <p>Each <a href="https://github.com/crisidev/unpipe/releases">GitHub release</a> has one file per system, and a <code>SHA256SUMS</code> file to check it against:</p>
       <ul>
         <li><code>unpipe-VERSION-linux-x86_64</code> and <code>unpipe-VERSION-linux-arm64</code>, static</li>
-        <li><code>unpipe-VERSION-macos-x86_64</code> and <code>unpipe-VERSION-macos-arm64</code></li>
+        <li><code>unpipe-VERSION-macos-arm64</code>, for Apple silicon (on an Intel Mac, install it with cargo)</li>
       </ul>
 <pre class="code"><span class="p">$</span> sha256sum -c --ignore-missing SHA256SUMS
 <span class="p">$</span> install -m 755 unpipe-*-linux-x86_64 ~/.local/bin/unpipe</pre>

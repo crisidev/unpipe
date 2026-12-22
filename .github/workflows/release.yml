@@ -1,8 +1,8 @@
 name: release
 
 # vX.Y.Z tags (tag main only after its ci run is green): build with Nix, on
-# native runners, the CLI for Linux (static) and macOS, each on x86_64 and arm64,
-# and the server's image for amd64 and arm64; push the images to Docker Hub
+# native runners, the CLI for Linux (static, x86_64 and arm64) and macOS
+# (arm64: nixpkgs no longer builds for Intel Macs), and the server's image for amd64 and arm64; push the images to Docker Hub
 # as crisidev/unpipe:X.Y.Z-amd64 and -arm64, join them as :X.Y.Z and
 # :latest, and create the GitHub release with the binaries, SHA256SUMS and
 # the image pinned by digest. Needs the DOCKERHUB_USERNAME and
@@ -40,6 +40,8 @@ jobs:
   cli:
     needs: version
     strategy:
+      # One system failing says so without cancelling the others.
+      fail-fast: false
       matrix:
         include:
           - runner: ubuntu-24.04
@@ -48,8 +50,6 @@ jobs:
             target: linux-arm64
           - runner: macos-15
             target: macos-arm64
-          - runner: macos-15-intel
-            target: macos-x86_64
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

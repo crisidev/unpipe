@@ -61,8 +61,8 @@ unpipe --site https://your.host install.sh      # your own server
 ```
 
 Install it with Cargo, or take a binary from a
-[release](https://github.com/crisidev/unpipe/releases) (Linux and macOS,
-x86_64 and arm64), or run it with Nix:
+[release](https://github.com/crisidev/unpipe/releases) (Linux on x86_64 and
+arm64, macOS on Apple silicon; on an Intel Mac, use Cargo), or run it with Nix:
 
 ```sh
 cargo install unpipe
