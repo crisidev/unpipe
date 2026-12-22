@@ -284,8 +284,13 @@
             pname = "unpipe-rs-tests";
             nativeBuildInputs = [ pkgs.cargo-nextest ];
             doCheck = true;
+            # The server's tests listen on 127.0.0.1, which the macOS sandbox
+            # refuses unless asked.
+            __darwinAllowLocalNetworking = true;
+            # naersk keeps a test command's stdout (where nextest reports each
+            # test) out of the log: to stderr, so a failure says which test.
             cargoTestCommands = _: [
-              "cargo nextest run --workspace --all-features --cargo-profile release --no-fail-fast --no-tests=pass"
+              "cargo nextest run --workspace --all-features --cargo-profile release --no-fail-fast --no-tests=pass >&2"
             ];
           };
           # naersk passes -D warnings already.
