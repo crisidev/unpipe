@@ -161,27 +161,35 @@ export type Listing = Map<string, Entry>;
  * per entry: overlayfs marks the new directory trusted.overlay.opaque=y and
  * hides everything the image had under it. The images have no getfattr, so
  * perl asks the kernel (lgetxattr, by its number on each architecture).
- * Records: "PATH\0" (relative) per opaque directory, then "OK\0" if every
- * directory could be checked.
+ * Records: "D\tPATH\0" (relative) per opaque directory, then "E\0" last,
+ * only if find finished and every directory could be checked. find's status
+ * comes down the pipe as a last name, "X<status>" (a path from find starts
+ * with "./").
  */
 export const opaqueScript = (upper: string) => `cd ${upper} || exit 1
 case "$(uname -m)" in x86_64) nr=192 ;; aarch64) nr=9 ;; *) exit 1 ;; esac
-find . -xdev -mindepth 1 -type d -print0 | perl -0ne '
-  BEGIN { $nr = shift @ARGV; $name = "trusted.overlay.opaque"; $bad = 0 }
-  chomp; my $v = "\\0" x 8;
+{ find . -xdev -mindepth 1 -type d -print0; printf 'X%s\\0' "$?"; } | perl -0ne '
+  BEGIN { $nr = shift @ARGV; $name = "trusted.overlay.opaque"; $bad = 1 }
+  chomp;
+  if (/^X(\\d+)$/) { $bad = $1 != 0 || $bad > 1; next }
+  next unless /^\\.\\//;
+  my $v = "\\0" x 8;
   my $n = syscall($nr, $_, $name, $v, 8);
-  if ($n > 0) { print substr($_, 2), "\\0" if substr($v, 0, 1) eq "y" }
-  elsif ($! != 61) { $bad = 1 }
-  END { print "OK\\0" unless $bad }' "$nr"`;
+  if ($n > 0) { print "D\t", substr($_, 2), "\\0" if substr($v, 0, 1) eq "y" }
+  elsif ($! != 61) { $bad = 2 }
+  END { print "E\\0" unless $bad }' "$nr"`;
 
 /** Mark the listing's opaque directories (opaqueScript's output); false if the check did not finish. */
 export function markOpaque(listing: Listing, out: string): boolean {
   const recs = out.split("\0");
-  for (const rel of recs) {
-    const e = listing.get(`/${rel}`);
-    if (rel && rel !== "OK" && e?.upper && e.type === "d") e.opaque = true;
+  // The end record, and only as the last: what follows the final NUL is empty.
+  const finished = recs.length >= 2 && recs[recs.length - 2] === "E" && recs[recs.length - 1] === "";
+  for (const rec of recs) {
+    if (!rec.startsWith("D\t")) continue;
+    const e = listing.get(`/${rec.slice(2)}`);
+    if (e?.upper && e.type === "d") e.opaque = true;
   }
-  return recs.includes("OK");
+  return finished;
 }
 
 /** Guest shell: what the image has under each NUL-terminated guest directory on stdin, as "LOWER\tTYPE\tPATH\0". */

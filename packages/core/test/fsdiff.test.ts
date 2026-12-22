@@ -63,9 +63,9 @@ test("a directory of the image deleted whole and made again: what it had is dele
   const entry = (path: string, type: string): [string, Entry] => [path, { path, type, mode: "755", size: 0, mtime: "1.0", uid: 0, upper: true, src: `/data/u${path}`, trusted: true }];
   // The base already hid /var/old; the run made /etc/logrotate.d opaque, and wrote a new apt there.
   const before = new Map([entry("/var/old", "d"), entry("/etc/logrotate.d/gone", "c")]);
-  assert.equal(markOpaque(before, "var/old\0OK\0"), true);
+  assert.equal(markOpaque(before, "D\tvar/old\0E\0"), true);
   const after = new Map([entry("/var/old", "d"), entry("/etc", "d"), entry("/etc/logrotate.d", "d"), entry("/etc/logrotate.d/apt", "f")]);
-  assert.equal(markOpaque(after, "var/old\0etc/logrotate.d\0etc/nope\0OK\0"), true);
+  assert.equal(markOpaque(after, "D\tvar/old\0D\tetc/logrotate.d\0D\tetc/nope\0E\0"), true);
   assert.equal(after.get("/etc")?.opaque, undefined);
   assert.deepEqual(newlyOpaque(before, after), ["/etc/logrotate.d"]);
   const L = "/run/kw-lower/kw/layer", D = "/run/kw-lower/kw/distro";
@@ -82,5 +82,8 @@ test("a directory of the image deleted whole and made again: what it had is dele
   ].join("\0");
   assert.deepEqual(hiddenDeletions(before, after, under).sort(), ["/etc/logrotate.d/dpkg", "/etc/logrotate.d/sub", "/etc/logrotate.d/sub/x\ty"]);
   // A check that did not finish says so.
-  assert.equal(markOpaque(new Map(), "etc\0"), false);
+  assert.equal(markOpaque(new Map(), "D\tetc\0"), false);
+  // A directory named like the end record is a directory, and the end is only the end when last.
+  assert.equal(markOpaque(new Map(), "D\tE\0"), false);
+  assert.equal(markOpaque(new Map(), "E\0D\tetc\0"), false);
 });

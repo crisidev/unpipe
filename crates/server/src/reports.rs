@@ -33,8 +33,9 @@ const PER_HOUR_BYTES: usize = 32 << 20;
 /// The bytes all addresses together may upload in a day.
 const PER_DAY_BYTES: u64 = 2 << 30;
 /// Uploads read at once: what a share holds in memory is its body, so this
-/// bounds them all (checking one costs no more).
-const UPLOADS: usize = 4;
+/// bounds them all (checking one costs no more). One per address, so a slow
+/// sender holds one slot, not all of them.
+const UPLOADS: usize = 16;
 /// How long a body may take to arrive: a slow one holds an upload slot.
 const READ_TIMEOUT: Duration = Duration::from_secs(60);
 /// The share of the volume past which new shares are refused, so a full
@@ -48,6 +49,17 @@ pub struct Reports {
     /// Bytes shared since the day's start.
     day: Mutex<(Instant, u64)>,
     uploads: Arc<Semaphore>,
+    /// Addresses with an upload being read.
+    reading: Arc<Mutex<std::collections::HashSet<IpAddr>>>,
+}
+
+/// An address's upload slot: released when its upload ends, however it ends.
+struct Reading(Arc<Mutex<std::collections::HashSet<IpAddr>>>, IpAddr);
+
+impl Drop for Reading {
+    fn drop(&mut self) {
+        self.0.lock().unwrap().remove(&self.1);
+    }
 }
 
 pub fn valid_id(id: &str) -> bool {
@@ -172,7 +184,7 @@ static TMP: AtomicU64 = AtomicU64::new(0);
 
 impl Reports {
     pub fn new(dir: PathBuf) -> Reports {
-        Reports { dir, recent: Mutex::new(HashMap::new()), day: Mutex::new((Instant::now(), 0)), uploads: Arc::new(Semaphore::new(UPLOADS)) }
+        Reports { dir, recent: Mutex::new(HashMap::new()), day: Mutex::new((Instant::now(), 0)), uploads: Arc::new(Semaphore::new(UPLOADS)), reading: Arc::default() }
     }
 
     fn path(&self, id: &str) -> PathBuf {
@@ -219,19 +231,31 @@ impl Reports {
         if length.is_some_and(|n| n > MAX_SHARE) {
             return (StatusCode::PAYLOAD_TOO_LARGE, "too large").into_response();
         }
-        if !self.charge(ip) {
-            return (StatusCode::TOO_MANY_REQUESTS, "too many shares, try again later").into_response();
+        // A slot first, then room: a share refused for either costs no quota.
+        if !self.reading.lock().unwrap().insert(ip) {
+            return (StatusCode::TOO_MANY_REQUESTS, "one share at a time").into_response();
         }
+        let _mine = Reading(self.reading.clone(), ip);
         let Ok(_slot) = self.uploads.clone().try_acquire_owned() else {
             return (StatusCode::SERVICE_UNAVAILABLE, "busy, try again in a moment").into_response();
         };
         if !self.day_left() || used(&self.dir).is_some_and(|u| u >= FULL) {
             return (StatusCode::INSUFFICIENT_STORAGE, "no room for more shares today").into_response();
         }
+        if !self.charge(ip) {
+            return (StatusCode::TOO_MANY_REQUESTS, "too many shares, try again later").into_response();
+        }
         let body = match tokio::time::timeout(READ_TIMEOUT, axum::body::to_bytes(body, MAX_SHARE)).await {
             Ok(Ok(b)) => b,
-            Ok(Err(_)) => return (StatusCode::PAYLOAD_TOO_LARGE, "too large").into_response(),
-            Err(_) => return (StatusCode::REQUEST_TIMEOUT, "too slow").into_response(),
+            // What was read is not known: counted as the most it could be.
+            Ok(Err(_)) => {
+                self.weigh(ip, MAX_SHARE);
+                return (StatusCode::PAYLOAD_TOO_LARGE, "too large").into_response();
+            }
+            Err(_) => {
+                self.weigh(ip, MAX_SHARE);
+                return (StatusCode::REQUEST_TIMEOUT, "too slow").into_response();
+            }
         };
         self.weigh(ip, body.len());
         if let Err(why) = check(&body) {
@@ -335,6 +359,23 @@ mod tests {
         assert_eq!(h(&[json, ("host", "unpipe.example"), ("origin", "https://evil.example")]), Err(403));
         assert_eq!(h(&[json, ("host", "unpipe.example"), ("origin", "null")]), Err(403));
         assert_eq!(h(&[json, ("origin", "https://unpipe.example")]), Err(403));
+    }
+
+    #[tokio::test]
+    async fn one_upload_per_address_and_refusals_cost_nothing() {
+        let r = Reports::new(std::env::temp_dir().join(format!("unpipe-one-{}", std::process::id())));
+        let ip: IpAddr = "192.0.2.9".parse().unwrap();
+        let mut h = HeaderMap::new();
+        h.insert(header::CONTENT_TYPE, HeaderValue::from_static("application/json"));
+        // An upload of this address still being read: a second one is refused, and not charged.
+        r.reading.lock().unwrap().insert(ip);
+        assert_eq!(r.upload(ip, &h, Body::from("{}")).await.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert!(r.recent.lock().unwrap().get(&ip).is_none());
+        r.reading.lock().unwrap().remove(&ip);
+        // Its own slot is let go however the upload ends.
+        assert_eq!(r.upload(ip, &h, Body::from("{}")).await.status(), StatusCode::BAD_REQUEST);
+        assert!(r.reading.lock().unwrap().is_empty());
+        assert_eq!(r.uploads.available_permits(), UPLOADS);
     }
 
     #[test]
