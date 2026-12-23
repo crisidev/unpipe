@@ -183,6 +183,21 @@ describe("on made-up runs", () => {
     assert.deepEqual(texts(f, "access.sudoers"), ["/etc/sudoers.d/evil"]);
     assert.deepEqual(texts(f, "system.config"), ["/etc/motd"]);
   });
+  test("network.dns: a DNS server of the script's own, and not also a bare address", () => {
+    const to = (o: object) => ({ transport: "udp", host: "8.8.8.8", port: 53, verdict: "allowed", ...o });
+    const lookups = [...Array(7).keys()].map((i) => ({ name: `d${i}.c2.example`, addresses: [], server: "8.8.8.8", type: "TXT" }));
+    const f = run({
+      extra: {
+        lookups: [{ name: "github.com", addresses: ["140.82.121.3"] }, ...lookups],
+        connections: [to({}), to({}), to({ host: "9.9.9.9", port: 853, transport: "tcp" }), to({ host: "10.0.0.1", verdict: "refused", reason: "private address" }), to({ host: "1.2.3.4", port: 123 })],
+      } as Partial<RunResult>,
+    });
+    assert.deepEqual(texts(f, "network.dns"), [
+      `8.8.8.8:53/udp asked for ${[0, 1, 2, 3, 4].map((i) => `d${i}.c2.example (TXT)`).join(", ")} and 2 more`,
+      "9.9.9.9:853/tcp",
+    ]);
+    assert.deepEqual(texts(f, "network.raw-ip"), ["10.0.0.1:53/udp", "1.2.3.4:123/udp"]);
+  });
   test("loader.preload", () => {
     assert.deepEqual(texts(run({ modified: ["/etc/ld.so.preload"] }), "loader.preload"), ["/etc/ld.so.preload"]);
   });
@@ -239,4 +254,31 @@ describe("on made-up runs", () => {
   test("process.leftover only when the recording is whole", () => {
     assert.equal(finding(run({ extra: { integrity: { complete: false, problems: ["lost records"] } } }), "process.leftover"), undefined);
   });
+});
+
+test("IPv6 addresses the script tried are in the report, with who tried them", () => {
+  const { run: recorded, meta } = loadRun(readFileSync(new URL("busy.x86_64.run.gz", dir)));
+  const p = [...recorded.trace.procs.values()].find((x) => x.execs.length)!;
+  const to = (host: string, port: number, result: string, transport?: "tcp" | "udp") => ({ proc: p.key, t: p.execs[0].t, family: "AF_INET6", host, port, result, transport });
+  const connects = [
+    to("2606:4700:4700::1111", 443, "-101", "tcp"),
+    to("2001:4860:4860::8888", 53, "-101", "udp"),
+    to("fd00::1", 80, "-101", "tcp"),
+    to("fd00::2", 80, "0", "tcp"), // answered: the script's own
+    to("::1", 631, "-99", "tcp"),
+    to("ff02::fb", 5353, "-101", "udp"),
+    to("2606:4700::1", 0, "-101", "udp"), // no port: nothing to reach
+  ];
+  const rep = buildReport({ ...recorded, connections: [], trace: { ...recorded.trace, connects } }, meta);
+  assert.deepEqual(
+    rep.network.connections.map((c) => [c.transport, c.host, c.port, c.verdict, c.reason, c.pid]),
+    [
+      ["tcp", "2606:4700:4700::1111", 443, "refused", "no IPv6", p.pid],
+      ["udp", "2001:4860:4860::8888", 53, "refused", "no IPv6", p.pid],
+      ["tcp", "fd00::1", 80, "refused", "private address", p.pid],
+    ],
+  );
+  assert.deepEqual(texts(rep.findings, "network.raw-ip"), ["[2606:4700:4700::1111]:443/tcp", "[fd00::1]:80/tcp"]);
+  assert.deepEqual(texts(rep.findings, "network.dns"), ["[2001:4860:4860::8888]:53/udp"]);
+  assert.match(renderReport(rep), /\[2606:4700:4700::1111\]:443/);
 });

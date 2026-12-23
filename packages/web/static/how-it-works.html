@@ -97,7 +97,7 @@
     <div>
       <p>The report starts with findings: about fifty fixed rules over what was recorded. Each says what the script did and why it matters, and shows the evidence. There are three levels:</p>
       <ul>
-        <li><span class="warn">warn</span>: read this before you run the script for real. A private key read, a cron job, a change to shell startup files, SSH keys or sudo rules, a new setuid file, a connection to a bare IP address, processes left running.</li>
+        <li><span class="warn">warn</span>: read this before you run the script for real. A private key read, a cron job, a change to shell startup files, SSH keys or sudo rules, a new setuid file, a connection to a bare IP address or to a DNS server of its own, processes left running.</li>
         <li><span class="notice">notice</span>: common in installers, worth knowing. Commands run as root, a new package source, deleted logs, data decoded at run time.</li>
         <li><span class="info">info</span>: context. Packages installed, files downloaded, programs added to the PATH.</li>
       </ul>
@@ -114,7 +114,8 @@
         <li>Through the site's proxy, if the server has it turned on. Its traffic leaves from the server's connection, or from the VPN it is set up with.</li>
         <li>Not at all. Connections are still recorded, and refused.</li>
       </ul>
-      <p>In every case only TCP over IPv4 works, carried over a WebSocket. Private and local addresses (your LAN, loopback, cloud metadata, tailnets) are refused, and so is outgoing mail on port 25. A refused attempt is a finding.</p>
+      <p>TCP and UDP over IPv4 work, carried over a WebSocket. The site's proxy carries UDP only if its owner turned that on, and a command older than 0.2.2 carries none. Private and local addresses (your LAN, loopback, cloud metadata, tailnets) are refused, and so is outgoing mail on port 25. A refused attempt is a finding.</p>
+      <p>There is no IPv6. A connection to an IPv6 address fails, and the report lists it as refused with the program that tried. When a script asks a DNS server of its own over UDP, the report lists the names it asked for.</p>
       <p>Through the command, the script still reaches whatever your connection reaches at a public address: a service that lets in your address alone, your router's own page at your public address, a company network on public addresses over your VPN. If that matters where you are, run it from another network.</p>
     </div>
   </section>
@@ -126,7 +127,8 @@
         <li>A script can tell it is in a sandbox and behave. unpipe shows what a script did here, not what it would do on your machine.</li>
         <li>unpipe watches until the script exits or reaches the time limit, plus the grace time. A job scheduled for later is reported as scheduled; what it would run is not watched.</li>
         <li>The machine is Debian 13 with at most 4 CPUs and 4 GiB. A script that branches on the distribution, needs a GPU or real hardware, or loads kernel modules takes another path here, or fails.</li>
-        <li>There is no UDP and no IPv6.</li>
+        <li>There is no IPv6. A script that needs it takes another path here, or fails.</li>
+        <li>The machine's own resolver looks up IPv4 addresses only. A question for anything else (a TXT record, say) gets an empty answer and is not in the report.</li>
         <li>The rules are fixed. Something harmful that matches none of them shows up only in the lists of files, programs and connections.</li>
       </ul>
       <p>A clean report is no guarantee, but it is a faster and more complete first read than the script's source alone.</p>

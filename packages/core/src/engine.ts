@@ -55,9 +55,15 @@ const GUEST_HOME = "/home/user";
 export type Arch = "arm64" | "x86_64";
 export const ARCHES: readonly Arch[] = ["x86_64", "arm64"];
 
-/** The bundle's own command line (the SDK's default, which cmdline replaces), with the trace ring. */
+/**
+ * The bundle's own command line (the SDK's default, which cmdline replaces),
+ * with the trace ring, and no IPv6 address on any interface: the guest's
+ * network is IPv4, and a program that finds an address would wait for IPv6
+ * answers that never come. IPv6 sockets still work, so a connect() to such
+ * an address fails at once with the address in the trace.
+ */
 export const BOOT_CMDLINE = "console=hvc0 rdinit=/init";
-export const TRACE_CMDLINE = `${BOOT_CMDLINE} kwtrace=16`;
+export const TRACE_CMDLINE = `${BOOT_CMDLINE} kwtrace=16 ipv6.disable_ipv6=1`;
 const DRAIN_MS = 20;
 /** pid TAB executable, for every process with one (kernel threads have none). */
 const PROGRAMS_SCRIPT = `for d in /proc/[0-9]*; do e=$(readlink "$d/exe") && printf '%s\\t%s\\n' "\${d#/proc/}" "$e"; done 2>/dev/null`;
@@ -116,7 +122,7 @@ export interface NetLog {
   reset(): void;
   lookups: Iterable<Lookup>;
   connections: Iterable<Connection>;
-  /** TCP payload bytes received and sent since the last reset. */
+  /** TCP and UDP payload bytes received and sent since the last reset. */
   bytes?: { rx: number; tx: number };
 }
 
@@ -329,7 +335,7 @@ export interface RunResult {
   leftovers: number[];
   /** The kernel's samples while it recorded (ktrace.ts Sample): absent in older recordings. */
   samples?: Sample[];
-  /** TCP payload bytes the guest received and sent while the script ran: absent in older recordings. */
+  /** TCP and UDP payload bytes the guest received and sent while the script ran: absent in older recordings. */
   netBytes?: { rx: number; tx: number };
   image: string;
   arch: Arch;

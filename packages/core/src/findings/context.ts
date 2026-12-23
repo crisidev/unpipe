@@ -1,5 +1,6 @@
 // What every detector reads: the run, its files with who changed them, and
 // helpers that name processes and calls the same way in every finding.
+import { hostPort } from "../address.ts";
 import type { Change } from "../fsdiff.ts";
 import type { Connection } from "../net.ts";
 import type { ProcessReport } from "../report.ts";
@@ -135,7 +136,7 @@ export function makeContext(
     files.processes.flatMap((p) =>
       p.execs.filter((e) => re.test(e.exe.split("/").pop()!)).map((e) => ({ text: (e.argv.join(" ") || e.exe).slice(0, 300), pid: p.pid })),
     );
-  const target = (c: Connection) => `${c.name ?? c.dnsName ?? c.host}:${c.port}`;
+  const target = (c: Connection) => hostPort(c.name ?? c.dnsName ?? c.host, c.port);
   const refusedFor = (...reasons: string[]) => r.connections.filter((c) => c.verdict === "refused" && reasons.includes(c.reason ?? ""));
   return {
     r,

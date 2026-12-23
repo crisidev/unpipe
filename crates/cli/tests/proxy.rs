@@ -41,7 +41,7 @@ async fn proxy() -> SocketAddr {
 async fn proxy_and_state() -> (SocketAddr, std::sync::Arc<Proxy>) {
     let wisp = Wisp {
         policy: Policy { refuse: vec![] },
-        limits: Limits { streams: 8, connects: 100, bytes: 1 << 20, session: Duration::from_secs(60), connect_timeout: Duration::from_secs(2) },
+        limits: Limits { streams: 8, udp_streams: 8, connects: 100, bytes: 1 << 20, session: Duration::from_secs(60), connect_timeout: Duration::from_secs(2) },
         resolver: Resolver::System,
         dev_target: Some(echo().await),
     };

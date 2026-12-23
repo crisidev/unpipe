@@ -140,6 +140,7 @@
           <tr><td><code>UNPIPE_FILES</code></td><td>files</td><td>directory of the machine files, served under <code>/files/</code></td></tr>
           <tr><td><code>UNPIPE_REPORTS</code></td><td>reports</td><td>directory where shared reports are stored</td></tr>
           <tr><td><code>UNPIPE_UMAMI_SCRIPT</code><br><code>UNPIPE_UMAMI_WEBSITE_ID</code></td><td>empty</td><td>both set: every page loads that Umami tracker (an https URL) and counts visits on that website; the CSP lets its server in. Neither: no tracker</td></tr>
+          <tr><td><code>UNPIPE_WISP_UDP_STREAMS</code></td><td>0</td><td>How many UDP peers one run may talk to at once through this server. 0 carries no UDP. An open UDP relay attracts abuse, so leave it at 0 unless your runs need it.</td></tr>
           <tr><td><code>UNPIPE_DNS</code></td><td>system</td><td><code>system</code>: the host's resolver. <code>public</code>: Cloudflare and Quad9 over HTTPS.</td></tr>
           <tr><td><code>UNPIPE_REFUSE</code></td><td>empty</td><td>IPv4 networks the proxy must never reach, comma-separated. Put your own public address here.</td></tr>
           <tr><td><code>UNPIPE_PROXY_HOPS</code></td><td>0</td><td>how many reverse proxies in front of the server add to <code>X-Forwarded-For</code>. Limits on sharing count by visitor address; at 0 behind a proxy, every visitor counts as one.</td></tr>

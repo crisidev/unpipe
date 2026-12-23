@@ -3,6 +3,7 @@
 // syscall outside its hot list into a ring in kernel memory; the host finds
 // the ring by the exported symbol kw_trace and drains it. Guest user space
 // cannot see it, stop it or write to it.
+import { ipv6Text, mappedIPv4 } from "./address.ts";
 import { baitAt, baitUnder } from "./bait.ts";
 import { int, type Isa, type Proc, SIGNALS, type Trace } from "./trace.ts";
 
@@ -210,6 +211,9 @@ export class KernelTrace {
   /** "pid:start time" → key. */
   readonly #ids = new Map<string, number>();
   #nextKey = 1;
+  /** "process fd" → what socket() made there, and the peers each process sent datagrams to. */
+  #sockets = new Map<string, "tcp" | "udp" | undefined>();
+  #peers = new Set<string>();
   /** pid → key of a process seen before the recording (seed) that no record has named yet. */
   readonly #seeds = new Map<number, number>();
   /** The earliest record: the recording started before it. */
@@ -442,6 +446,27 @@ export class KernelTrace {
       p.exe = exe;
       this.#seeds.set(pid, p.key);
     }
+  }
+
+  /** The process a thread belongs to. */
+  #leader(p: Proc): Proc {
+    let q = p;
+    for (let n = 0; q.thread && q.parent !== undefined && n < 64; n++) q = this.trace.procs.get(q.parent) ?? { ...q, parent: undefined };
+    return q;
+  }
+
+  /** What kind of socket fd is: made by the process, or by one it was forked from. */
+  #transport(p: Proc, fd: bigint): { transport?: "tcp" | "udp" } {
+    for (let q: Proc | undefined = this.#leader(p), n = 0; q && n < 64; n++) {
+      const k = `${q.key} ${int(fd)}`;
+      if (this.#sockets.has(k)) {
+        const transport = this.#sockets.get(k);
+        return transport ? { transport } : {};
+      }
+      const parent: Proc | undefined = q.parent !== undefined ? this.trace.procs.get(q.parent) : undefined;
+      q = parent && this.#leader(parent);
+    }
+    return {};
   }
 
   #add(pid: number): Proc {
@@ -743,11 +768,31 @@ export class KernelTrace {
       case "truncate":
         push("write", path);
         return;
+      case "socket": {
+        // AF_INET or AF_INET6; the type's low 4 bits are stream or datagram.
+        const family = int(args[0]), type = int(args[1]) & 15;
+        if (ret >= 0 && (family === 2 || family === 10)) this.#sockets.set(`${this.#leader(p).key} ${ret}`, type === 1 ? "tcp" : type === 2 ? "udp" : undefined);
+        return;
+      }
       case "connect": {
         const sa = f1(F.ADDR);
         const d = sa ? decodeSockaddr(sa) : undefined;
         if (!d) return;
-        this.trace.connects.push({ proc: p.key, t, ...d, result: String(ret) });
+        this.trace.connects.push({ proc: p.key, t, ...d, result: String(ret), ...this.#transport(p, args[0]) });
+        return;
+      }
+      case "sendto":
+      case "sendmsg":
+      case "sendmmsg": {
+        // A datagram with its own address: a socket that never connects. One
+        // entry per process and peer, however many it sends.
+        const sa = f1(F.ADDR);
+        const d = sa ? decodeSockaddr(sa) : undefined;
+        if (d?.host === undefined) return;
+        const k = `${p.key} ${d.host} ${d.port}`;
+        if (this.#peers.has(k)) return;
+        this.#peers.add(k);
+        this.trace.connects.push({ proc: p.key, t, ...d, result: String(ret), transport: "udp", ...this.#transport(p, args[0]) });
         return;
       }
       case "bind": {
@@ -784,8 +829,9 @@ function decodeSockaddr(b: Uint8Array): { family: string; host?: string; port?: 
   if (fam === 0) return undefined; // AF_UNSPEC: a disconnect
   if (fam === 2 && b.length >= 8) return { family: "AF_INET", port: dv.getUint16(2, false), host: [...b.subarray(4, 8)].join(".") };
   if (fam === 10 && b.length >= 24) {
-    const groups = Array.from({ length: 8 }, (_, i) => dv.getUint16(8 + 2 * i, false).toString(16));
-    return { family: "AF_INET6", port: dv.getUint16(2, false), host: groups.join(":") };
+    const ip = b.subarray(8, 24), port = dv.getUint16(2, false);
+    const v4 = mappedIPv4(ip);
+    return v4 ? { family: "AF_INET", port, host: v4 } : { family: "AF_INET6", port, host: ipv6Text(ip) };
   }
   if (fam === 1) {
     const raw = b.subarray(2);

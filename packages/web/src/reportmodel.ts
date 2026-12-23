@@ -5,6 +5,7 @@
 // reportview.ts draws it, test/reportmodel.test.ts reads it as it is. A
 // report may be a stranger's (shared.ts) or an older one: every field this
 // reads may be missing, and none is trusted to be what its type says.
+import { hostPort } from "../../core/src/address.ts";
 import type { Report } from "../../core/src/report.ts";
 import { esc } from "./text.ts";
 
@@ -184,7 +185,7 @@ export function pidOfActor(by: unknown): number | undefined {
 
 type Conn = Report["network"]["connections"][number];
 /** A connection's name in the report: "host:port", by the name it asked for when there is one. */
-export const connKey = (c: Conn): string => `${String(c?.name ?? c?.dnsName ?? c?.host)}:${String(c?.port)}`;
+export const connKey = (c: Conn): string => hostPort(String(c?.name ?? c?.dnsName ?? c?.host), c?.port);
 
 /** Connections to the same place with the same outcome, as one line. */
 export interface ConnGroup {
@@ -236,7 +237,7 @@ export function buildModel(rep: Report): Model {
       if (p !== undefined && !g.programs.includes(p)) g.programs.push(p);
     }
     g.at ??= num(c?.at);
-    for (const host of [c?.name, c?.dnsName, c?.host]) if (host !== undefined) named.set(`${String(host)}:${String(c?.port)}`, key);
+    for (const host of [c?.name, c?.dnsName, c?.host]) if (host !== undefined) named.set(hostPort(String(host), c?.port), key);
   }
   const conns = [...groups.values()].sort((a, b) => Number(a.first?.verdict === "allowed") - Number(b.first?.verdict === "allowed"));
 

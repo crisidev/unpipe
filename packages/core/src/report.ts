@@ -1,4 +1,5 @@
 // The report: what ran, what changed, where it connected, and what stands out.
+import { hostPort, ipv6Kind } from "./address.ts";
 import { resources, type Resources } from "./resources.ts";
 import { esc, makeContext } from "./findings/context.ts";
 import { detect } from "./findings/index.ts";
@@ -64,6 +65,27 @@ export interface Author {
  * process. All absent when no call matched, and in older reports.
  */
 export type ConnectionReport = Connection & { pid?: number; pids?: number[]; at?: number };
+
+/**
+ * The IPv6 addresses the script tried. The guest's network is IPv4 only, so
+ * these never reach it: the kernel fails the call and the trace has it.
+ * Loopback and multicast are left out, as they are for IPv4, and so is a
+ * private address that answered: the script's own.
+ */
+function ipv6Attempts(r: RunResult): Connection[] {
+  return r.trace.connects.flatMap((c): Connection[] => {
+    if (c.family !== "AF_INET6" || !c.host || !c.port || c.host.startsWith("ff")) return [];
+    const kind = ipv6Kind(c.host);
+    if (kind === "local" || (kind === "private" && Number(c.result) >= 0)) return [];
+    return [{
+      transport: c.transport ?? "tcp",
+      host: c.host,
+      port: c.port,
+      verdict: "refused",
+      reason: kind === "public" ? "no IPv6" : `${kind} address`,
+    }];
+  });
+}
 
 /**
  * How an integrity problem begins when the machine's own disk failed (a
@@ -164,7 +186,8 @@ export interface ReportMeta {
   network?: NetworkKind;
 }
 
-export function buildReport(r: RunResult, meta: ReportMeta): Report {
+export function buildReport(run: RunResult, meta: ReportMeta): Report {
+  const r: RunResult = { ...run, connections: [...run.connections, ...ipv6Attempts(run)] };
   const { trace } = r;
   // Processes are keys into trace.procs (src/trace.ts); a report shows their pids.
   const pidOf = (key: number) => trace.procs.get(key)?.pid ?? 0;
@@ -265,18 +288,18 @@ export function buildReport(r: RunResult, meta: ReportMeta): Report {
 
   // Who connected: the processes whose connect() calls went to the address
   // and port. One process is certain; several are listed, never picked from.
-  const callers = new Map<string, { pid: number; at?: number }[]>();
+  const callers = new Map<string, { pid: number; at?: number; transport?: string }[]>();
   for (const c of trace.connects) {
     if (c.host === undefined || c.port === undefined) continue;
     const k = `${c.host}:${c.port}`;
-    callers.set(k, [...(callers.get(k) ?? []), { pid: pidOf(c.proc), at: at(c.t) }]);
+    callers.set(k, [...(callers.get(k) ?? []), { pid: pidOf(c.proc), at: at(c.t), transport: c.transport }]);
   }
   const there = new Map<string, number>();
-  for (const c of r.connections) there.set(`${c.host}:${c.port}`, (there.get(`${c.host}:${c.port}`) ?? 0) + 1);
+  for (const c of r.connections) there.set(`${c.host}:${c.port}/${c.transport}`, (there.get(`${c.host}:${c.port}/${c.transport}`) ?? 0) + 1);
   const seen = new Map<string, number>();
   const connections = r.connections.map((c): ConnectionReport => {
-    const k = `${c.host}:${c.port}`;
-    const calls = callers.get(k) ?? [];
+    const k = `${c.host}:${c.port}/${c.transport}`;
+    const calls = (callers.get(`${c.host}:${c.port}`) ?? []).filter((x) => x.transport === undefined || x.transport === c.transport);
     const pids = [...new Set(calls.map((x) => x.pid))];
     const n = seen.get(k) ?? 0;
     seen.set(k, n + 1);
@@ -400,12 +423,12 @@ export function renderReport(rep: Report, opts: { color?: boolean } = {}): strin
     ...list(
       [...seen.values()].map(
         (x) =>
-          `${x.verdict === "allowed" ? green("✓") : red("✗")} ${esc(x.name ?? x.dnsName ?? x.host)}:${x.port}${x.protocol ? dim(` ${x.protocol}`) : ""}${x.reason ? dim(` ${x.reason}`) : ""}${x.mismatch ? red(" name mismatch") : ""}${x.count > 1 ? dim(` ×${x.count}`) : ""}`,
+          `${x.verdict === "allowed" ? green("✓") : red("✗")} ${esc(hostPort(x.name ?? x.dnsName ?? x.host, x.port))}${x.transport === "udp" ? dim(" udp") : ""}${x.protocol ? dim(` ${x.protocol}`) : ""}${x.reason ? dim(` ${x.reason}`) : ""}${x.mismatch ? red(" name mismatch") : ""}${x.count > 1 ? dim(` ×${x.count}`) : ""}`,
       ),
       20,
     ),
   );
-  const unanswered = [...new Set(n.lookups.filter((l) => !l.addresses.length).map((l) => l.name))];
+  const unanswered = [...new Set(n.lookups.filter((l) => !l.addresses.length && !l.answered).map((l) => l.name))];
   if (unanswered.length) out.push(dim(`    names that did not resolve: ${unanswered.map(esc).join(", ")}`));
   out.push("");
 

@@ -20,7 +20,7 @@ export interface Resources {
   memory: { peak: number; start: number };
   /** The most user processes alive at once. */
   processes: number;
-  /** TCP payload bytes the guest received and sent; absent in older recordings. */
+  /** TCP and UDP payload bytes the guest received and sent; absent in older recordings. */
   network?: { rx: number; tx: number };
   /** The run's busiest processes by CPU, at most TOP. */
   top: ProcUse[];

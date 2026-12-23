@@ -5,7 +5,7 @@
 //! carry the launch's token (in the URL fragment the CLI opened, so it never
 //! reaches a server), come from the site's exact Origin, and name this
 //! listener as its Host (no DNS rebinding). /wisp carries the guest's TCP
-//! under the same policy as the server's proxy; /hello tells the page this
+//! and UDP under the same policy as the server's proxy; /hello tells the page this
 //! is its proxy, /probe whether it reaches the internet, /done that the page
 //! is done with it (the command then stops); /dns answers the page's lookups through this machine's
 //! resolver, public names only, and only with addresses the policy allows

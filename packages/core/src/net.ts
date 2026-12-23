@@ -11,6 +11,7 @@
 // (hostnet.ts adds the host's side for the CLI).
 import { policyBackend } from "unkernel";
 import type { NetBackend, NetPolicyInfo } from "unkernel";
+import { readAnswer, readQuestion } from "./dns.ts";
 
 export type Verdict = "allowed" | "refused";
 
@@ -18,6 +19,16 @@ export interface Lookup {
   name: string;
   /** Empty when the name did not resolve. */
   addresses: string[];
+  /**
+   * A DNS server the script asked itself, over UDP, past the machine's
+   * resolver: its address, what kind of record it asked for, and whether an
+   * answer with any record came back (a TXT record is no address). Such an
+   * answer never names a connection: the script may own the server, and have
+   * it call any address github.com.
+   */
+  server?: string;
+  type?: string;
+  answered?: boolean;
 }
 
 export interface Connection {
@@ -41,8 +52,13 @@ export interface Connection {
   mismatch?: boolean;
 }
 
-/** Why a connection was not made; "offline": the run has no network at all. */
-export type Refusal = "private address" | "reserved address" | "smtp" | "no address" | "offline";
+/**
+ * Why a connection was not made. "offline": the run has no network at all.
+ * "no UDP": what carries the network does not carry UDP (an older unpipe
+ * command, a server that has it off). "no IPv6": the guest's network is IPv4
+ * only (report.ts finds these in the trace: the network never sees them).
+ */
+export type Refusal = "private address" | "reserved address" | "smtp" | "no address" | "offline" | "no UDP" | "no IPv6";
 
 /**
  * Why an address is never dialled, or undefined for a public IPv4 address.
@@ -68,6 +84,9 @@ export function blockedAddress(ip: string): "private address" | "reserved addres
 }
 
 const SMTP_PORT = 25;
+const DNS_PORT = 53;
+/** The proxy's refusal (crates/wisp R_BLOCKED), as the SDK words it: nothing else tells the page. */
+const PROXY_REFUSED = /blocked by the proxy/;
 
 /** An IP literal (node:net isIP, without Node): a valid dotted quad, or anything with a colon. */
 const isIP = (s: string) => s.includes(":") || (/^\d{1,3}(\.\d{1,3}){3}$/.test(s) && s.split(".").every((x) => Number(x) <= 255));
@@ -76,7 +95,7 @@ export interface Net {
   backend: NetBackend;
   lookups: Lookup[];
   connections: Connection[];
-  /** TCP payload bytes the guest received and sent (since the last reset). */
+  /** TCP and UDP payload bytes the guest received and sent (since the last reset). */
   bytes: { rx: number; tx: number };
   /** Stop recording (setup traffic before the script runs is not the script's). */
   reset(): void;
@@ -88,6 +107,9 @@ export interface Net {
 export function offlineBackend(): NetBackend {
   return {
     connect() {
+      throw new Error("offline");
+    },
+    udp() {
       throw new Error("offline");
     },
     lookup: async (name) => {
@@ -109,6 +131,18 @@ export function createNet(inner: NetBackend, refusedAddress: (ip: string) => Ref
   // Closed: a machine kept after its run (engine.ts) has no network any more.
   let closed = false;
 
+  /**
+   * The proxy has the last word: it refuses what the page cannot know of
+   * (its host's own addresses), and all UDP when it carries none.
+   */
+  const corrected = (transport: Connection["transport"], addr: { host: string; port: number }, e: unknown) => {
+    if (!PROXY_REFUSED.test(e instanceof Error ? e.message : "")) return;
+    const c = connections.findLast((c) => c.transport === transport && c.port === addr.port && (c.dialled ?? c.host) === addr.host);
+    if (c?.verdict !== "allowed") return;
+    c.verdict = "refused";
+    c.reason = transport === "udp" ? "no UDP" : "private address";
+  };
+
   const logged: NetBackend = {
     connect(addr, ev) {
       const conn = inner.connect(addr, {
@@ -120,7 +154,10 @@ export function createNet(inner: NetBackend, refusedAddress: (ip: string) => Ref
         },
         onEnd: () => ev.onEnd(),
         onDrain: () => ev.onDrain(),
-        onClose: (e) => ev.onClose(e),
+        onClose: (e) => {
+          corrected("tcp", addr, e);
+          ev.onClose(e);
+        },
       });
       const write = conn.write.bind(conn);
       conn.write = (d) => {
@@ -129,7 +166,43 @@ export function createNet(inner: NetBackend, refusedAddress: (ip: string) => Ref
       };
       return conn;
     },
-    udp: inner.udp ? (addr, ev) => inner.udp!(addr, ev) : undefined,
+    udp: inner.udp
+      ? (addr, ev) => {
+          // What it asked, by id, until the answer comes.
+          const asked = new Map<number, Lookup>();
+          const sock = inner.udp!(addr, {
+            onMessage: (d) => {
+              bytes.rx += d.length;
+              const a = addr.port === DNS_PORT ? readAnswer(d) : undefined;
+              const l = a && asked.get(a.id);
+              if (a && l?.name === a.name) {
+                asked.delete(a.id);
+                l.addresses = a.addresses;
+                l.answered = a.answered;
+              }
+              ev.onMessage(d);
+            },
+            onClose: (e) => {
+              corrected("udp", addr, e);
+              ev.onClose(e);
+            },
+          });
+          return {
+            send(d) {
+              bytes.tx += d.length;
+              const q = addr.port === DNS_PORT ? readQuestion(d) : undefined;
+              // The same id and name again is the same question, sent again.
+              if (q && asked.get(q.id)?.name !== q.name) {
+                const l: Lookup = { name: q.name, addresses: [], server: addr.host, type: q.type, answered: false };
+                asked.set(q.id, l);
+                lookups.push(l);
+              }
+              sock.send(d);
+            },
+            close: () => sock.close(),
+          };
+        }
+      : undefined,
     async lookup(name) {
       if (closed) throw Object.assign(new Error(`${name}: offline`), { code: "ENOTFOUND" });
       const addresses = await inner.lookup(name).catch((e: unknown) => {

@@ -1,0 +1,313 @@
+{
+ "unpipe": "0.2.1",
+ "schema": 2,
+ "script": {
+  "source": "file",
+  "sha256": "675e2343c0b160488b964e04e819ba7b58fb486e84cc30f4ff9c95e12d028003",
+  "size": 1323,
+  "shell": "sh",
+  "args": []
+ },
+ "environment": {
+  "arch": "x86_64",
+  "image": "unpipe-x86_64-f3c5ad2f78d33bdf",
+  "user": "user",
+  "network": "host",
+  "cpus": 2,
+  "memoryMiB": 2048
+ },
+ "run": {
+  "durationMs": 7075,
+  "exitCode": 0,
+  "timedOut": false,
+  "leftovers": [],
+  "integrity": {
+   "complete": true,
+   "problems": []
+  }
+ },
+ "processes": [
+  {
+   "pid": 308,
+   "ppid": 192,
+   "exe": "/usr/bin/dash",
+   "execs": [
+    {
+     "exe": "/usr/bin/dash",
+     "argv": [
+      "sh",
+      "-s",
+      "--"
+     ],
+     "isa": "x86-64",
+     "at": 42,
+     "uid": 1000
+    }
+   ],
+   "exit": "exit 0",
+   "start": 0,
+   "end": 6376
+  },
+  {
+   "pid": 309,
+   "ppid": 308,
+   "exe": "/usr/bin/perl",
+   "execs": [
+    {
+     "exe": "/usr/bin/perl",
+     "argv": [
+      "perl",
+      "-MSocket=:all",
+      "-e",
+      "\n  use strict;\n  socket(my $s, AF_INET, SOCK_DGRAM, 0) or die \"socket: $!\";\n  setsockopt($s, SOL_SOCKET, SO_RCVTIMEO, pack(\"q q\", 5, 0));\n  my $ask = sub { my ($what, $ip, $port, $data) = @_;\n    send($s, $data, 0, sockaddr_in($port, inet_aton($ip))) or return print \"$what: $!\\n\";\n    defined(recv($s, my $r, 2048, 0)) ? print \"$what: answered\\n\" : print \"$what: no answer\\n\" };\n  my $q = sub { my ($id, $name, $type) = @_;\n    pack(\"n6\", $id, 0x100, 1, 0, 0, 0) . join(\"\", map { chr(length) . $_ } split /\\./, $name) . \"\\0\" . pack(\"n2\", $type, 1) };\n  $ask->(\"clock\", \"time.cloudflare.com\", 123, \"\\x23\" . \"\\0\" x 47);\n  $ask->(\"dns A\", \"8.8.8.8\", 53, $q->(1, \"one.one.one.one\", 1));\n  $ask->(\"dns TXT\", \"8.8.8.8\", 53, $q->(2, \"example.com\", 16));\n  $ask->(\"router\", \"192.168.1.1\", 161, \"\\x30\\x26\");\n  socket(my $six, AF_INET6, SOCK_DGRAM, 0) or print \"udp6 socket: $!\\n\";\n  send($six, \"x\", 0, sockaddr_in6(4000, inet_pton(AF_INET6, \"2606:4700:4700::1001\"))) or print \"udp6: $!\\n\";\n"
+     ],
+     "isa": "x86-64",
+     "at": 57,
+     "uid": 1000
+    }
+   ],
+   "exit": "exit 0",
+   "parent": 0,
+   "start": 56,
+   "end": 6186
+  },
+  {
+   "pid": 310,
+   "ppid": 308,
+   "exe": "/usr/bin/curl",
+   "execs": [
+    {
+     "exe": "/usr/bin/curl",
+     "argv": [
+      "curl",
+      "-sS",
+      "--max-time",
+      "5",
+      "http://[2606:4700:4700::1111]:8080/"
+     ],
+     "isa": "x86-64",
+     "at": 6187,
+     "uid": 1000
+    }
+   ],
+   "exit": "exit 7",
+   "parent": 0,
+   "start": 6187,
+   "end": 6302
+  },
+  {
+   "pid": 311,
+   "ppid": 308,
+   "exe": "/usr/bin/curl",
+   "execs": [
+    {
+     "exe": "/usr/bin/curl",
+     "argv": [
+      "curl",
+      "-sS",
+      "--max-time",
+      "5",
+      "http://[fd00:1::1]/"
+     ],
+     "isa": "x86-64",
+     "at": 6304,
+     "uid": 1000
+    }
+   ],
+   "exit": "exit 7",
+   "parent": 0,
+   "start": 6304,
+   "end": 6374
+  }
+ ],
+ "files": {
+  "created": [],
+  "modified": [],
+  "deleted": [],
+  "transient": []
+ },
+ "network": {
+  "lookups": [
+   {
+    "name": "time.cloudflare.com",
+    "addresses": [
+     "162.159.200.1",
+     "162.159.200.123"
+    ]
+   },
+   {
+    "name": "one.one.one.one",
+    "addresses": [
+     "1.0.0.1",
+     "1.1.1.1"
+    ],
+    "server": "8.8.8.8",
+    "type": "A",
+    "answered": true
+   },
+   {
+    "name": "example.com",
+    "addresses": [],
+    "server": "8.8.8.8",
+    "type": "TXT",
+    "answered": true
+   }
+  ],
+  "connections": [
+   {
+    "transport": "udp",
+    "host": "162.159.200.1",
+    "port": 123,
+    "dnsName": "time.cloudflare.com",
+    "verdict": "allowed",
+    "pid": 309,
+    "at": 1102
+   },
+   {
+    "transport": "udp",
+    "host": "8.8.8.8",
+    "port": 53,
+    "verdict": "allowed",
+    "pid": 309,
+    "at": 1126
+   },
+   {
+    "transport": "udp",
+    "host": "192.168.1.1",
+    "port": 161,
+    "verdict": "refused",
+    "reason": "private address",
+    "pid": 309,
+    "at": 1140
+   },
+   {
+    "transport": "udp",
+    "host": "2606:4700:4700::1001",
+    "port": 4000,
+    "verdict": "refused",
+    "reason": "no IPv6",
+    "pid": 309,
+    "at": 6177
+   },
+   {
+    "transport": "tcp",
+    "host": "2606:4700:4700::1111",
+    "port": 8080,
+    "verdict": "refused",
+    "reason": "no IPv6",
+    "pid": 310,
+    "at": 6294
+   },
+   {
+    "transport": "tcp",
+    "host": "fd00:1::1",
+    "port": 80,
+    "verdict": "refused",
+    "reason": "private address",
+    "pid": 311,
+    "at": 6369
+   }
+  ]
+ },
+ "resources": {
+  "cpu": 1.043501096,
+  "memory": {
+   "peak": 45350912,
+   "start": 42536960
+  },
+  "processes": 7,
+  "network": {
+   "rx": 211,
+   "tx": 110
+  },
+  "top": [
+   {
+    "pid": 309,
+    "comm": "perl",
+    "cpu": 0.996301514,
+    "rss": 7376896
+   },
+   {
+    "pid": 308,
+    "comm": "sh",
+    "cpu": 0.047199582,
+    "rss": 1765376
+   }
+  ],
+  "afterExit": {
+   "seconds": 1.049869321000001,
+   "procs": []
+  }
+ },
+ "findings": [
+  {
+   "id": "network.private",
+   "category": "network",
+   "severity": "warn",
+   "title": "tried to reach private or local addresses (your LAN, loopback, cloud metadata, tailnets): refused",
+   "explain": "The script tried to reach your local network, the machine itself, a cloud metadata service or a tailnet. unpipe refused it; on your machine it would have connected.",
+   "evidence": [
+    {
+     "text": "192.168.1.1:161"
+    },
+    {
+     "text": "[fd00:1::1]:80"
+    }
+   ]
+  },
+  {
+   "id": "network.dns",
+   "category": "network",
+   "severity": "warn",
+   "title": "asks a DNS server of its own, past the machine's resolver",
+   "explain": "Programs normally ask the resolver the system is set up with. Asking another server directly gets around DNS filters and logs, and the names asked for can carry data out.",
+   "evidence": [
+    {
+     "text": "8.8.8.8:53/udp asked for one.one.one.one (A), example.com (TXT)"
+    }
+   ]
+  },
+  {
+   "id": "network.raw-ip",
+   "category": "network",
+   "severity": "warn",
+   "title": "connects to bare IP addresses (no DNS name)",
+   "explain": "Connections to addresses with no name looked up first. Legitimate downloads almost always use names; hard-coded addresses are typical of malware.",
+   "evidence": [
+    {
+     "text": "192.168.1.1:161/udp"
+    },
+    {
+     "text": "[2606:4700:4700::1001]:4000/udp"
+    },
+    {
+     "text": "[2606:4700:4700::1111]:8080/tcp"
+    },
+    {
+     "text": "[fd00:1::1]:80/tcp"
+    }
+   ]
+  },
+  {
+   "id": "exec.download",
+   "category": "exec",
+   "severity": "info",
+   "title": "downloads files",
+   "explain": "The script downloaded files. What it fetched is in the network section.",
+   "evidence": [
+    {
+     "text": "curl -sS --max-time 5 http://[2606:4700:4700::1111]:8080/",
+     "pid": 310
+    },
+    {
+     "text": "curl -sS --max-time 5 http://[fd00:1::1]/",
+     "pid": 311
+    }
+   ]
+  }
+ ],
+ "output": {
+  "stdout": "clock: answered\ndns A: answered\ndns TXT: answered\nrouter: no answer\nudp6: Cannot assign requested address\ntcp6: curl 7\nlan6: curl 7\n",
+  "stderr": "curl: (7) Failed to connect to 2606:4700:4700::1111 port 8080 after 1 ms: Could not connect to server\ncurl: (7) Failed to connect to fd00:1::1 port 80 after 0 ms: Could not connect to server\n"
+ }
+}

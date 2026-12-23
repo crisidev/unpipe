@@ -422,7 +422,7 @@ export function renderReportView(root: HTMLElement, rep: Report, opts: ReportVie
       const t: Target = { kind: "conn", key: g.key };
       const li = h("li", `frow${flagged(t)}`);
       li.append(h("span", ok ? "add" : "del", ok ? "✓ " : "✗ "), esc(g.key));
-      const tail = [c.protocol ? esc(c.protocol) : null, ok ? null : `refused: ${esc(c.reason ?? "offline")}`, c.mismatch ? "name mismatch" : null, g.count > 1 ? `×${g.count}` : null].filter((x) => x !== null);
+      const tail = [c.transport === "udp" ? "UDP" : null, c.protocol ? esc(c.protocol) : null, ok ? null : `refused: ${esc(c.reason ?? "offline")}`, c.mismatch ? "name mismatch" : null, g.count > 1 ? `×${g.count}` : null].filter((x) => x !== null);
       if (tail.length) li.append(h("span", "by", `  ${tail.join(" · ")}`));
       if (g.programs.length) {
         const by = h("span", "by", g.maybe ? " ← one of " : " ← ");
@@ -444,7 +444,13 @@ export function renderReportView(root: HTMLElement, rep: Report, opts: ReportVie
         new Rows<(typeof lookups)[number]>((l) => {
           const li = h("li", null, esc(l?.name));
           const addresses = list(l?.addresses);
-          li.append(h("span", "by", addresses.length ? `  ${addresses.map((a) => esc(a)).join(", ")}` : "  no answer"));
+          const direct = l?.server !== undefined;
+          const tail = [
+            // An answer without an address: a TXT record, say.
+            addresses.length ? addresses.map((a) => esc(a)).join(", ") : l?.answered ? "answered" : "no answer",
+            direct ? `${esc(l.type)} record, asked of ${esc(l.server)}` : null,
+          ].filter((x) => x !== null);
+          li.append(h("span", "by", `  ${tail.join(" · ")}`));
           return li;
         }, 40, lookups).el,
       );

@@ -58,6 +58,8 @@ export interface ConnectOp {
   port?: number;
   path?: string;
   result: string;
+  /** From the socket() that made its fd; absent when the trace cannot tell, and in older recordings. */
+  transport?: "tcp" | "udp";
 }
 
 /**

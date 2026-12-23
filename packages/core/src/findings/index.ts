@@ -50,6 +50,7 @@ export const DETECTORS: readonly Detector[] = [
   network.privateAddress,
   network.smtp,
   network.refused,
+  network.dns,
   network.rawIp,
   network.sniMismatch,
   files.controlChars,

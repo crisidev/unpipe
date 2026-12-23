@@ -1,11 +1,14 @@
 //! Wisp v1 (https://github.com/MercuryWorkshop/wisp-protocol), the server
-//! side of the SDK's wispBackend: TCP streams multiplexed over one WebSocket.
-//! Every CONNECT goes through the policy first; UDP is not carried. The
+//! side of the SDK's wispBackend: TCP and UDP streams multiplexed over one
+//! WebSocket. Every CONNECT goes through the policy first; UDP is carried
+//! only where Limits::udp_streams allows some. The
 //! server (axum) and the CLI (its local proxy) each hand a session their
 //! socket's binary messages: this crate knows no WebSocket library.
 //!
 //! Frames: type (u8), stream id (u32 LE), payload. The client may send a
-//! stream `BUFFER` DATA frames, then waits for CONTINUE (credit, u32 LE).
+//! stream `BUFFER` DATA frames, then waits for CONTINUE (credit, u32 LE). On
+//! a UDP stream each DATA frame is one datagram, and there is no credit: what
+//! does not fit is dropped, as a network would.
 
 pub mod policy;
 #[cfg(feature = "axum")]
@@ -20,7 +23,7 @@ use std::time::{Duration, Instant};
 use bytes::{BufMut, Bytes, BytesMut};
 use futures_util::{Sink, SinkExt, Stream as MessageStream, StreamExt};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::TcpStream;
+use tokio::net::{TcpStream, UdpSocket};
 use tokio::sync::mpsc;
 use tracing::{debug, info};
 
@@ -31,6 +34,7 @@ const T_DATA: u8 = 0x02;
 const T_CONTINUE: u8 = 0x03;
 const T_CLOSE: u8 = 0x04;
 const STREAM_TCP: u8 = 0x01;
+const STREAM_UDP: u8 = 0x02;
 
 const R_VOLUNTARY: u8 = 0x02;
 const R_NETWORK: u8 = 0x03;
@@ -38,6 +42,7 @@ const R_INVALID: u8 = 0x41;
 const R_UNREACHABLE: u8 = 0x42;
 const R_TIMEOUT: u8 = 0x43;
 const R_REFUSED: u8 = 0x44;
+const R_IDLE: u8 = 0x47;
 const R_BLOCKED: u8 = 0x48;
 const R_THROTTLED: u8 = 0x49;
 
@@ -47,10 +52,18 @@ const BUFFER: u32 = 32;
 const READ_CHUNK: usize = 32 * 1024;
 /// How long a stream the client closed may take to write what it sent.
 const DRAIN: Duration = Duration::from_secs(30);
+/// The largest datagram: UDP's length field is 16 bits.
+const DATAGRAM: usize = 64 * 1024;
+/// How long a UDP stream may carry nothing either way (the SDK ends its own after 60 s).
+const UDP_IDLE: Duration = Duration::from_secs(90);
 
 pub struct Limits {
-    /// Open streams at once.
+    /// Open TCP streams at once.
     pub streams: usize,
+    /// Open UDP streams at once; 0: UDP is not carried. Counted apart, so a
+    /// burst of datagrams (each new peer or port is a stream until it is
+    /// idle) leaves TCP its own.
+    pub udp_streams: usize,
     /// CONNECTs in a session.
     pub connects: u32,
     /// Bytes both ways in a session.
@@ -78,8 +91,15 @@ fn frame(t: u8, id: u32, payload: &[u8]) -> Bytes {
     b.freeze()
 }
 
-/// A stream counts toward the limit until its task ends, closed by the client or not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Tcp,
+    Udp,
+}
+
+/// A stream counts toward its kind's limit until its task ends, closed by the client or not.
 struct Stream {
+    kind: Kind,
     /// None once the client closed it: what it sent is still being written.
     tx: Option<mpsc::Sender<Bytes>>,
     task: tokio::task::AbortHandle,
@@ -99,11 +119,11 @@ impl Usage {
 
 impl Wisp {
     /// Where a CONNECT goes, or the CLOSE reason that refuses it.
-    async fn target(&self, host: &str, port: u16) -> Result<SocketAddr, u8> {
+    async fn target(&self, kind: Kind, host: &str, port: u16) -> Result<SocketAddr, u8> {
         if port == 0 {
             return Err(R_INVALID);
         }
-        if port == policy::SMTP_PORT {
+        if kind == Kind::Tcp && port == policy::SMTP_PORT {
             return Err(R_BLOCKED);
         }
         let ip = if let Ok(ip) = host.parse::<Ipv4Addr>() {
@@ -174,12 +194,16 @@ impl Wisp {
                                 let _ = out.send(frame(T_CLOSE, id, &[R_INVALID])).await;
                                 continue;
                             }
-                            if payload[0] != STREAM_TCP {
-                                let _ = out.send(frame(T_CLOSE, id, &[R_BLOCKED])).await;
-                                continue;
-                            }
+                            let (kind, most) = match payload[0] {
+                                STREAM_TCP => (Kind::Tcp, self.limits.streams),
+                                STREAM_UDP if self.limits.udp_streams > 0 => (Kind::Udp, self.limits.udp_streams),
+                                _ => {
+                                    let _ = out.send(frame(T_CLOSE, id, &[R_BLOCKED])).await;
+                                    continue;
+                                }
+                            };
                             connects += 1;
-                            if streams.len() >= self.limits.streams || connects > self.limits.connects {
+                            if streams.values().filter(|s| s.kind == kind).count() >= most || connects > self.limits.connects {
                                 let _ = out.send(frame(T_CLOSE, id, &[R_THROTTLED])).await;
                                 continue;
                             }
@@ -189,8 +213,8 @@ impl Wisp {
                                 continue;
                             };
                             let (tx, rx) = mpsc::channel(2 * BUFFER as usize);
-                            let task = tokio::spawn(self.clone().stream(id, host, port, rx, out.clone(), usage.clone(), done_tx.clone()));
-                            streams.insert(id, Stream { tx: Some(tx), task: task.abort_handle() });
+                            let task = tokio::spawn(self.clone().stream(id, kind, host, port, rx, out.clone(), usage.clone(), done_tx.clone()));
+                            streams.insert(id, Stream { kind, tx: Some(tx), task: task.abort_handle() });
                         }
                         T_DATA => {
                             let Some(tx) = streams.get(&id).and_then(|s| s.tx.as_ref()) else { continue };
@@ -199,6 +223,9 @@ impl Wisp {
                             }
                             if let Err(mpsc::error::TrySendError::Full(_)) = tx.try_send(payload) {
                                 let s = &streams[&id];
+                                if s.kind == Kind::Udp {
+                                    continue;
+                                }
                                 // Past its credit: the client ignored CONTINUE.
                                 s.task.abort();
                                 streams.remove(&id);
@@ -231,9 +258,18 @@ impl Wisp {
     }
 
     #[allow(clippy::too_many_arguments)]
-    async fn stream(self: Arc<Self>, id: u32, host: String, port: u16, rx: mpsc::Receiver<Bytes>, out: mpsc::Sender<Bytes>, usage: Arc<Usage>, done: mpsc::UnboundedSender<u32>) {
-        let reason = self.pipe(id, &host, port, rx, &out, &usage).await;
-        debug!(id, host, port, ?reason, "stream ended");
+    async fn stream(self: Arc<Self>, id: u32, kind: Kind, host: String, port: u16, rx: mpsc::Receiver<Bytes>, out: mpsc::Sender<Bytes>, usage: Arc<Usage>, done: mpsc::UnboundedSender<u32>) {
+        let reason = match self.target(kind, &host, port).await {
+            Err(r) => {
+                info!(host, port, ?kind, reason = r, "refused");
+                Some(r)
+            }
+            Ok(addr) => match kind {
+                Kind::Tcp => self.pipe(id, addr, rx, &out, &usage).await,
+                Kind::Udp => datagrams(id, addr, rx, &out, &usage).await,
+            },
+        };
+        debug!(id, ?kind, host, port, ?reason, "stream ended");
         if let Some(r) = reason {
             let _ = out.send(frame(T_CLOSE, id, &[r])).await;
         }
@@ -241,14 +277,7 @@ impl Wisp {
     }
 
     /// The CLOSE reason to send, or None when the client closed the stream.
-    async fn pipe(&self, id: u32, host: &str, port: u16, mut rx: mpsc::Receiver<Bytes>, out: &mpsc::Sender<Bytes>, usage: &Usage) -> Option<u8> {
-        let addr = match self.target(host, port).await {
-            Ok(a) => a,
-            Err(r) => {
-                info!(host, port, reason = r, "refused");
-                return Some(r);
-            }
-        };
+    async fn pipe(&self, id: u32, addr: SocketAddr, mut rx: mpsc::Receiver<Bytes>, out: &mpsc::Sender<Bytes>, usage: &Usage) -> Option<u8> {
         let tcp = match tokio::time::timeout(self.limits.connect_timeout, TcpStream::connect(addr)).await {
             Err(_) => return Some(R_TIMEOUT),
             Ok(Err(e)) if e.kind() == std::io::ErrorKind::ConnectionRefused => return Some(R_REFUSED),
@@ -296,6 +325,37 @@ impl Wisp {
     }
 }
 
+/// A UDP stream: a socket connected to the one address that was checked, so
+/// only its datagrams come back. As pipe: the CLOSE reason to send, or None.
+async fn datagrams(id: u32, addr: SocketAddr, mut rx: mpsc::Receiver<Bytes>, out: &mpsc::Sender<Bytes>, usage: &Usage) -> Option<u8> {
+    let Ok(udp) = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).await else { return Some(R_NETWORK) };
+    if udp.connect(addr).await.is_err() {
+        return Some(R_UNREACHABLE);
+    }
+    let mut buf = vec![0u8; DATAGRAM];
+    loop {
+        let sent = tokio::select! {
+            _ = tokio::time::sleep(UDP_IDLE) => return Some(R_IDLE),
+            chunk = rx.recv() => udp.send(&chunk?).await.map(drop),
+            got = udp.recv(&mut buf) => match got {
+                Ok(n) => {
+                    if !usage.add(n) {
+                        return Some(R_THROTTLED);
+                    }
+                    out.send(frame(T_DATA, id, &buf[..n])).await.ok()?;
+                    Ok(())
+                }
+                Err(e) => Err(e),
+            },
+        };
+        // An ICMP "port unreachable" shows up on either call. Any other error
+        // is one datagram's (too long for the path, a full queue): it is lost.
+        if sent.is_err_and(|e| e.kind() == std::io::ErrorKind::ConnectionRefused) {
+            return Some(R_REFUSED);
+        }
+    }
+}
+
 /// What `Wisp::probe` reaches: Debian's mirror over HTTPS, a public name
 /// that install scripts reach anyway.
 pub const PROBE: (&str, u16) = ("deb.debian.org", 443);
@@ -318,7 +378,7 @@ impl Wisp {
         // Development: no lookup either, the local target stands for the internet.
         let target = match self.dev_target {
             Some(t) => Ok(t),
-            None => self.target(PROBE.0, PROBE.1).await,
+            None => self.target(Kind::Tcp, PROBE.0, PROBE.1).await,
         };
         let error = match target {
             Err(R_UNREACHABLE) => Some(format!("could not look up {}", PROBE.0)),

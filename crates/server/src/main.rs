@@ -69,6 +69,8 @@ async fn main() {
         refuse,
         limits: Limits {
             streams: env_num("UNPIPE_WISP_STREAMS", 32) as usize,
+            // Off unless asked for: a public UDP relay is worth abusing.
+            udp_streams: env_num("UNPIPE_WISP_UDP_STREAMS", 0) as usize,
             connects: env_num("UNPIPE_WISP_CONNECTS", 2000) as u32,
             bytes: env_num("UNPIPE_WISP_BYTES", 2 << 30),
             session: Duration::from_secs(env_num("UNPIPE_WISP_SECONDS", 20 * 60)),

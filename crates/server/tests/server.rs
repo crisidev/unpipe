@@ -60,7 +60,7 @@ async fn server_full(bytes: u64, wisp: bool, analytics: Option<Analytics>) -> (S
         files_dir: dir.join("files"),
         reports_dir: dir.join("reports"),
         refuse: vec![Cidr::parse("81.2.3.4/32").unwrap()],
-        limits: Limits { streams: 8, connects: 100, bytes, session: Duration::from_secs(60), connect_timeout: Duration::from_secs(2) },
+        limits: Limits { streams: 8, udp_streams: 0, connects: 100, bytes, session: Duration::from_secs(60), connect_timeout: Duration::from_secs(2) },
         proxy_hops: 0,
         resolver: Resolver::System,
         dev_target: Some(echo().await),

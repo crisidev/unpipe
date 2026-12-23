@@ -1,0 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: unpipe <unpipe@localhost>
+Date: Wed, 23 Dec 2026 12:00:00 +0100
+Subject: [PATCH] wasm: kw_unpipe.config, IPv6 sockets
+
+The guest's network is IPv4 only. Without CONFIG_IPV6 a program that is
+given an IPv6 address fails at socket(), and the trace never sees the
+address. With it (and ipv6.disable_ipv6=1 on the command line: no
+interface has an address) connect() fails instead, and the trace has where
+it was going. No tunnels: sit would add an interface to every machine.
+---
+ arch/wasm/configs/kw_unpipe.config | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/arch/wasm/configs/kw_unpipe.config b/arch/wasm/configs/kw_unpipe.config
+--- a/arch/wasm/configs/kw_unpipe.config
++++ b/arch/wasm/configs/kw_unpipe.config
+@@ -23,6 +23,11 @@
+ CONFIG_VXLAN=y
+ CONFIG_NFT_LIMIT=y
+ CONFIG_NETFILTER_XT_TARGET_LOG=y
++# IPv6 sockets, with no IPv6 network: a connect() to an IPv6 address fails,
++# but the trace has the address (without this, socket() fails first). No sit:
++# it adds an interface to every machine.
++CONFIG_IPV6=y
++# CONFIG_IPV6_SIT is not set
+ # And what the script under test must not have: magic SysRq (crash the
+ # kernel, kill every process, remount read-only, all from one write).
+ # CONFIG_MAGIC_SYSRQ is not set
