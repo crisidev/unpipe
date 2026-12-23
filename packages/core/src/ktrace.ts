@@ -4,7 +4,7 @@
 // the ring by the exported symbol kw_trace and drains it. Guest user space
 // cannot see it, stop it or write to it.
 import { baitAt, baitUnder } from "./bait.ts";
-import { type Isa, type Proc, SIGNALS, type Trace } from "./trace.ts";
+import { int, type Isa, type Proc, SIGNALS, type Trace } from "./trace.ts";
 
 // struct kw_trace (asm/kwtrace.h)
 const VERSION = 4;
@@ -610,7 +610,7 @@ export class KernelTrace {
       keys.add(key);
       this.trace.calls.push({ proc: p.key, t, name, ret, args: callArgs, path, path2, fdpath, target, strs });
     };
-    const mode = (m: bigint) => `0${(Number(m) & 0o7777).toString(8)}`;
+    const mode = (m: bigint) => `0${(int(m) & 0o7777).toString(8)}`;
     // By where it is in its own file system too: a bind mount gives it another path.
     const read = (file: string | undefined) => {
       const inFs = str(f1(F.FSPATH));
@@ -675,7 +675,7 @@ export class KernelTrace {
       case "openat":
       case "openat2": {
         const fl = f1(F.FLAGS);
-        const flags = Number(fl && fl.length >= 8 ? new DataView(fl.buffer, fl.byteOffset, 8).getBigUint64(0, true) : args[2]);
+        const flags = int(fl && fl.length >= 8 ? new DataView(fl.buffer, fl.byteOffset, 8).getBigUint64(0, true) : args[2]);
         if (flags & (O_WRONLY | O_RDWR | O_CREAT | O_TRUNC)) push(flags & O_CREAT ? "create" : "write", fdpath ?? path);
         if (ok && !(flags & (O_WRONLY | O_PATH))) read(fdpath ?? path);
         // Open to read (O_RDONLY is 0): the run may ask a person something.
@@ -692,7 +692,7 @@ export class KernelTrace {
       }
       case "open_by_handle_at":
         // The first path is the mount's, the last the file opened.
-        if (ok && !(Number(args[2]) & (O_WRONLY | O_PATH))) read(str(fields[F.FDPATH]?.at(-1)));
+        if (ok && !(int(args[2]) & (O_WRONLY | O_PATH))) read(str(fields[F.FDPATH]?.at(-1)));
         return;
       case "unlinkat":
         push("unlink", path);
@@ -702,7 +702,7 @@ export class KernelTrace {
         push("rename", path2, { from: path });
         taken(path);
         // Exchanged, the second name's file moves too.
-        if (name === "renameat2" && Number(args[4]) & RENAME_EXCHANGE) taken(path2);
+        if (name === "renameat2" && int(args[4]) & RENAME_EXCHANGE) taken(path2);
         return;
       case "linkat":
         push("link", path2, { from: path });
@@ -720,7 +720,7 @@ export class KernelTrace {
       case "mknodat": {
         push("create", path, { mode: mode(args[2]) });
         // A device node is a way past the file system (a disk's raw blocks).
-        const type = Number(args[2]) & 0o170000;
+        const type = int(args[2]) & 0o170000;
         if (type === 0o060000 || type === 0o020000) call();
         return;
       }
@@ -770,7 +770,7 @@ export class KernelTrace {
         // Signal 0 only asks whether a process lives (a wait loop may ask
         // thousands of times): never a finding, so never kept.
         const sig = name === "tgkill" || name === "rt_tgsigqueueinfo" ? args[2] : args[1];
-        if (sig === 0n && SIGNAL_CALLS.has(name)) return;
+        if (int(sig) === 0 && SIGNAL_CALLS.has(name)) return;
         if (NOTABLE.has(name)) call();
       }
     }

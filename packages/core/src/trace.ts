@@ -82,6 +82,13 @@ export interface Call {
   strs: string[];
 }
 
+/**
+ * An argument the kernel takes as an int: the register's low 32 bits. The
+ * rest is the caller's to fill with anything, and a Number of all 64 loses
+ * the low ones.
+ */
+export const int = (x: bigint): number => Number(BigInt.asIntN(32, x));
+
 export interface Trace {
   procs: Map<number, Proc>;
   /** pid → the keys of every process that had it, in the order they were seen. */

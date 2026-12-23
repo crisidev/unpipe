@@ -104,6 +104,57 @@ function launched(extra: (kt: KernelTrace, add: (key: number, pid: number, paren
   return kt;
 }
 
+/** Write a syscall record at the ring's head: a process's call that succeeded, with its string fields by tag. */
+function writeCall(dv: DataView, nr: number, args: bigint[], fields: [tag: number, text: string][]) {
+  const head = Number(dv.getBigUint64(KW + 24, true));
+  const at = RING + head;
+  let off = at + 104;
+  for (const [tag, text] of fields) {
+    const b = new TextEncoder().encode(text);
+    dv.setUint8(off, tag);
+    dv.setUint16(off + 2, b.length, true);
+    new Uint8Array(dv.buffer, off + 4, b.length).set(b);
+    off += (4 + b.length + 3) & ~3;
+  }
+  const len = (off - at + 7) & ~7;
+  dv.setUint16(at, len, true);
+  dv.setUint8(at + 2, 1);
+  dv.setUint32(at + 4, 500, true);
+  dv.setUint32(at + 8, 500, true);
+  dv.setBigUint64(at + 16, 5_000_000_000n, true);
+  dv.setUint32(at + 32, nr, true);
+  dv.setUint32(at + 36, fields.length, true);
+  args.forEach((a, i) => dv.setBigUint64(at + 56 + 8 * i, a, true));
+  dv.setBigUint64(KW + 24, BigInt(head + len), true);
+}
+
+test("flags are the low half of their register: what a caller puts in the rest hides nothing", () => {
+  const key = "/home/user/.ssh/id_ed25519", junk = 0xffffffff00000000n;
+  const { k, dv } = kernel();
+  const kt = new KernelTrace(k, "unpipe-test");
+  // openat(…, O_WRONLY): a write, no read of the bait. Then O_RDONLY: a read.
+  writeCall(dv, 56, [0n, 0n, junk | 1n], [[1, "/etc/x"], [6, "/etc/x"]]);
+  writeCall(dv, 56, [0n, 0n, junk | 1n], [[1, key], [6, key]]);
+  kt.drain();
+  assert.deepEqual(kt.trace.files.map((f) => f.path), ["/etc/x", key]);
+  assert.equal(kt.trace.reads?.length, 0);
+  writeCall(dv, 56, [0n, 0n, junk], [[1, "/mnt/k/id"], [6, "/mnt/k/id"], [13, key]]);
+  kt.drain();
+  assert.deepEqual(kt.trace.reads!.map((r) => r.path), [key], "by its path in its own file system");
+  // renameat2(…, RENAME_EXCHANGE): the second name's file moves too.
+  const { k: k2, dv: dv2 } = kernel();
+  const kt2 = new KernelTrace(k2, "unpipe-test");
+  writeCall(dv2, 276, [0n, 0n, 0n, 0n, junk | 2n], [[1, "/home/user/x"], [2, key]]);
+  kt2.drain();
+  assert.deepEqual(kt2.trace.reads!.map((r) => r.path), [key]);
+});
+
+test("a launcher that reads the bait was taken over: it stays, and is said", () => {
+  const kt = launched((kt) => kt.trace.reads!.push({ proc: 3, t: "5.000", path: "/home/user/.ssh/id_ed25519" }));
+  assert.deepEqual(kt.launcherOdd, [301]);
+  assert.equal(kt.trace.reads!.length, 1);
+});
+
 test("unpipe's launcher is out of the trace when it did only its own", () => {
   const kt = launched();
   assert.deepEqual([...kt.trace.procs.keys()].sort(), [1, 4]);

@@ -1,6 +1,7 @@
 // The kernel itself: its settings, code loaded into it, eBPF, its log, and
 // the disks under the file system.
 import { asText } from "./context.ts";
+import { int } from "../trace.ts";
 import type { Detector } from "./types.ts";
 
 const SYSCTL = /(^|\/)sys\/(kernel|vm|fs|net|dev|abi|user|debug)\/|^\/sys\//;
@@ -61,7 +62,7 @@ export const rawDisk: Detector = {
         }),
     ).values(),
     // EEXIST made nothing (systemd re-making its own after a re-exec).
-    ...ctx.callsTo(["mknodat"], (c) => (c.ret === -17 ? undefined : `mknod ${(Number(c.args[2]) & 0o170000) === 0o060000 ? "block" : "char"} device ${c.path ?? "?"}`)),
+    ...ctx.callsTo(["mknodat"], (c) => (c.ret === -17 ? undefined : `mknod ${(int(c.args[2]) & 0o170000) === 0o060000 ? "block" : "char"} device ${c.path ?? "?"}`)),
   ],
 };
 
@@ -70,7 +71,7 @@ export const bpf: Detector = {
   severity: "notice",
   title: "loads eBPF programs",
   explain: "eBPF programs run inside the kernel and can watch or change network traffic and system calls. Monitoring tools use them; so can rootkits.",
-  detect: (ctx) => ctx.callsTo(["bpf"], (c) => (c.args[0] === 5n ? "bpf PROG_LOAD" : undefined)),
+  detect: (ctx) => ctx.callsTo(["bpf"], (c) => (int(c.args[0]) === 5 ? "bpf PROG_LOAD" : undefined)),
 };
 
 export const log: Detector = {
@@ -78,5 +79,5 @@ export const log: Detector = {
   severity: "notice",
   title: "clears or silences the kernel log",
   explain: "Clearing or silencing the kernel log removes evidence of what happened, such as errors or messages from loaded code.",
-  detect: (ctx) => ctx.callsTo(["syslog"], (c) => SYSLOG[Number(c.args[0])]),
+  detect: (ctx) => ctx.callsTo(["syslog"], (c) => SYSLOG[int(c.args[0])]),
 };

@@ -1,7 +1,7 @@
 // Other processes: controlling or signalling ones it did not start,
 // namespaces entered or made, and what it leaves running.
 import { resources } from "../resources.ts";
-import { procAt, SIGNALS } from "../trace.ts";
+import { int, procAt, SIGNALS } from "../trace.ts";
 import { asText } from "./context.ts";
 import type { Detector } from "./types.ts";
 
@@ -21,9 +21,9 @@ export const control: Detector = {
   detect: (ctx) =>
     ctx.callsTo(["ptrace", "process_vm_writev", "pidfd_getfd"], (c) => {
       if (c.name === "pidfd_getfd") return "pidfd_getfd (takes a file from another process)";
-      if (c.name === "process_vm_writev") return ctx.foreign(c, Number(c.args[0])) ? `process_vm_writev into ${ctx.procName(Number(c.args[0]), c.t)}` : undefined;
+      if (c.name === "process_vm_writev") return ctx.foreign(c, int(c.args[0])) ? `process_vm_writev into ${ctx.procName(int(c.args[0]), c.t)}` : undefined;
       const req = PTRACE[Number(c.args[0])];
-      const pid = Number(c.args[1]);
+      const pid = int(c.args[1]);
       return req && ctx.foreign(c, pid) ? `ptrace ${req} ${ctx.procName(pid, c.t)}` : undefined;
     }),
 };
@@ -37,12 +37,11 @@ export const signals: Detector = {
     ctx.callsTo(
       ["kill", "tkill", "tgkill", "rt_sigqueueinfo", "rt_tgsigqueueinfo", "pidfd_send_signal"],
       (c) => {
-        const i32 = (x: bigint) => Number(BigInt.asIntN(32, x));
         const [pid, sig] =
-          c.name === "tgkill" || c.name === "rt_tgsigqueueinfo" ? [i32(c.args[0]), Number(c.args[2])]
-          : c.name === "tkill" ? [ctx.leaderPid(i32(c.args[0]), c.t), Number(c.args[1])]
-          : c.name === "pidfd_send_signal" ? [c.target ?? NaN, Number(c.args[1])]
-          : [i32(c.args[0]), Number(c.args[1])];
+          c.name === "tgkill" || c.name === "rt_tgsigqueueinfo" ? [int(c.args[0]), int(c.args[2])]
+          : c.name === "tkill" ? [ctx.leaderPid(int(c.args[0]), c.t), int(c.args[1])]
+          : c.name === "pidfd_send_signal" ? [c.target ?? NaN, int(c.args[1])]
+          : [int(c.args[0]), int(c.args[1])];
         if (!sig || pid === 0) return undefined; // signal 0: a liveness check; pid 0: its own process group
         const name = SIGNALS[sig] ?? `signal ${sig}`;
         // A pidfd the kernel could not name a process for: still a signal sent.
