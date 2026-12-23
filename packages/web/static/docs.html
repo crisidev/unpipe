@@ -4,6 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>unpipe: docs</title>
+<meta name="description" content="Install the unpipe command, read a report, change the settings, or host your own server.">
+<meta property="og:site_name" content="unpipe">
+<meta property="og:type" content="website">
+<meta property="og:title" content="unpipe: docs">
+<meta property="og:description" content="Install the unpipe command, read a report, change the settings, or host your own server.">
+<meta property="og:url" content="https://unpipe.crisidev.org/docs.html">
+<meta property="og:image" content="https://unpipe.crisidev.org/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="unpipe: see what an install script does before you pipe it to sh.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#1a1b26">
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css">
 </head>
@@ -25,6 +37,7 @@
     <a href="#settings">Settings</a>
     <a href="#server">Host the server</a>
     <a href="#privacy">Privacy</a>
+    <a href="#abuse">Report abuse</a>
     <a href="#faq">Questions</a>
   </details>
 
@@ -51,12 +64,12 @@
       <p>Put <code>unpipe</code> where you would have put <code>sh</code>, or give it a file:</p>
 <pre class="code"><span class="p">$</span> curl -fsSL https://example.com/install.sh | unpipe
 <span class="p">$</span> unpipe install.sh</pre>
-      <p>What happens:</p>
+      <p>Then:</p>
       <ul>
         <li>Your browser opens the page with the script in the URL's fragment (the part after <code>#</code>), which is never sent to a server.</li>
         <li>The page shows the script. Nothing runs until you press run.</li>
         <li>The command runs a proxy on 127.0.0.1 for this launch only. The run's network goes through it, so its traffic comes from your machine.</li>
-        <li>The proxy answers only the page it opened, which holds a one-time token. It exits when the run is over (the page tells it so), after 10 minutes with no run, or on Ctrl-C. To run again, run the command again.</li>
+        <li>The proxy answers only the page it opened, which holds a one-time token. It exits when the run is over, after 10 minutes with no run, or on Ctrl-C. For another run, start the command again.</li>
       </ul>
       <table>
         <thead><tr><th>option</th><th>what it does</th></tr></thead>
@@ -78,10 +91,10 @@
       <ul>
         <li>The verdict: where the script came from, the command that ran it, how it ended (<span class="ok">exit 0</span>, another exit code, a signal, or timed out), how long it took, and how many programs it ran.</li>
         <li>Findings, most serious first. Open one for why it matters and the evidence.</li>
-        <li>Output: what the script printed, stderr tinted.</li>
+        <li>Output: what the script printed, as its terminal showed it.</li>
         <li>Files: created, modified and deleted, each with the program that did it.</li>
         <li>Network: which network the run had, each connection allowed or refused with the reason, and the names looked up.</li>
-        <li>Programs: every distinct command line, in order.</li>
+        <li>Programs: every process as a tree, with its command line, when it ran and how it ended.</li>
       </ul>
       <table>
         <thead><tr><th>level</th><th>meaning</th></tr></thead>
@@ -91,7 +104,7 @@
           <tr><td><span class="info">info</span></td><td>Context: packages, downloads, new programs.</td></tr>
         </tbody>
       </table>
-      <p><code>↓ JSON</code> saves the whole report as <code>unpipe-HASH.json</code>. Its <code>schema</code> field is 2; a reader should refuse a schema it does not know. <code>share</code> uploads the report and gives a link; a shared report is shown as Unverified.</p>
+      <p><code>↓ JSON</code> saves the whole report as <code>unpipe-HASH.json</code>. Its <code>schema</code> field is 2; a reader should refuse a schema it does not know. <code>share</code> asks first, then uploads the report and gives you a link to it and one to delete it. A shared report is shown as Unverified.</p>
     </section>
 
     <section id="settings">
@@ -103,10 +116,10 @@
           <tr><td>memory</td><td>2 GiB</td><td>1, 2 or 4 GiB.</td></tr>
           <tr><td>CPUs</td><td>2</td><td>1, 2 or 4.</td></tr>
           <tr><td>time limit</td><td>600 s</td><td>10 to 1800 s. A script still running then is stopped, and the report says it timed out.</td></tr>
-          <tr><td>after exit</td><td>10 s</td><td>0 to 120 s. How long the machine is watched once the script ends, for what it left running. It ends early when nothing of the run is left alive.</td></tr>
+          <tr><td>after exit</td><td>10 s</td><td>0 to 120 s. How long the machine is watched once the script ends, for what it left running. It ends early when nothing the script started is still running.</td></tr>
         </tbody>
       </table>
-      <p>CPUs and memory are a choice among presets, not free values: a run restores a saved machine, and a saved machine keeps the CPUs and memory it was saved with. The page comes with one, at 2 CPUs and 2 GiB. The first run with any other choice boots that machine in your browser, in a few seconds, and keeps it in the browser's cache for the next runs. 4 GiB may not fit in a phone's browser. The report records the machine it ran on.</p>
+      <p>CPUs and memory come in presets because a run restores a saved machine, which keeps the CPUs and memory it was saved with. The page comes with one, at 2 CPUs and 2 GiB. The first run with any other choice boots that machine in your browser, in a few seconds, and keeps it in the browser's cache for the next runs. 4 GiB may not fit in a phone's browser. The report records the machine it ran on.</p>
     </section>
 
     <section id="server">
@@ -115,7 +128,7 @@
 <pre class="code"><span class="p">$</span> docker run -p 8080:8080 \
     -v ./data:/data \
     docker.io/crisidev/unpipe</pre>
-      <p>The image runs as user 65534 and holds the page and the saved machines: both are built with it, by Nix. It writes shared reports under <code>/data/reports</code>, so <code>/data</code> is the only volume it needs, writable by that user. The table gives the binary's own defaults; the image sets <code>UNPIPE_LISTEN</code>, <code>UNPIPE_SITE</code>, <code>UNPIPE_FILES</code> and <code>UNPIPE_REPORTS</code> itself.</p>
+      <p>The image runs as user 65534 and already holds the page and the saved machines. It writes shared reports under <code>/data/reports</code>, so <code>/data</code> is the only volume it needs, writable by that user. The table gives the binary's own defaults; the image sets <code>UNPIPE_LISTEN</code>, <code>UNPIPE_SITE</code>, <code>UNPIPE_FILES</code> and <code>UNPIPE_REPORTS</code> itself.</p>
       <table>
         <thead><tr><th>variable</th><th>default</th><th>what it is</th></tr></thead>
         <tbody>
@@ -125,12 +138,14 @@
           <tr><td><code>UNPIPE_SITE</code></td><td>site</td><td>directory of the page</td></tr>
           <tr><td><code>UNPIPE_FILES</code></td><td>files</td><td>directory of the machine files, served under <code>/files/</code></td></tr>
           <tr><td><code>UNPIPE_REPORTS</code></td><td>reports</td><td>directory where shared reports are stored</td></tr>
-          <tr><td><code>UNPIPE_UMAMI_SCRIPT</code>, <code>UNPIPE_UMAMI_WEBSITE_ID</code></td><td>empty</td><td>both set: every page loads that Umami tracker (an https URL) and counts visits on that website; the CSP lets its server in. Neither: no tracker</td></tr>
+          <tr><td><code>UNPIPE_UMAMI_SCRIPT</code><br><code>UNPIPE_UMAMI_WEBSITE_ID</code></td><td>empty</td><td>both set: every page loads that Umami tracker (an https URL) and counts visits on that website; the CSP lets its server in. Neither: no tracker</td></tr>
           <tr><td><code>UNPIPE_DNS</code></td><td>system</td><td><code>system</code>: the host's resolver. <code>public</code>: Cloudflare and Quad9 over HTTPS.</td></tr>
           <tr><td><code>UNPIPE_REFUSE</code></td><td>empty</td><td>IPv4 networks the proxy must never reach, comma-separated. Put your own public address here.</td></tr>
+          <tr><td><code>UNPIPE_PROXY_HOPS</code></td><td>0</td><td>how many reverse proxies in front of the server add to <code>X-Forwarded-For</code>. Limits on sharing count by visitor address; at 0 behind a proxy, every visitor counts as one.</td></tr>
+          <tr><td><code>UNPIPE_LOG</code></td><td>info</td><td>how much it logs: <code>error</code>, <code>warn</code>, <code>info</code> or <code>debug</code></td></tr>
         </tbody>
       </table>
-      <p>If you turn the proxy on, scripts from strangers will connect out from wherever it runs. Run it where its way out is a VPN or a host you do not mind, and set <code>UNPIPE_REFUSE</code>. Private and local addresses are always refused. Limits per run: <code>UNPIPE_WISP_STREAMS</code> (32), <code>UNPIPE_WISP_CONNECTS</code> (2000), <code>UNPIPE_WISP_BYTES</code> (2 GiB), <code>UNPIPE_WISP_SECONDS</code> (1200).</p>
+      <p>If you turn the proxy on, scripts from strangers will connect out from wherever it runs. Send that traffic through a VPN, or run it on a host kept for it, and set <code>UNPIPE_REFUSE</code>. Private and local addresses are always refused. Limits per run: <code>UNPIPE_WISP_STREAMS</code> (32), <code>UNPIPE_WISP_CONNECTS</code> (2000), <code>UNPIPE_WISP_BYTES</code> (2 GiB), <code>UNPIPE_WISP_SECONDS</code> (1200).</p>
       <p>Point the command at your server with <code>unpipe --site https://your.host</code>.</p>
     </section>
 
@@ -138,26 +153,32 @@
       <h2>Privacy</h2>
       <ul>
         <li>The script never reaches the server, pasted or sent by the command, unless you share its report.</li>
-        <li>The server sees what any web server sees, and logs it as they do: your address, that your browser loaded the page and the machine files, and which shared reports it opened.</li>
+        <li>Like any web server, this one sees and may log your address, that your browser loaded the page and the machine files, and which shared reports it opened.</li>
         <li>A server can be set to count visits with Umami (<code>UNPIPE_UMAMI_SCRIPT</code>); unpipe.crisidev.org does, on its own Umami. The page then sends it, without cookies, the address of each page you open (never what follows <code>#</code>, and a shared report's as <code>/r/</code>, without its id), its title, the page you came from, your screen size and language.</li>
-        <li>If you press share, the server stores the report: file paths, command lines, host names, the script's arguments (which may hold a token), its output (with anything you typed that it echoed), the script itself (when it is text, so the report's page can run it again) with its hash, and its URL if it had one. Anyone with the link can read it. Sharing gives you a second link, once, to delete the report: the server keeps only its hash, so a lost one cannot be found again. unpipe.crisidev.org deletes a shared report after 90 days. Search engines are told not to index them.</li>
+        <li>If you press share, the server stores the report: file paths, command lines, host names, the script's arguments (which may hold a token), its output (with anything you typed that it echoed), the script itself (when it is text, so the report's page can run it again) with its hash, and its URL if it had one. Anyone with the link can read it. Sharing gives you a second link, once, to delete the report: the server keeps only a hash of its key, so a lost one cannot be recovered. unpipe.crisidev.org deletes a shared report after 90 days and asks search engines not to index it.</li>
         <li>The command hands the script to the page in the link it opens, after the <code>#</code>: that part never reaches a server, but it stays in your browser's history (and in history sync, if you use it).</li>
         <li>If the run uses the site's proxy, the server carries its connections and can see where they go. With the command, they go from your machine and the server sees none.</li>
-        <li>The command reads the script, opens your browser, and runs the proxy on 127.0.0.1. It sends nothing anywhere itself.</li>
+        <li>The command reads the script, opens your browser, and runs the proxy on 127.0.0.1. It sends nothing of its own anywhere.</li>
       </ul>
+    </section>
+
+    <section id="abuse">
+      <h2>Report abuse</h2>
+      <p>If a report shared on unpipe.crisidev.org holds someone's secrets, or is there to harm people, ask to have it removed: <a href="https://github.com/crisidev/unpipe/security/advisories/new">write to the maintainer in private on GitHub</a>, with the report's link. For another server, ask who runs it.</p>
+      <p>Security problems in unpipe itself go to the same place.</p>
     </section>
 
     <section id="faq">
       <h2>Questions</h2>
       <dl class="faq">
         <dt>Why not just read the script?</dt>
-        <dd>Do that too. But installers download more scripts and packages as they run, and those are not in the file you read. unpipe shows what ended up on the disk and on the wire.</dd>
+        <dd>Read it too, but installers download more scripts and packages as they run, and those are not in the file you read. unpipe shows the files they left and the hosts they talked to.</dd>
         <dt>Does it run my script on your server?</dt>
-        <dd>No. The machine runs in your browser tab, on your CPU. The server sends the page and the machine, and never sees the script.</dd>
+        <dd>No. The machine runs in your browser tab, on your CPU. The server only sends the page and the machine. It gets the script if you share the report.</dd>
         <dt>Is a clean report proof the script is safe?</dt>
         <dd>No. A script can detect the sandbox, or wait longer than the run. See <a href="/how-it-works.html">how it works</a> for the limits.</dd>
         <dt>Why is the first run slower?</dt>
-        <dd>It downloads the saved machine, about 18 MB. After that it is in your browser's cache and a run starts in about a second.</dd>
+        <dd>It downloads the saved machine, about 19 MB. After that it is in your browser's cache and a run starts in about a second.</dd>
         <dt>Does it work in Safari?</dt>
         <dd>Not with the command: Safari does not let a page reach 127.0.0.1. Use Chrome or Firefox.</dd>
         <dt>The page says this run would have no network. Why?</dt>

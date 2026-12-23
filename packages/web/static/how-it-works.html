@@ -4,6 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>unpipe: how it works</title>
+<meta name="description" content="How unpipe runs an install script on a Linux kernel in your browser tab, what it records, and what it can miss.">
+<meta property="og:site_name" content="unpipe">
+<meta property="og:type" content="website">
+<meta property="og:title" content="unpipe: how it works">
+<meta property="og:description" content="How unpipe runs an install script on a Linux kernel in your browser tab, what it records, and what it can miss.">
+<meta property="og:url" content="https://unpipe.crisidev.org/how-it-works.html">
+<meta property="og:image" content="https://unpipe.crisidev.org/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="unpipe: see what an install script does before you pipe it to sh.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#1a1b26">
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css">
 </head>
@@ -17,21 +29,21 @@
 </header>
 
 <main>
-  <p class="lede">unpipe runs an install script in a Linux machine inside your browser tab, watches what it does, and shows you a report. This page says how, and where it stops being useful.</p>
+  <p class="lede">unpipe runs an install script in a Linux machine inside your browser tab, watches what it does, and shows you a report. This page explains how that works and what it can miss.</p>
 
   <section class="topic">
     <h2>The machine</h2>
     <div>
-      <p>The script runs in a real Linux system: a Linux kernel compiled to WebAssembly (<a href="https://unkernel.dev">unkernel</a>), booting Debian 13 with systemd. You pick x86_64 or arm64. It has 2 CPUs and 2 GiB of memory by default; you can choose 1, 2 or 4 of each.</p>
-      <p>It does not boot each time. The page restores a saved machine, so it is ready in about a second. The first visit downloads that machine, about 19 MB; after that it comes from your browser's cache.</p>
-      <p>A saved machine keeps the CPUs and memory it was saved with, so only the default one comes with the page. Any other choice boots once in your browser, in a few seconds, from a smaller download, and is kept in its cache: the next run with that choice is as quick as the default. The CPUs are real threads: two or four let a script's programs run side by side, as they would on your machine.</p>
+      <p>The script runs on Debian 13 with systemd, booted by a Linux kernel compiled to WebAssembly (<a href="https://unkernel.dev">unkernel</a>). You pick x86_64 or arm64. It has 2 CPUs and 2 GiB of memory by default; you can choose 1, 2 or 4 of each.</p>
+      <p>The page restores a saved machine instead of booting one, so it is ready in about a second. The first visit downloads that machine, about 19 MB; after that it comes from your browser's cache.</p>
+      <p>A saved machine keeps the CPUs and memory it was saved with, so only the default one comes with the page. Any other choice boots once in your browser, which takes a few seconds, and is then kept in its cache, so the next run is as quick as the default. The CPUs are real threads: two or four let a script's programs run side by side, as they would on your machine.</p>
       <p>Every run starts from its saved machine and is thrown away when you close the tab.</p>
 <pre class="diagram">
 <b>script</b> ──▶ <b>this tab</b> ──▶ <b>Linux machine</b> ──▶ <b>report</b>
                          │
                          │ its network, one of:
                          ├── the unpipe command on 127.0.0.1 ──▶ your connection
-                         ├── the site's proxy ──▶ a VPN
+                         ├── the site's proxy ──▶ its connection
                          └── none
 </pre>
     </div>
@@ -40,8 +52,8 @@
   <section class="topic">
     <h2>Where the script goes</h2>
     <div>
-      <p>Nowhere but your browser, unless you share its report, which holds the script. A pasted script stays in the page. A script sent by the <code>unpipe</code> command travels in the part of the URL after <code>#</code>, which browsers never send to a server.</p>
-      <p>A script that came from the command is shown first and never starts on its own: a link can carry any script, so you press run.</p>
+      <p>It stays in your browser unless you share its report, which holds the script. A pasted script stays in the page. A script sent by the <code>unpipe</code> command travels in the part of the URL after <code>#</code>, which browsers never send to a server.</p>
+      <p>A link can carry any script, so one that arrives that way is only shown. It runs when you press run.</p>
       <p>Its arguments go the same way. <code>unpipe -- -y</code> runs it as <code>sh -s -- -y</code> would; on the page they are under settings.</p>
     </div>
   </section>
@@ -50,8 +62,8 @@
     <h2>The terminal</h2>
     <div>
       <p>The script runs on a terminal, as <code>curl … | sh</code> typed at yours: its standard input is the script, and <code>/dev/tty</code> is the terminal. Installers that ask a question open <code>/dev/tty</code>.</p>
-      <p>When the script opens it to read, the page says so and takes your typing: click the terminal and answer as you would at your own. Ctrl-C stops what it runs. Until then, typing goes nowhere.</p>
-      <p>The report says whether the run asked, and how many bytes were typed: what you typed is part of what the script did.</p>
+      <p>When the script opens it to read, the page says so and takes your typing: click the terminal and answer as you would at your own. Before that, typing does nothing. Ctrl-C stops what the script is running.</p>
+      <p>The report says whether the run asked, and how many bytes were typed, since your answers can change what the script does.</p>
     </div>
   </section>
 
@@ -60,7 +72,7 @@
     <div>
       <ul>
         <li>Files created, modified and deleted, found by comparing the disk with the machine before the run.</li>
-        <li>Every process and every program it ran, with its arguments. The record comes from the kernel itself, not from a program inside the machine that a script could stop or fool.</li>
+        <li>Every process and every program it ran, with its arguments. The kernel itself keeps this record: a tracing program inside the machine could be stopped or fooled by the script.</li>
         <li>Name lookups and connections, allowed or refused.</li>
         <li>Services and timers the script started or changed, and what was still running after it ended.</li>
         <li>Kernel-level actions: mounts, kernel settings, eBPF, signals and debugging aimed at other processes, the clock, the host name.</li>
@@ -74,13 +86,13 @@
   <section class="topic">
     <h2>Findings</h2>
     <div>
-      <p>The report starts with findings: about fifty fixed rules over what was recorded. Each says what the script did, why it matters, and shows the evidence. Three levels:</p>
+      <p>The report starts with findings: about fifty fixed rules over what was recorded. Each says what the script did and why it matters, and shows the evidence. There are three levels:</p>
       <ul>
         <li><span class="warn">warn</span>: read this before you run the script for real. A cron job, a change to shell startup files, SSH keys or sudo rules, a new setuid file, a connection to a bare IP address, processes left running.</li>
         <li><span class="notice">notice</span>: common in installers, worth knowing. Commands run as root, a new package source, deleted logs, data decoded at run time.</li>
         <li><span class="info">info</span>: context. Packages installed, files downloaded, programs added to the PATH.</li>
       </ul>
-      <p>A rule matches a fact, not an intent. Docker's installer raises several warnings, all expected; a short script with one warning may be the one to worry about.</p>
+      <p>A rule sees what a script did and cannot tell why. Docker's installer raises several warnings, all expected, while a single one from a short script may be worth worrying about.</p>
     </div>
   </section>
 
@@ -90,11 +102,11 @@
       <p>The machine reaches the internet in one of three ways, and the report says which.</p>
       <ul>
         <li>Through the <code>unpipe</code> command on your own machine. It runs a proxy on 127.0.0.1 for that one run, so the script's traffic leaves from your connection, as it would if you ran it.</li>
-        <li>Through the site's proxy, if the server has it turned on. Its traffic leaves through a VPN.</li>
-        <li>None. Connections are still recorded, and refused.</li>
+        <li>Through the site's proxy, if the server has it turned on. Its traffic leaves from the server's connection, or from the VPN it is set up with.</li>
+        <li>Not at all. Connections are still recorded, and refused.</li>
       </ul>
-      <p>In every case: TCP over IPv4 only, carried over a WebSocket. Private and local addresses (your LAN, loopback, cloud metadata, tailnets) are refused, and so is outgoing mail on port 25. A refused attempt is a finding.</p>
-      <p>Through the command, the script still reaches whatever your connection reaches at a public address: a service that lets in your address alone, your router's own page at your public address, a company network on public addresses over your VPN. Run it where that is nothing you mind, as you would run the script itself.</p>
+      <p>In every case only TCP over IPv4 works, carried over a WebSocket. Private and local addresses (your LAN, loopback, cloud metadata, tailnets) are refused, and so is outgoing mail on port 25. A refused attempt is a finding.</p>
+      <p>Through the command, the script still reaches whatever your connection reaches at a public address: a service that lets in your address alone, your router's own page at your public address, a company network on public addresses over your VPN. If that matters where you are, run it from another network.</p>
     </div>
   </section>
 
@@ -103,12 +115,12 @@
     <div>
       <ul>
         <li>A script can tell it is in a sandbox and behave. unpipe shows what a script did here, not what it would do on your machine.</li>
-        <li>Only the run is seen: until the script exits or the time limit ends, plus the grace time. A job scheduled for later is reported as scheduled; what it would run is not watched.</li>
+        <li>unpipe watches until the script exits or reaches the time limit, plus the grace time. A job scheduled for later is reported as scheduled; what it would run is not watched.</li>
         <li>The machine is Debian 13 with at most 4 CPUs and 4 GiB. A script that branches on the distribution, needs a GPU or real hardware, or loads kernel modules takes another path here, or fails.</li>
-        <li>No UDP and no IPv6.</li>
+        <li>There is no UDP and no IPv6.</li>
         <li>The rules are fixed. Something harmful that matches none of them shows up only in the lists of files, programs and connections.</li>
       </ul>
-      <p>A clean report is not a guarantee. It is a faster and more complete first read than the script's source alone.</p>
+      <p>A clean report is no guarantee, but it is a faster and more complete first read than the script's source alone.</p>
     </div>
   </section>
 

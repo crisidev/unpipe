@@ -148,7 +148,7 @@ await build({
   logLevel: "warning",
   plugins: [{ name: "sdk", setup: (b) => b.onResolve({ filter: /^unkernel$/ }, () => ({ path: "/sdk/web.mjs", external: true })) }],
 });
-for (const f of ["index.html", "shared.html", "how-it-works.html", "docs.html", "style.css", "logo.svg"]) await copyFile(join(HERE, "static", f), join(SITE, f));
+for (const f of ["index.html", "shared.html", "how-it-works.html", "docs.html", "style.css", "logo.svg", "card.png"]) await copyFile(join(HERE, "static", f), join(SITE, f));
 const sdk = join(ROOT, "node_modules/unkernel/dist");
 await mkdir(join(SITE, "sdk/_chunks"), { recursive: true });
 // cli.mjs is the SDK's command line (Node), not for a browser.

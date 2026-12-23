@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<!-- The link preview's picture: a headless browser's screenshot of this file at 1200x630, kept as static/card.png. -->
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1200px; height: 630px; padding: 52px 72px; background: #1a1b26; color: #c0caf5; font: 30px/1.5 MonoLisa, "JetBrains Mono", monospace; overflow: hidden; }
+  header { display: flex; align-items: center; gap: 32px; }
+  header p { font-size: 28px; }
+  header img { width: 128px; height: 128px; image-rendering: pixelated; }
+  h1 { font-size: 76px; line-height: 1.1; }
+  .dim { color: #737aa2; }
+  .win { margin-top: 44px; background: #16161e; border: 2px solid #292e42; border-radius: 14px; padding: 28px 36px; }
+  .win p { white-space: pre; }
+  .win p + p { margin-top: 6px; }
+  .cmd { margin-bottom: 20px; }
+  .r { color: #f7768e; } .y { color: #e0af68; } .g { color: #9ece6a; } .b { color: #7aa2f7; font-weight: 700; }
+</style>
+<header><img src="static/logo.svg" alt=""><div><h1>unpipe</h1><p class="dim">See what an install script does before you run it.</p></div></header>
+<div class="win">
+  <p class="cmd"><span class="r">❯</span><span class="y">❯</span><span class="g">❯</span> curl -fsSL example.com/install.sh | <span class="b">unpipe</span></p>
+  <p><span class="r">warn</span>    adds a scheduled job (cron)</p>
+  <p><span class="r">warn</span>    changes shell startup files</p>
+  <p><span class="r">warn</span>    creates setuid/setgid files</p>
+  <p><span class="y">notice</span>  runs commands as root (sudo/su)</p>
+</div>

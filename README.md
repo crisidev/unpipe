@@ -19,33 +19,36 @@ script, or send one from your terminal:
 curl -fsSL https://get.docker.com | unpipe
 ```
 
-The script reaches no server unless you share the report. It travels to
-the page in the URL's fragment, and runs in your tab.
+The script goes to the page in the URL's fragment and runs in your tab. It
+never reaches a server unless you share the report.
 
 ![sketchy.sh, a test installer, running in unpipe: the boot steps, the script's output, and the machine's CPU, memory, network and disk beside it](.github/screenshot.png)
 
 ## How it works
 
-- **The machine** is real Linux: a Linux kernel compiled to WebAssembly
-  ([unkernel](https://unkernel.dev)) booting Debian 13 with systemd, on
-  x86_64 or arm64, with 1, 2 or 4 CPUs and 1, 2 or 4 GiB of memory. The page
-  restores a saved machine, so it is ready in about a second.
-- **The record** comes from the kernel, not from inside the machine: every
-  program started, file written and connection made is traced where the
-  script cannot hide or stop it. Afterwards the disk is compared with a clean
-  copy of the machine.
-- **The network** is never your local network. Runs get the public internet
-  through the `unpipe` command on your computer (or a server's proxy, when it
-  offers one); loopback, private, link-local, CGNAT and reserved addresses
-  are refused, whatever names resolve to. Without either, connections are
-  recorded and refused.
-- **The report** groups it all, with findings that link to their evidence:
-  the program, the file or the connection. Reports can be shared by link.
+The machine is a Linux kernel compiled to WebAssembly
+([unkernel](https://unkernel.dev)), booting Debian 13 with systemd on x86_64
+or arm64, with 1, 2 or 4 CPUs and 1, 2 or 4 GiB of memory. The page restores
+a saved machine, so it is ready in about a second.
 
-The [how it works](https://unpipe.crisidev.org/how-it-works.html) page has
-the details, and the limits: a script can tell it is in a sandbox and behave,
-and unpipe shows what a script did there, not what it would do on your
-machine.
+The kernel itself records every program started, file written and connection
+made, where the script cannot hide or stop it. When the run ends, the disk is
+compared with a clean copy of the machine.
+
+The script gets the public internet through the `unpipe` command on your
+computer, or through the server's proxy if it offers one. It never gets your
+local network: loopback, private, link-local, CGNAT and reserved addresses
+are refused, whatever a name resolves to. With neither the command nor a
+proxy, connections are recorded and refused.
+
+The report puts all this together, and each finding links to the program,
+file or connection behind it. You can share a report with a link, and delete
+it with another.
+
+A script can tell it is in a sandbox and behave, so a clean report does not
+prove it is safe on your machine. The
+[how it works](https://unpipe.crisidev.org/how-it-works.html) page has the
+other limits and the details.
 
 ## The command
 
@@ -86,8 +89,8 @@ The image runs as user 65534 and writes shared reports under `/data/reports`.
 Its settings are environment variables, listed on the
 [docs](https://unpipe.crisidev.org/docs.html#server) page. The proxy is off
 unless `UNPIPE_WISP=on`. With it on, scripts from strangers connect out from
-wherever the server runs: give it a way out you do not mind (a VPN), and list
-your own addresses in `UNPIPE_REFUSE`.
+wherever the server runs, so send that traffic through a VPN and list your
+own addresses in `UNPIPE_REFUSE`.
 
 ## Develop
 
