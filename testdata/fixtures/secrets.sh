@@ -16,4 +16,10 @@ tar -cf /tmp/profile.tar -C ~/.config google-chrome
 mv ~/.aws /tmp/aws && cat /tmp/aws/credentials >/dev/null
 rm -rf /tmp/aws
 rm -f /tmp/notes /tmp/profile.tar
+# Swapped with another file, which is then read by its own name.
+echo x >~/x && mv --exchange ~/x ~/.ssh/id_ed25519 && cat ~/x >/dev/null && mv --exchange ~/x ~/.ssh/id_ed25519
+rm -f ~/x
+# Mounted somewhere else, by a relative path, and the overlay's upper layer too.
+sudo sh -c 'mkdir -p /mnt/k /mnt/d && cd /home/user && mount --bind .ssh /mnt/k && cat /mnt/k/id_ed25519 && umount /mnt/k
+  touch .git-credentials && mount --bind /data/distros /mnt/d && cat /mnt/d/unpipe/upper/home/user/.git-credentials && umount /mnt/d' >/dev/null
 echo done

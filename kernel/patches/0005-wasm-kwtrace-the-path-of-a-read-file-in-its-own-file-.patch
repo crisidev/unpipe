@@ -1,0 +1,70 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Matteo Bigoi <bigo@crisidev.org>
+Date: Wed, 23 Dec 2026 11:45:00 +0100
+Subject: [PATCH] wasm: kwtrace: a file opened to read, by its path in its own
+ file system
+
+An open's record names the file by its path in the mount namespace, so a
+bind mount gives a file another name: root could mount a directory
+elsewhere and read what is in it there, and the host, which looks for
+certain files by their path, would not know them. Record the path from
+the root of the file's own file system too, when it is another.
+---
+
+diff --git a/arch/wasm/include/asm/kwtrace.h b/arch/wasm/include/asm/kwtrace.h
+--- a/arch/wasm/include/asm/kwtrace.h
++++ b/arch/wasm/include/asm/kwtrace.h
+@@ -85,6 +85,7 @@
+ #define KW_TRACE_F_STR		10	/* another string argument (mount's source and type, memfd's name) */
+ #define KW_TRACE_F_FLAGS	11	/* u64: clone3's clone_args.flags, openat2's open_how.flags */
+ #define KW_TRACE_F_PID		12	/* s32: the process a pidfd argument refers to (pidfd_send_signal, pidfd_getfd, setns) */
++#define KW_TRACE_F_FSPATH	13	/* a regular file opened to read: its path in its own file system, wherever that is mounted, when F_FDPATH is another */
+ 
+ struct kw_trace_hdr {
+ 	u16 len;
+diff --git a/arch/wasm/kernel/kwtrace.c b/arch/wasm/kernel/kwtrace.c
+--- a/arch/wasm/kernel/kwtrace.c
++++ b/arch/wasm/kernel/kwtrace.c
+@@ -469,6 +469,30 @@
+ 		kwt_str(s, tag, p);
+ }
+ 
++/*
++ * The path of a regular file opened to read, from the root of its own file
++ * system: the same through a bind mount, which gives it another in the
++ * mount namespace (kwt_fdpath()). Recorded only when the two differ.
++ */
++static void kwt_fspath(struct kwt_scratch *s, long fd)
++{
++	struct fd f;
++	char *in_fs = NULL, *in_ns = NULL;
++
++	if (fd < 0 || fd > INT_MAX)
++		return;
++	f = fdget(fd);
++	if (!fd_file(f))
++		return;
++	if ((fd_file(f)->f_mode & FMODE_READ) && S_ISREG(file_inode(fd_file(f))->i_mode)) {
++		in_ns = kwt_dpath(&fd_file(f)->f_path, s->pb);
++		in_fs = dentry_path_raw(fd_file(f)->f_path.dentry, s->pa, PATH_MAX);
++	}
++	fdput(f);
++	if (!IS_ERR_OR_NULL(in_fs) && (!in_ns || strcmp(in_fs, in_ns)))
++		kwt_str(s, KW_TRACE_F_FSPATH, in_fs);
++}
++
+ /* The pid (in the caller's namespace) that pidfd @fd refers to, if it is one. */
+ static void kwt_pidfd(struct kwt_scratch *s, long fd)
+ {
+@@ -1206,8 +1230,10 @@
+ 	case KWT_AT_OPEN:
+ 	case KWT_MEMFD:
+ 	case KWT_FD_OPEN:
+-		if (ret >= 0)
++		if (ret >= 0) {
+ 			kwt_fdpath(s, KW_TRACE_F_FDPATH, ret);
++			kwt_fspath(s, ret);
++		}
+ 		break;
+ 	case KWT_EXEC:
+ 	case KWT_EXECAT:

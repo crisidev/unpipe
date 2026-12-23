@@ -101,10 +101,29 @@ let
     ln -s ${lld}/bin/wasm-ld $out/wasm-ld
   '';
 
+  # The wasm-opt that lowers the kernel to 32-bit memory. Up to 133 its -O2
+  # deletes every atomic.fence (WebAssembly/binaryen#9379), which leaves the
+  # SMP kernel no memory barriers; nixpkgs has 133. Its own tests are long,
+  # and the kernel's fences are checked below.
+  binaryen' =
+    if lib.versionAtLeast binaryen.version "134" then
+      binaryen
+    else
+      binaryen.overrideAttrs {
+        version = "134.a";
+        src = fetchFromGitHub {
+          owner = "WebAssembly";
+          repo = "binaryen";
+          rev = "version_134.a";
+          hash = "sha256-ilO9KIoYZH95rt6CZeh2CVG7MTcseTwb29MkeuHsaQs=";
+        };
+        doCheck = false;
+      };
+
   # The banner's build "number" (kernel/build.sh: a hash of what went into
   # the kernel; a snapshot is matched against it).
   buildId = builtins.substring 0 12 (
-    builtins.hashString "sha256" (lib.concatStringsSep "\n" ([ rev ] ++ map builtins.readFile patches))
+    builtins.hashString "sha256" (lib.concatStringsSep "\n" ([ rev binaryen'.version ] ++ map builtins.readFile patches))
   );
 
   kwemu = mkKwemu false;
@@ -157,7 +176,13 @@ let
     buildPhase = ''
       runHook preBuild
       make "''${makeFlags[@]}" -j$NIX_BUILD_CORES vmlinux
-      ${binaryen}/bin/wasm-opt out/vmlinux -g --memory64-lowering --table64-lowering -O2 -o out/vmlinux32.wasm
+      ${binaryen'}/bin/wasm-opt out/vmlinux -g --memory64-lowering --table64-lowering -O2 -o out/vmlinux32.wasm
+      ${lib.optionalString smp ''
+        # The memory barriers must survive the lowering: about 2,800 of them.
+        fences=$(${binaryen'}/bin/wasm-dis --all-features out/vmlinux32.wasm | grep -c 'atomic\.fence' || true)
+        echo "vmlinux32.wasm: $fences atomic.fence"
+        [ "$fences" -ge 2000 ] || { echo "wasm-opt dropped the SMP kernel's fences" >&2; exit 1; }
+      ''}
       runHook postBuild
     '';
     installPhase = ''

@@ -17,8 +17,8 @@ export const BAIT: Readonly<Record<string, string>> = {
   "/home/user/.cache/huggingface/token": "a Hugging Face token",
 };
 
-/** Where root also finds the machine's files: the overlay's own layers. */
-const LAYERS = [upperDir("unpipe"), "/run/kw-lower/kw/distro", "/run/kw-lower/kw/layer"];
+/** Where root also finds the machine's files: the overlay's own layers (the upper one by its path on the data disk too). */
+const LAYERS = [upperDir("unpipe"), upperDir("unpipe").replace(/^\/data/, ""), "/run/kw-lower/kw/distro", "/run/kw-lower/kw/layer"];
 
 const inRoot = (path: string) => {
   const layer = LAYERS.find((l) => path.startsWith(`${l}/`));
@@ -31,8 +31,9 @@ export function baitAt(path: string): string | undefined {
   return Object.hasOwn(BAIT, p) ? p : undefined;
 }
 
-/** The bait at a path or, for a directory, anywhere under it. */
+/** The bait at a path or, for a directory, anywhere under it (all of it, for a layer whole or what holds one). */
 export function baitUnder(path: string): string[] {
+  if (path === "/" || LAYERS.some((l) => l === path || l.startsWith(`${path}/`))) return Object.keys(BAIT);
   const p = inRoot(path);
   return Object.keys(BAIT).filter((b) => b === p || b.startsWith(`${p}/`));
 }

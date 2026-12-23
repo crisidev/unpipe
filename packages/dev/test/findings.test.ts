@@ -50,7 +50,8 @@ describe("the bait", () => {
     assert.equal(baitAt("constructor"), undefined);
     assert.deepEqual(baitUnder("/home/user/.ssh"), [key]);
     assert.deepEqual(baitUnder("/home/user/.ss"), []);
-    assert.equal(baitUnder("/home").length, Object.keys(BAIT).length);
+    for (const all of ["/", "/home", "/data", "/data/distros/unpipe/upper", "/run/kw-lower/kw/distro"]) assert.equal(baitUnder(all).length, Object.keys(BAIT).length, all);
+    assert.deepEqual(baitUnder("/data/distros/unpipe/upper/home/user/.ssh"), [key]);
   });
 });
 

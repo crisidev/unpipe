@@ -24,7 +24,7 @@ const FLAG_X86 = 2, FLAG_IA32 = 4;
 // x86-64 ones): not decoded, numbered IA32_RAW + their i386 number.
 const IA32_RAW = 0x20000;
 const IA32_EXEC = new Set([IA32_RAW + 11, IA32_RAW + 358]); // execve, execveat
-const F = { PATH: 1, PATH2: 2, TARGET: 3, ARGV: 4, ADDR: 5, FDPATH: 6, EXE: 7, CGROUP: 8, CHILD: 9, STR: 10, FLAGS: 11, PID: 12 } as const;
+const F = { PATH: 1, PATH2: 2, TARGET: 3, ARGV: 4, ADDR: 5, FDPATH: 6, EXE: 7, CGROUP: 8, CHILD: 9, STR: 10, FLAGS: 11, PID: 12, FSPATH: 13 } as const;
 
 /** arm64's (asm-generic) syscall numbers (include/uapi/asm-generic/unistd.h, Linux 7.3). */
 const NAMES: Record<number, string> = {
@@ -96,6 +96,7 @@ const NAMES: Record<number, string> = {
 };
 
 const O_WRONLY = 1, O_RDWR = 2, O_CREAT = 0o100, O_TRUNC = 0o1000, O_PATH = 0o10000000;
+const RENAME_EXCHANGE = 2;
 
 /** What createKernel's low-level Kernel offers (vm.kernel). */
 export interface TracedKernel {
@@ -292,7 +293,9 @@ export class KernelTrace {
     const a = this.#addr;
     const size = dv.getUint32(a + T_SIZE, true);
     const data = Number(dv.getBigUint64(a + T_DATA, true));
-    const head = dv.getBigUint64(a + T_HEAD, true);
+    // The kernel writes head after the records it covers: read so that
+    // they are seen too, on a host that would reorder plain loads (arm64).
+    const head = Atomics.load(new BigUint64Array(buf, a + T_HEAD, 1), 0);
     let tail = dv.getBigUint64(a + T_TAIL, true);
     const mask = BigInt(size - 1);
     while (tail < head) {
@@ -304,7 +307,7 @@ export class KernelTrace {
       else if (type !== TYPE_PAD) this.#record(dv, buf, at, type);
       tail += BigInt(len);
     }
-    dv.setBigUint64(a + T_TAIL, tail, true);
+    Atomics.store(new BigUint64Array(buf, a + T_TAIL, 1), 0, tail);
     this.lost = Number(dv.getBigUint64(a + T_LOST, true));
     this.records = Number(dv.getBigUint64(a + T_RECORDS, true));
   }
@@ -355,7 +358,9 @@ export class KernelTrace {
       // it, and tgkill(its pid, …), as raise() does (dash raises SIGINT
       // when its job dies of one).
       !this.trace.calls.some((c) => c.proc === p.key && after(c.t) && !((c.name === "kill" || c.name === "tgkill") && Number(c.args[0]) === p.pid)) &&
-      !this.trace.connects.some((c) => c.proc === p.key && after(c.t));
+      !this.trace.connects.some((c) => c.proc === p.key && after(c.t)) &&
+      // It reads no bait, before or after.
+      !this.trace.reads?.some((r) => r.proc === p.key);
     // Threads and forks of theirs that never ran a program (a subshell) go
     // with them, held to the same: made before the root, doing nothing
     // after it. One that ran a program is not the launcher's doing: it stays.
@@ -392,6 +397,7 @@ export class KernelTrace {
     this.trace.files = this.trace.files.filter((f) => !w.has(f.proc));
     this.trace.calls = this.trace.calls.filter((c) => !w.has(c.proc));
     this.trace.connects = this.trace.connects.filter((c) => !w.has(c.proc));
+    this.trace.reads = this.trace.reads?.filter((r) => !w.has(r.proc));
   }
 
   /** The pids of launcher processes that did what the launcher never does (#dropLauncher): kept in the trace. */
@@ -605,8 +611,10 @@ export class KernelTrace {
       this.trace.calls.push({ proc: p.key, t, name, ret, args: callArgs, path, path2, fdpath, target, strs });
     };
     const mode = (m: bigint) => `0${(Number(m) & 0o7777).toString(8)}`;
+    // By where it is in its own file system too: a bind mount gives it another path.
     const read = (file: string | undefined) => {
-      const bait = file !== undefined ? baitAt(file) : undefined;
+      const inFs = str(f1(F.FSPATH));
+      const bait = (file !== undefined ? baitAt(file) : undefined) ?? (inFs !== undefined ? baitAt(inFs) : undefined);
       if (bait !== undefined) this.#read(p.key, t, bait);
     };
     // Moved or linked elsewhere, it is read there under another name: taken here.
@@ -693,6 +701,8 @@ export class KernelTrace {
       case "renameat2":
         push("rename", path2, { from: path });
         taken(path);
+        // Exchanged, the second name's file moves too.
+        if (name === "renameat2" && Number(args[4]) & RENAME_EXCHANGE) taken(path2);
         return;
       case "linkat":
         push("link", path2, { from: path });
