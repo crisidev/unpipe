@@ -44,13 +44,13 @@ let
   # package-lock.json pins for the SDK, so the two never part.
   lock = (lib.importJSON ../package-lock.json).packages."node_modules/unkernel";
   releaseVersion = lock.version;
-  rev = "0a4399e8169363cce59d614ca07ea321f95cc79e";
+  rev = "81da182fb05da2259df2f1fc886f75b24cbddd40";
   version = "${releaseVersion}-x86exp-${builtins.substring 0 7 rev}";
   src = fetchFromGitHub {
     owner = "pithings";
     repo = "unkernel";
     inherit rev;
-    hash = "sha256-F5M5G87kRwntGbuOPmcTlP8J3imTIx/saognm2LvR6I=";
+    hash = "sha256-YxJ4A3lf1aokz53uByDQZkwoZ0/INJu69QlaldfMvMY=";
   };
   # kernel/build.sh: LINUX_BASE 5c986616994475d0e5f56f22dfddd2fadcd2c07b = v7.3.8.
   linuxSrc = fetchurl {
