@@ -6,6 +6,16 @@
 
 <p align="center"><em>Don't pipe it, unpipe it.</em></p>
 
+<p align="center">
+  <a href="https://github.com/crisidev/unpipe/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/crisidev/unpipe/ci.yml?branch=main&amp;style=for-the-badge&amp;label=ci" alt="CI"></a>
+  <a href="https://github.com/crisidev/unpipe/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/crisidev/unpipe/release.yml?style=for-the-badge&amp;label=release" alt="Release"></a>
+  <a href="https://crates.io/crates/unpipe"><img src="https://img.shields.io/crates/v/unpipe?style=for-the-badge" alt="crates.io version"></a>
+  <a href="https://crates.io/crates/unpipe"><img src="https://img.shields.io/crates/d/unpipe?style=for-the-badge" alt="crates.io downloads"></a>
+  <a href="https://hub.docker.com/r/crisidev/unpipe"><img src="https://img.shields.io/docker/v/crisidev/unpipe?sort=semver&amp;style=for-the-badge&amp;label=docker" alt="Docker image version"></a>
+  <a href="https://hub.docker.com/r/crisidev/unpipe"><img src="https://img.shields.io/docker/pulls/crisidev/unpipe?style=for-the-badge" alt="Docker pulls"></a>
+  <a href="https://github.com/crisidev/unpipe/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=for-the-badge" alt="MIT license"></a>
+</p>
+
 `curl -fsSL https://example.com/install.sh | sh` runs a stranger's script on
 your machine. unpipe runs it first in a throwaway Linux machine inside your
 browser tab, watches everything it does, and shows you a report: the programs
