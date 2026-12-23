@@ -1,6 +1,6 @@
 {
   "name": "unpipe",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "description": "See what an install script does before you pipe it to sh.",
   "license": "MIT",

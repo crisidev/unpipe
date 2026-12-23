@@ -1757,7 +1757,7 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 
 [[package]]
 name = "unpipe"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "axum",
  "base64",
@@ -1776,7 +1776,7 @@ dependencies = [
 
 [[package]]
 name = "unpipe-server"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "axum",
  "bytes",
@@ -1799,7 +1799,7 @@ dependencies = [
 
 [[package]]
 name = "unpipe-wisp"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "axum",
  "bytes",
