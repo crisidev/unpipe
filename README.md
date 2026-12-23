@@ -33,7 +33,11 @@ a saved machine, so it is ready in about a second.
 
 The kernel itself records every program started, file written and connection
 made, where the script cannot hide or stop it. When the run ends, the disk is
-compared with a clean copy of the machine.
+compared with a clean copy of the machine. The machine also holds fake SSH,
+AWS and AI keys, saved passwords and a crypto wallet, and a script that opens
+one gets a warning.
+
+After a run you can open a shell in the machine as the script left it.
 
 The script gets the public internet through the `unpipe` command on your
 computer, or through the server's proxy if it offers one. It never gets your

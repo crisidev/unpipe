@@ -1,0 +1,68 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Matteo Bigoi <bigo@crisidev.org>
+Date: Wed, 23 Dec 2026 10:30:00 +0100
+Subject: [PATCH] wasm: kwtrace: let user space go on after the flush
+
+The host's flush froze user space for good: the machine was stopped next.
+It now stays frozen until the host sets kw_trace.flush back to 0, then is
+thawed as it was, so a person can look around in the machine once its disk
+has been read. The host may ask again.
+---
+ arch/wasm/include/asm/kwtrace.h |  2 +-
+ arch/wasm/kernel/kwtrace.c      | 34 +++++++++++++++++++++++++---------
+ 2 files changed, 26 insertions(+), 10 deletions(-)
+
+diff --git a/arch/wasm/include/asm/kwtrace.h b/arch/wasm/include/asm/kwtrace.h
+--- a/arch/wasm/include/asm/kwtrace.h
++++ b/arch/wasm/include/asm/kwtrace.h
+@@ -146,7 +146,7 @@
+ 	u64 tail;	/* host: bytes read */
+ 	u64 lost;	/* records dropped: no room even after a yield, or no memory */
+ 	u64 records;	/* records written */
+-	u32 flush;	/* host: 1 asks to stop user space and flush the disks */
++	u32 flush;	/* host: 1 asks to stop user space and flush the disks; 0 after, to let it go on */
+ 	u32 flushed;	/* kernel: 1 flushed, 2 flushed but user space would not stop */
+ 	u32 sample_ms;	/* host: a KW_TRACE_SAMPLE every this many ms while enabled; 0: none */
+ 	u32 _pad1;
+diff --git a/arch/wasm/kernel/kwtrace.c b/arch/wasm/kernel/kwtrace.c
+--- a/arch/wasm/kernel/kwtrace.c
++++ b/arch/wasm/kernel/kwtrace.c
+@@ -1289,19 +1289,31 @@
+  * syncs, then answers in kw_trace.flushed. It is the kernel's own thread,
+  * so no signal stops it; a task that will not freeze (stuck in the kernel)
+  * makes freeze_processes() give up after 20 s, and the host is told.
++ *
++ * User space stays frozen until the host takes its request back
++ * (kw_trace.flush = 0): then it goes on where it was, for a person to look
++ * around in once the disk has been read. A failed freeze has let every
++ * task go already.
+  */
+ static int kwt_flusher(void *unused)
+ {
+ 	int err;
+ 
+-	while (!READ_ONCE(kw_trace.flush)) {
+-		/* A snapshot parks it here (the template every run resumes). */
+-		kw_park_point(kwt_flusher, NULL);
+-		schedule_timeout_interruptible(msecs_to_jiffies(50));
++	for (;;) {
++		while (!READ_ONCE(kw_trace.flush)) {
++			/* A snapshot parks it here (the template every run resumes). */
++			kw_park_point(kwt_flusher, NULL);
++			schedule_timeout_interruptible(msecs_to_jiffies(50));
++		}
++		err = freeze_processes();
++		ksys_sync();
++		WRITE_ONCE(kw_trace.flushed, err ? 2 : 1);
++		while (READ_ONCE(kw_trace.flush))
++			schedule_timeout_uninterruptible(msecs_to_jiffies(50));
++		if (!err)
++			thaw_processes();
++		WRITE_ONCE(kw_trace.flushed, 0);
+ 	}
+-	err = freeze_processes();
+-	ksys_sync();
+-	WRITE_ONCE(kw_trace.flushed, err ? 2 : 1);
+ 	return 0;
+ }
+ 

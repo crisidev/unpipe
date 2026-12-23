@@ -140,6 +140,8 @@ let monitor: Monitor | undefined;
 let worker: Worker | undefined;
 const runner = () => (worker ??= new Worker("/runner.js", { type: "module", name: "unpipe machine" }));
 let term: Term | undefined;
+/** The last run's machine is still there, for a shell in it (shell.ts). */
+let kept = false;
 /** The script waiting for the panel's answer. */
 let pending: Job | undefined;
 
@@ -167,6 +169,7 @@ async function start(job: Job) {
 async function run(job: Job, network: Network, found: { foundMs?: number; silent?: number } = {}) {
   if (running) return;
   running = true;
+  kept = false;
   const { script, source, text } = job;
   const arch = archNow();
   const graceS = number("grace"), timeoutS = number("timeout");
@@ -248,6 +251,12 @@ async function run(job: Job, network: Network, found: { foundMs?: number; silent
             return mon.push(m.s, m.st);
           case "output":
             return then(() => tm.write(m.stream, m.chunk));
+          case "kept":
+            kept = true;
+            return;
+          case "gone":
+            kept = false;
+            return;
           case "asked":
             // The script reads its terminal: the reader may answer it, as at their own.
             return then(() => {
@@ -425,11 +434,35 @@ function showReport(rep: Report, names: { source: string; command: string }) {
     line.replaceChildren(panel);
     line.hidden = false;
   };
+  // The machine as the script left it: a shell in it, for whoever wants to look around.
+  const box = $("shell");
+  box.hidden = true;
+  const actions = [json, share];
+  if (kept) {
+    const look = el("button", "btn", "open a shell");
+    look.id = "look";
+    look.title = "In the machine as the script left it. It has no network, and nothing you do there changes the report.";
+    actions.unshift(look);
+    look.addEventListener("click", async () => {
+      look.disabled = true;
+      try {
+        // Its terminal is a script of its own, loaded only for this.
+        const at = "/shell.js";
+        const { openShell } = (await import(at)) as typeof import("./shell.ts");
+        await openShell(box, runner());
+      } catch (e) {
+        box.textContent = `The shell could not be opened: ${e instanceof Error ? e.message : String(e)}`;
+        box.hidden = false;
+      }
+      look.disabled = !kept;
+      if (!kept) look.title = "The machine is gone: run the script again for another.";
+    });
+  }
   // A pasted one-liner is shown as it was typed: the report itself does not record its words.
   const oneLiner = rep.script.source !== "stdin" && !names.command.startsWith(`${rep.script.shell} install.sh`);
-  renderReportView($("report"), rep, { actions: [json, share], ...(oneLiner ? names : {}) });
+  renderReportView($("report"), rep, { actions, ...(oneLiner ? names : {}) });
   // The share line sits right under the verdict.
-  $("report").querySelector(".verdict")?.after(line);
+  $("report").querySelector(".verdict")?.after(line, box);
 }
 
 function download(rep: Report) {

@@ -80,6 +80,7 @@ export interface Net {
   bytes: { rx: number; tx: number };
   /** Stop recording (setup traffic before the script runs is not the script's). */
   reset(): void;
+  /** The end of the network: what is open is dropped, and nothing more goes out or is looked up. */
   close(): void;
 }
 
@@ -105,6 +106,8 @@ export function createNet(inner: NetBackend, refusedAddress: (ip: string) => Ref
   const lookups: Lookup[] = [];
   const connections: Connection[] = [];
   const bytes = { rx: 0, tx: 0 };
+  // Closed: a machine kept after its run (engine.ts) has no network any more.
+  let closed = false;
 
   const logged: NetBackend = {
     connect(addr, ev) {
@@ -128,6 +131,7 @@ export function createNet(inner: NetBackend, refusedAddress: (ip: string) => Ref
     },
     udp: inner.udp ? (addr, ev) => inner.udp!(addr, ev) : undefined,
     async lookup(name) {
+      if (closed) throw Object.assign(new Error(`${name}: offline`), { code: "ENOTFOUND" });
       const addresses = await inner.lookup(name).catch((e: unknown) => {
         lookups.push({ name, addresses: [] });
         throw e;
@@ -157,6 +161,7 @@ export function createNet(inner: NetBackend, refusedAddress: (ip: string) => Ref
   };
 
   const policy = async (c: NetPolicyInfo) => {
+    if (closed) return false;
     // An IP literal in SNI or Host names nothing: the connection is to a bare address.
     const sniffed = c.name && !isIP(c.name) ? c.name : undefined;
     const { reason, dial, resolved } = await decide(c, sniffed).catch(() => ({ reason: "no address" as Refusal, dial: undefined, resolved: undefined }));
@@ -189,6 +194,9 @@ export function createNet(inner: NetBackend, refusedAddress: (ip: string) => Ref
       connections.length = 0;
       bytes.rx = bytes.tx = 0;
     },
-    close: () => backend.close(),
+    close() {
+      closed = true;
+      backend.close();
+    },
   };
 }

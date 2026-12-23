@@ -3,6 +3,7 @@
 // syscall outside its hot list into a ring in kernel memory; the host finds
 // the ring by the exported symbol kw_trace and drains it. Guest user space
 // cannot see it, stop it or write to it.
+import { baitAt, baitUnder } from "./bait.ts";
 import { type Isa, type Proc, SIGNALS, type Trace } from "./trace.ts";
 
 // struct kw_trace (asm/kwtrace.h)
@@ -94,7 +95,7 @@ const NAMES: Record<number, string> = {
   471: "rseq_slice_yield", 472: "fchroot", 473: "syscalls",
 };
 
-const O_WRONLY = 1, O_RDWR = 2, O_CREAT = 0o100, O_TRUNC = 0o1000;
+const O_WRONLY = 1, O_RDWR = 2, O_CREAT = 0o100, O_TRUNC = 0o1000, O_PATH = 0o10000000;
 
 /** What createKernel's low-level Kernel offers (vm.kernel). */
 export interface TracedKernel {
@@ -198,6 +199,7 @@ export class KernelTrace {
     procs: new Map(),
     pids: new Map(),
     files: [],
+    reads: [],
     connects: [],
     calls: [],
   };
@@ -273,6 +275,14 @@ export class KernelTrace {
       await new Promise((r) => setTimeout(r, 50));
     }
     return "timeout";
+  }
+
+  /** Let user space go on where the flush froze it. */
+  async thaw(timeoutMs: number): Promise<void> {
+    new DataView(this.#k.memory.buffer).setUint32(this.#addr + T_FLUSH, 0, true);
+    for (const end = Date.now() + timeoutMs; Date.now() < end; await new Promise((r) => setTimeout(r, 20)))
+      if (new DataView(this.#k.memory.buffer).getUint32(this.#addr + T_FLUSHED, true) === 0) return;
+    throw new Error("the machine did not wake up");
   }
 
   /** Read every record the kernel has written since the last drain. */
@@ -498,6 +508,12 @@ export class KernelTrace {
     this.onSample?.(s);
   }
 
+  /** Bait opened by a process: once each, however often it is read. */
+  #read(proc: number, t: string, path: string): void {
+    const reads = (this.trace.reads ??= []);
+    if (!reads.some((r) => r.proc === proc && r.path === path)) reads.push({ proc, t, path });
+  }
+
   #record(dv: DataView, buf: ArrayBufferLike, at: number, type: number): void {
     const tid = dv.getUint32(at + H_TID, true);
     const tgid = dv.getUint32(at + H_TGID, true);
@@ -589,6 +605,14 @@ export class KernelTrace {
       this.trace.calls.push({ proc: p.key, t, name, ret, args: callArgs, path, path2, fdpath, target, strs });
     };
     const mode = (m: bigint) => `0${(Number(m) & 0o7777).toString(8)}`;
+    const read = (file: string | undefined) => {
+      const bait = file !== undefined ? baitAt(file) : undefined;
+      if (bait !== undefined) this.#read(p.key, t, bait);
+    };
+    // Moved or linked elsewhere, it is read there under another name: taken here.
+    const taken = (from: string | undefined) => {
+      if (ok && from !== undefined) for (const bait of baitUnder(from)) this.#read(p.key, t, bait);
+    };
     const push = (op: Trace["files"][number]["op"], file: string | undefined, extra: { from?: string; mode?: string } = {}) => {
       if (!ok) return;
       if (file) this.trace.files.push({ proc: p.key, t, op, path: file, ...extra });
@@ -645,6 +669,7 @@ export class KernelTrace {
         const fl = f1(F.FLAGS);
         const flags = Number(fl && fl.length >= 8 ? new DataView(fl.buffer, fl.byteOffset, 8).getBigUint64(0, true) : args[2]);
         if (flags & (O_WRONLY | O_RDWR | O_CREAT | O_TRUNC)) push(flags & O_CREAT ? "create" : "write", fdpath ?? path);
+        if (ok && !(flags & (O_WRONLY | O_PATH))) read(fdpath ?? path);
         // Open to read (O_RDONLY is 0): the run may ask a person something.
         if (ok && !this.#asked && (flags & O_WRONLY) === 0) {
           const file = fdpath ?? path;
@@ -657,15 +682,21 @@ export class KernelTrace {
         }
         return;
       }
+      case "open_by_handle_at":
+        // The first path is the mount's, the last the file opened.
+        if (ok && !(Number(args[2]) & (O_WRONLY | O_PATH))) read(str(fields[F.FDPATH]?.at(-1)));
+        return;
       case "unlinkat":
         push("unlink", path);
         return;
       case "renameat":
       case "renameat2":
         push("rename", path2, { from: path });
+        taken(path);
         return;
       case "linkat":
         push("link", path2, { from: path });
+        taken(path);
         return;
       case "mkdirat":
         push("mkdir", path, { mode: mode(args[2]) });

@@ -43,6 +43,13 @@ export interface FileOp {
   mode?: string;
 }
 
+/** The bait (bait.ts) a process opened to read, by its path in BAIT. */
+export interface ReadOp {
+  proc: number;
+  t: string;
+  path: string;
+}
+
 export interface ConnectOp {
   proc: number;
   t: string;
@@ -80,6 +87,8 @@ export interface Trace {
   /** pid → the keys of every process that had it, in the order they were seen. */
   pids: Map<number, number[]>;
   files: FileOp[];
+  /** Bait opened to read; absent in recordings from before there was any. */
+  reads?: ReadOp[];
   connects: ConnectOp[];
   calls: Call[];
   /** The key of the script's shell: the process that exec'd with the run's marker. */

@@ -1,6 +1,7 @@
 // Every detector, and running them over a run. A new kind of finding is a
 // Detector in its area's file, listed here: within a severity, findings show
 // in this order.
+import * as access from "./access.ts";
 import type { Context } from "./context.ts";
 import * as exec from "./exec.ts";
 import * as files from "./files.ts";
@@ -14,6 +15,7 @@ import * as system from "./system.ts";
 import type { Detector, Finding, Severity } from "./types.ts";
 
 export const DETECTORS: readonly Detector[] = [
+  access.bait,
   ...pathDetectors,
   exec.pid1,
   kernel.tunables,

@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import { makeContext } from "../../core/src/findings/context.ts";
+import { BAIT, baitAt, baitUnder } from "../../core/src/bait.ts";
+import { baitFiles } from "../src/baitfiles.ts";
 import { DETECTORS, detect } from "../../core/src/findings/index.ts";
 import type { Finding } from "../../core/src/findings/types.ts";
 import type { Change } from "../../core/src/fsdiff.ts";
@@ -35,8 +37,29 @@ describe("the registry", () => {
   });
 });
 
+describe("the bait", () => {
+  test("each is in the machine, and nothing else but the public key", () => {
+    const made = Object.keys(baitFiles()).map((p) => `/home/user/${p}`);
+    assert.deepEqual(made.filter((p) => !p.endsWith(".pub")).sort(), Object.keys(BAIT).sort());
+  });
+  test("the same bytes every time: the image is reproducible", () => assert.deepEqual(baitFiles(), baitFiles()));
+  test("found by its path in any of the overlay's layers", () => {
+    const key = "/home/user/.ssh/id_ed25519";
+    for (const at of ["", "/data/distros/unpipe/upper", "/run/kw-lower/kw/distro"]) assert.equal(baitAt(at + key), key);
+    assert.equal(baitAt(`${key}.pub`), undefined);
+    assert.equal(baitAt("constructor"), undefined);
+    assert.deepEqual(baitUnder("/home/user/.ssh"), [key]);
+    assert.deepEqual(baitUnder("/home/user/.ss"), []);
+    assert.equal(baitUnder("/home").length, Object.keys(BAIT).length);
+  });
+});
+
 // A detector, the recording it fires in, and part of a line of its evidence.
 const RECORDED: [id: string, run: string, evidence: string][] = [
+  ["access.bait", "secrets.x86_64", "/home/user/.ssh/id_ed25519 (an SSH private key) ← cat (pid"],
+  // As root, from the image under the overlay; and moved away first.
+  ["access.bait", "secrets.x86_64", "/home/user/.config/solana/id.json (a crypto wallet's key) ← cat (pid"],
+  ["access.bait", "secrets.x86_64", "/home/user/.aws/credentials (AWS access keys) ← mv (pid"],
   ["access.accounts", "disguise.x86_64", "/etc/passwd"],
   ["access.ssh", "docker.x86_64", "/etc/ssh/ssh_config"],
   ["disk.raw", "disguise.x86_64", "mknod block device /tmp/unpipe-disk ← mknod"],
@@ -102,6 +125,13 @@ describe("on recorded runs", () => {
       const shape = (r: Report) => r.findings.map((f) => `${f.id} ${f.evidence.length}`);
       assert.deepEqual(shape(report(`${name}.x86_64`)), shape(report(`${name}.arm64`)));
     });
+
+  test("the bait: every one read is found, and looking is not reading", () => {
+    const lines = finding(report("secrets.x86_64").findings, "access.bait")!.evidence.map((e) => e.text);
+    for (const path of Object.keys(BAIT)) assert.ok(lines.some((l) => l.startsWith(`${path} (`)), path);
+    // The script lists ~/.ssh, reads the public key and stats a password file: none of that shows.
+    assert.ok(!lines.some((l) => / ← (ls|stat) /.test(l) || l.includes(".pub")), lines.join("\n"));
+  });
 
   test("the terminal never gets the guest's control characters", () => {
     const out = renderReport(report("evasion.x86_64")).replace(/\x1b\[[0-9;]*m/g, ""); // our own colours

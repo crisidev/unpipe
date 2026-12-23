@@ -13,7 +13,7 @@
 set -u
 cd "$(dirname "$0")/.." || exit
 FIXTURES=("$@")
-[ ${#FIXTURES[@]} -gt 0 ] || FIXTURES=(sketchy tamper hide evasion reach symlinks flush kernel disguise stop pids x86 busy docker)
+[ ${#FIXTURES[@]} -gt 0 ] || FIXTURES=(sketchy tamper hide evasion reach symlinks flush kernel disguise stop pids x86 busy secrets docker)
 RUNS=testdata/runs
 LOGS=$(mktemp -d "${TMPDIR:-/tmp}/record-matrix.XXXX")
 

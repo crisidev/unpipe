@@ -30,6 +30,7 @@ import {
   upperDir,
 } from "../../core/src/fsdiff.ts";
 import type { KernelState, Listing } from "../../core/src/fsdiff.ts";
+import { BAIT_DIR, BAIT_SETUP, baitTree } from "./baitfiles.ts";
 import { BASE_FILES, BASE_PACKAGES, BASE_SETUP, DEBS_DIR, UNITS_SCRIPT } from "../../core/src/guest.ts";
 import type { Units } from "../../core/src/guest.ts";
 import { bootMachine } from "../../core/src/boot.ts";
@@ -126,7 +127,7 @@ const MKFS_EROFS = ["--quiet", "-zlz4hc,12", "-C65536", "-L", "kwroot", "-T", St
 async function ensureImage(arch: Arch, progress: (m: string) => void): Promise<{ name: string; id: string; image: string; upper: string }> {
   const stock = await stockDistro(arch);
   const debs = debsDir(arch);
-  const key = keyOf(arch, stock.image, (await stat(stock.image)).mtimeMs, IMAGE_FORMAT, BASE_SETUP, BASE_FILES, debs, REPRODUCIBLE(""), PACK_SCRIPT, MKFS_EROFS);
+  const key = keyOf(arch, stock.image, (await stat(stock.image)).mtimeMs, IMAGE_FORMAT, BASE_SETUP, BASE_FILES, BAIT_SETUP, Object.values(baitTree()).map((b) => createHash("sha256").update(b).digest("hex")), debs, REPRODUCIBLE(""), PACK_SCRIPT, MKFS_EROFS);
   const image = join(cacheDir(), `image-${arch}-${key}.erofs`);
   // Its id (/usr/lib/kw-image): what a report names it by.
   const id = `${IMAGE_NAME}-${arch}-${key}`;
@@ -150,8 +151,9 @@ async function ensureImage(arch: Arch, progress: (m: string) => void): Promise<{
   try {
     await vm.mount("/run/unpipe-base", BASE_FILES, { readOnly: true });
     await vm.mount(DEBS_DIR, debsTree(debs), { readOnly: true });
+    await vm.mount(BAIT_DIR, baitTree(), { readOnly: true });
     const marks = `printf '%s\\n' ${IMAGE_NAME} > /usr/lib/kw-distro\nprintf '%s\\n' ${id} > /usr/lib/kw-image`;
-    const r = await root(vm, `${BASE_SETUP}\n${marks}\n${REPRODUCIBLE(createHash("sha256").update(id).digest("hex").slice(0, 32))}\nsync`);
+    const r = await root(vm, `${BASE_SETUP}\n${BAIT_SETUP}\n${marks}\n${REPRODUCIBLE(createHash("sha256").update(id).digest("hex").slice(0, 32))}\nsync`);
     if (r.exitCode !== 0) throw new Error(`base setup failed:\n${r.stdout}${r.stderr}`);
     const packed = await vm.exec("sh", ["-c", PACK_SCRIPT], { user: "root", encoding: "buffer", maxBuffer: 1 << 30, timeout: 600_000 });
     if (packed.exitCode !== 0) throw new Error(`packing the image failed:\n${new TextDecoder().decode(packed.stderr)}`);

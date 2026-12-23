@@ -4,8 +4,9 @@
 // page (main.ts) draws what this posts: the download, the phases, samples,
 // the script's output as it comes, its exit, then the report. One worker
 // serves every run of a page, so the compiled kernel is kept between runs.
-import { Keyboard, runOn, type Arch, type HostCounters, type ScriptEnd } from "../../core/src/engine.ts";
-import type { Sample } from "../../core/src/ktrace.ts";
+import type { Pty } from "unkernel";
+import { Keyboard, runOn, type Arch, type HostCounters, type KeptMachine, type ScriptEnd } from "../../core/src/engine.ts";
+import { unshared, type Sample } from "../../core/src/ktrace.ts";
 import { buildReport, DISK_UNREADABLE, type Report } from "../../core/src/report.ts";
 import { loadMachine, type Fetched, type MachineIndex } from "./machine.ts";
 import { pageNet, type Network } from "./net.ts";
@@ -47,8 +48,21 @@ export type RunEvent =
   | { t: "asked" }
   /** A machine file failed to come from the server during the run (once). */
   | { t: "disk"; problem: string }
+  /** The machine is still there for a shell (ShellRequest), until gone. Comes before done. */
+  | { t: "kept" }
+  | { t: "gone" }
+  /** What the shell prints: read, it is acknowledged (ShellRequest). */
+  | { t: "shell"; data: Uint8Array }
+  | { t: "shellEnd"; error?: string }
   | { t: "done"; report: Report }
   | { t: "error"; message: string };
+
+/** After a run, to its machine: a shell of this size, what is typed in it, its new size, how much of its output was drawn; or the end of the machine. */
+export type ShellRequest =
+  | { shell: "open" | "size"; cols: number; rows: number }
+  | { shell: "keys"; keys: string }
+  | { shell: "drawn"; bytes: number }
+  | { shell: "stop" };
 
 /** The script's terminal is as wide as the page's, and this tall (nothing the page shows depends on it). */
 const TERMINAL_ROWS = 40;
@@ -89,7 +103,68 @@ self.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   }
 };
 
+/** The last run's machine, and the shell open in it. */
+let kept: KeptMachine | undefined;
+let shell: Pty | undefined;
+/** The shell's output on its way to the page: past SHELL_AHEAD it waits to be drawn (a flood of it fills no memory). */
+let undrawn = 0;
+let drawn = () => {};
+const SHELL_AHEAD = 256 << 10;
+
+function keep(m: KeptMachine) {
+  kept = m;
+  post({ t: "kept" });
+  void m.ended.then(() => {
+    if (kept === m) kept = undefined;
+    post({ t: "gone" });
+  });
+}
+
+async function openShell(m: KeptMachine, size: { cols: number; rows: number }) {
+  let error: string | undefined;
+  try {
+    shell = await m.shell(size);
+    undrawn = 0;
+    const reader = shell.output.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      undrawn += value.length;
+      post({ t: "shell", data: unshared(value) });
+      while (undrawn > SHELL_AHEAD) await new Promise<void>((ok) => (drawn = ok));
+    }
+  } catch (e) {
+    error = e instanceof Error ? e.message : String(e);
+  } finally {
+    shell = undefined;
+  }
+  // A machine that goes takes its shell with it: then that is what is said (gone).
+  await Promise.race([m.ended, new Promise((ok) => setTimeout(ok, 500))]);
+  if (kept === m) post({ t: "shellEnd", error });
+}
+
+let opening = false;
+function onShell(q: ShellRequest) {
+  switch (q.shell) {
+    case "open":
+      if (!kept || opening) return;
+      opening = true;
+      return void openShell(kept, q).finally(() => (opening = false));
+    case "size":
+      return shell?.resize(q.cols, q.rows);
+    case "keys":
+      return void shell?.write(q.keys).catch(() => {});
+    case "drawn":
+      undrawn -= q.bytes;
+      return drawn();
+    case "stop":
+      return void kept?.stop();
+  }
+}
+
 async function run(q: RunRequest) {
+  // Its memory is the next machine's.
+  await kept?.stop();
   const machine = await loadMachine(q.index, q.arch, q.cpus, q.mib, {
     progress: (got, total) => post({ t: "progress", got, total }),
     fetched: (f) => post({ t: "fetched", f }),
@@ -123,6 +198,7 @@ async function run(q: RunRequest) {
         onExit: (end) => post({ t: "exit", end }),
         keyboard: (keyboard = new Keyboard()),
         onAsk: () => post({ t: "asked" }),
+        keep,
       },
       (phase) => {
         const now = performance.now();
@@ -144,12 +220,14 @@ async function run(q: RunRequest) {
   } finally {
     keyboard = undefined;
     watching = false;
-    net.backend.close?.();
+    // For good: the machine that stays has no network.
+    net.close();
   }
 }
 
 let busy = false;
-self.onmessage = (ev: MessageEvent<RunRequest | KeysRequest>) => {
+self.onmessage = (ev: MessageEvent<RunRequest | KeysRequest | ShellRequest>) => {
+  if (typeof (ev.data as ShellRequest).shell === "string" && !("script" in ev.data)) return onShell(ev.data as ShellRequest);
   if ("keys" in ev.data) {
     if (typeof ev.data.keys === "string") keyboard?.type(ev.data.keys.slice(0, 4096));
     return;

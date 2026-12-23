@@ -74,6 +74,7 @@
         <li>Files created, modified and deleted, found by comparing the disk with the machine before the run.</li>
         <li>Every process and every program it ran, with its arguments. The kernel itself keeps this record: a tracing program inside the machine could be stopped or fooled by the script.</li>
         <li>Name lookups and connections, allowed or refused.</li>
+        <li>Reads of private keys and saved passwords. The machine holds fakes of an SSH key, AWS keys, a Git password, a browser's saved passwords, a crypto wallet, and Claude Code, OpenAI and Hugging Face logins. A script that opens one gets a warning. The fakes open nothing.</li>
         <li>Services and timers the script started or changed, and what was still running after it ended.</li>
         <li>Kernel-level actions: mounts, kernel settings, eBPF, signals and debugging aimed at other processes, the clock, the host name.</li>
         <li>CPU and memory, sampled every second by the kernel.</li>
@@ -84,11 +85,19 @@
   </section>
 
   <section class="topic">
+    <h2>A shell after the run</h2>
+    <div>
+      <p>Above the report, <b>open a shell</b> puts you in the machine as the script left it, with whatever it left running. The machine is stopped still when the watch ends and goes on when you open the shell, so nothing happens in between.</p>
+      <p>It has no network any more, and nothing you do there changes the report. You are the same user as the script, and <code>sudo</code> asks for no password. The machine stays until you discard it, run another script or leave the page, and takes up memory until then.</p>
+    </div>
+  </section>
+
+  <section class="topic">
     <h2>Findings</h2>
     <div>
       <p>The report starts with findings: about fifty fixed rules over what was recorded. Each says what the script did and why it matters, and shows the evidence. There are three levels:</p>
       <ul>
-        <li><span class="warn">warn</span>: read this before you run the script for real. A cron job, a change to shell startup files, SSH keys or sudo rules, a new setuid file, a connection to a bare IP address, processes left running.</li>
+        <li><span class="warn">warn</span>: read this before you run the script for real. A private key read, a cron job, a change to shell startup files, SSH keys or sudo rules, a new setuid file, a connection to a bare IP address, processes left running.</li>
         <li><span class="notice">notice</span>: common in installers, worth knowing. Commands run as root, a new package source, deleted logs, data decoded at run time.</li>
         <li><span class="info">info</span>: context. Packages installed, files downloaded, programs added to the PATH.</li>
       </ul>

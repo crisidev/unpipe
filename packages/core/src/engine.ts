@@ -3,7 +3,7 @@
 // wherever the unkernel SDK does: the CLI (vm.ts) gives it a machine from its
 // cache and the host's network, the page one from the server and Wisp.
 import type { BlockDevice, CreateKernelOptions, DiskSnapshotState, ExitResult, KernelInstance, NetBackend, Pty } from "unkernel";
-import { createKernel, decodeSnapshot } from "unkernel";
+import { CowDisk, createKernel, decodeSnapshot } from "unkernel";
 import {
   KERNEL_STATE_SCRIPT,
   LOWER_SCRIPT,
@@ -64,6 +64,8 @@ const PROGRAMS_SCRIPT = `for d in /proc/[0-9]*; do e=$(readlink "$d/exe") && pri
 const READ_TIMEOUT_MS = 30_000;
 /** The kernel's flush: up to 20 s to freeze user space (and as long for the OOM killer), then the sync. */
 const FLUSH_TIMEOUT_MS = 90_000;
+/** The kernel's thaw of a kept machine: a look every 50 ms, then at once. */
+const THAW_TIMEOUT_MS = 10_000;
 
 export const quiet = () => {};
 
@@ -229,8 +231,47 @@ export interface RunOptions {
    * person to type.
    */
   onAsk?: () => void;
+  /**
+   * Called once the run's result is ready, with its machine, when it can be
+   * kept: not when the script stopped it, or it would not hold still for its
+   * disk to be read. Without this, the machine stops with the run.
+   */
+  keep?: (m: KeptMachine) => void;
   /** How the script's shell ended, as soon as it has (before grace and collection). */
   onExit?: (end: ScriptEnd) => void;
+}
+
+/**
+ * The run's own machine once its report is made (RunOptions.keep): as the
+ * script left it, with what it left running, stopped still until a shell is
+ * opened. Nothing in it is recorded any more, and nothing done in it changes
+ * the report. It holds the run's memory: stop() it when it is not wanted.
+ */
+export interface KeptMachine {
+  /** A login shell as the script's user, on a terminal of this size; the first one lets the machine go on. */
+  shell(size: { cols: number; rows: number }): Promise<Pty>;
+  /** How it ended, once it has: stop(), or by itself (powered off, crashed). */
+  ended: Promise<void>;
+  stop(): Promise<void>;
+}
+
+function keptMachine(vm: KernelInstance, kt: KernelTrace): KeptMachine {
+  let awake: Promise<void> | undefined;
+  const ended = vm.exited.then(
+    () => {},
+    () => {},
+  );
+  return {
+    ended,
+    async shell(size) {
+      await (awake ??= kt.thaw(THAW_TIMEOUT_MS));
+      return vm.spawn("/bin/bash", ["-l"], { user: GUEST_USER, cwd: GUEST_HOME, ...clampSize(size), term: TERM_NAME, timeout: 30_000 });
+    },
+    async stop() {
+      vm.stop();
+      await ended;
+    },
+  };
 }
 
 /**
@@ -345,7 +386,18 @@ export async function runOn(machine: Machine, net: NetLog, opts: RunOptions, mar
     }
     progress("collecting changes from a clean machine");
     // The hashes the run's base-disk files are checked against (diffListings).
-    const fs = await collect(machine, disk, before, w.runAfter, new Map(tpl.hashes), mark, problems);
+    const read = (from: BlockDevice) => collect(machine, from, before, w.runAfter, new Map(tpl.hashes), mark, problems);
+    let { kept } = w;
+    let fs: FsDiff;
+    try {
+      fs = await read(kept ? overlay(disk) : disk);
+    } catch (e) {
+      if (!kept) throw e;
+      // Two machines at once may be too much for this browser: the report comes first.
+      await kept.stop();
+      kept = undefined;
+      fs = await read(disk);
+    }
 
     const { kt } = w;
     const trace = kt.trace;
@@ -353,7 +405,7 @@ export async function runOn(machine: Machine, net: NetLog, opts: RunOptions, mar
     problems.push(...traceProblems(kt));
     // The script's own mount is ours, not the script's.
     const kBefore = { ...tpl.kBefore, mounts: [...tpl.kBefore.mounts, { point: "/run/unpipe", fstype: "9p" }] };
-    return {
+    const result: RunResult = {
       trace,
       fs,
       lookups: [...net.lookups],
@@ -377,8 +429,25 @@ export async function runOn(machine: Machine, net: NetLog, opts: RunOptions, mar
       runtime: w.kAfter ? { ...diffKernelState(kBefore, w.kAfter), units: w.uAfter ? diffUnits(tpl.uBefore, w.uAfter) : [], logs: w.logs } : undefined,
       integrity: { complete: problems.length === 0, problems },
     };
+    if (kept) opts.keep!(kept);
+    return result;
   }
 }
+
+/**
+ * The run's disk for the clean machine to read while the run's own still
+ * holds it: mounting replays the file system's journal, and that must not
+ * be written under a machine that goes on later.
+ */
+const overlay = (disk: BlockDevice): BlockDevice =>
+  new CowDisk({
+    size: disk.size,
+    read: async (off, len) => {
+      const b = new Uint8Array(len);
+      await disk.read(off, [b]);
+      return b;
+    },
+  });
 
 /** What TERM says on a terminal (openTerminal): what most readers' own terminals say. */
 const TERM_NAME = "xterm-256color";
@@ -427,6 +496,9 @@ function scriptCommand(opts: RunOptions, marker: string, pts?: number): string {
   return `exec <${tty} >${tty} 2>&1 && cd ${GUEST_HOME} && setsid -c /bin/sh -mc ${shq(leader)}; s=$?; ${reraise}`;
 }
 
+const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(Number(n)) || lo));
+const clampSize = (size: { cols: number; rows: number }) => ({ cols: clamp(size.cols, 20, 300), rows: clamp(size.rows, 5, 200) });
+
 /** The fifo the terminal's holder waits on (openTerminal): a write lets it go. */
 const releasePath = (pts: number) => `/run/unpipe-term/release-${pts}`;
 
@@ -451,7 +523,6 @@ const TERMINAL_END_MS = 5000;
  * (the run then prints to pipes).
  */
 async function openTerminal(vm: KernelInstance, size: { cols: number; rows: number }): Promise<Pty | undefined> {
-  const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(Number(n)) || lo));
   let term: Pty | undefined;
   try {
     // The holder makes its fifo (named after its pty) and waits on it.
@@ -459,8 +530,7 @@ async function openTerminal(vm: KernelInstance, size: { cols: number; rows: numb
     if (dir?.exitCode !== 0) return undefined;
     term = await vm.spawn("sh", ["-c", `f=/run/unpipe-term/release-$(basename "$(tty)") && mkfifo -m 600 "$f" && read -r x < "$f"`], {
       user: "root",
-      cols: clamp(size.cols, 20, 300),
-      rows: clamp(size.rows, 5, 200),
+      ...clampSize(size),
       term: TERM_NAME,
       timeout: 30_000,
     });
@@ -555,7 +625,8 @@ async function rootStreamed(vm: KernelInstance, cmd: string, signal: AbortSignal
 /**
  * The run VM: the script, traced, then the grace period, what only this VM
  * can read (/run, mounts, kernel settings, units) and the kernel's flush.
- * The VM is stopped on the way out, whatever happened.
+ * The VM is stopped on the way out, whatever happened, unless it is to be
+ * kept (RunOptions.keep) and is holding still.
  */
 async function watch(vm: KernelInstance, net: NetLog, upper: string, uBefore: Units, opts: RunOptions, mark: (phase: string) => void, problems: string[]) {
   const logs: { unit: string; lines: string[] }[] = [];
@@ -576,6 +647,7 @@ async function watch(vm: KernelInstance, net: NetLog, upper: string, uBefore: Un
   // it, or crashed the kernel): what was recorded until then still counts.
   let stopped: string | undefined;
   let stopping = false;
+  let kept: KeptMachine | undefined;
   void vm.exited.then(
     (x) => {
       if (!stopping) stopped = stopReason(x);
@@ -682,18 +754,22 @@ async function watch(vm: KernelInstance, net: NetLog, upper: string, uBefore: Un
     const flushed = await kt.flush(FLUSH_TIMEOUT_MS);
     if (flushed === "partial") problems.push("a process would not stop before the disk was flushed: changes it made after may be missing");
     else if (flushed === "timeout") problems.push("the disk could not be flushed before collection: recent changes may be missing");
+    else if (opts.keep) kept = keptMachine(vm, kt);
     mark("flush");
   } catch (e) {
     if (e !== STOPPED) throw e;
   } finally {
     if (drainer) clearInterval(drainer);
     // Stop the machine: nothing the script started survives into collection.
+    // One that is kept holds still: every program in it is frozen.
     stopping = true;
-    vm.stop();
-    await vm.exited.catch(() => {});
+    if (!kept) {
+      vm.stop();
+      await vm.exited.catch(() => {});
+    }
     mark("stop");
   }
-  return { kt: kt!, r, tty: term !== undefined, typed: (opts.keyboard?.typed ?? 0) - typed0, timedOut, stopped, durationMs, runAfter, kAfter, uAfter, logs };
+  return { kt: kt!, r, tty: term !== undefined, typed: (opts.keyboard?.typed ?? 0) - typed0, timedOut, stopped, durationMs, runAfter, kAfter, uAfter, logs, kept };
 }
 
 /**
