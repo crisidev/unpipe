@@ -115,6 +115,10 @@ for pass in 1 2 3 4 5; do
 done
 [ -n "$ok" ] || { cat /tmp/dpkg.log >&2; exit 1; }
 rm -f /tmp/dpkg.log
+# Docker's Debian image turns apt's package cache off, to stay small: apt then
+# builds it again for every command (a fifth of a Docker install's time). No
+# other Debian does that.
+rm -f /etc/apt/apt.conf.d/docker-clean
 cp -p /usr/local/sbin/kw-init /usr/local/sbin/kw-init.sysv
 install -m 755 /run/unpipe-base/kw-init /usr/local/sbin/kw-init
 install -m 644 /run/unpipe-base/kw-net.service /run/unpipe-base/kwtty.service /etc/systemd/system/
