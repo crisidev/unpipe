@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 
 use axum::body::Body;
 use axum::extract::Request;
-use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use futures_util::StreamExt;
 use serde::Deserialize;
@@ -51,6 +51,9 @@ const READ_TIMEOUT: Duration = Duration::from_secs(60);
 /// The share of the volume past which new shares are refused, so a full
 /// volume never breaks anything else.
 const FULL: f64 = 0.8;
+
+/// Shared reports are for who has the link: search engines keep out.
+pub const NOINDEX: (HeaderName, HeaderValue) = (HeaderName::from_static("x-robots-tag"), HeaderValue::from_static("noindex"));
 
 pub struct Reports {
     pub dir: PathBuf,
@@ -117,8 +120,7 @@ impl<'de> Deserialize<'de> for Obj {
     }
 }
 
-/// What a share must look like: { report: <a schema-2 report> }. No script
-/// text: a shared report is read, never run again.
+/// What a share must look like: { report: <a schema-2 report> }.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Share {
@@ -196,16 +198,38 @@ fn parse(inner: impl std::io::Read) -> Result<String, (StatusCode, &'static str)
     Ok(hex::encode(counted.hash.finalize()))
 }
 
+/// The header a deletion brings its key in. Another site can only send it
+/// after a preflight this server never answers.
+pub const DELETE_KEY: &str = "x-delete-key";
+
+/// A new share's deletion key: given once, to who uploaded it, and kept only
+/// as its hash.
+fn new_key() -> Result<String, getrandom::Error> {
+    let mut b = [0u8; 16];
+    getrandom::fill(&mut b)?;
+    Ok(hex::encode(b))
+}
+
+/// What is kept of a deletion key.
+fn key_hash(key: &str) -> String {
+    hex::encode(Sha256::digest(key.as_bytes()))
+}
+
 /// Whether an upload comes from the page itself. Its content type is
 /// application/json, which another site can only send after a preflight this
-/// server never answers; and a browser says where a request comes from: no
-/// other site, not even another crisidev.org one, may share through a
-/// visitor. Without either header (curl) the content type is enough.
+/// server never answers; and a browser says where a request comes from
+/// (same_site). Without its headers (curl) the content type is enough.
 fn from_the_page(h: &HeaderMap) -> Result<(), (StatusCode, &'static str)> {
     let json = h.get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).is_some_and(|v| v.split(';').next().is_some_and(|t| t.trim().eq_ignore_ascii_case("application/json")));
     if !json {
         return Err((StatusCode::UNSUPPORTED_MEDIA_TYPE, "not application/json"));
     }
+    same_site(h)
+}
+
+/// No other site, not even another crisidev.org one, may share or delete
+/// through a visitor.
+fn same_site(h: &HeaderMap) -> Result<(), (StatusCode, &'static str)> {
     if h.get("sec-fetch-site").is_some_and(|v| v != "same-origin" && v != "none") {
         return Err((StatusCode::FORBIDDEN, "not from this site"));
     }
@@ -242,6 +266,12 @@ impl Reports {
     /// Where a share is kept: as sent, so .json or (gzipped) .json.gz.
     fn path(&self, id: &str, gzipped: bool) -> PathBuf {
         self.dir.join(&id[..2]).join(format!("{id}.json{}", if gzipped { ".gz" } else { "" }))
+    }
+
+    /// Where the hash of a share's deletion key is kept: beside it, and as
+    /// old, so both are pruned together.
+    fn key_path(&self, id: &str) -> PathBuf {
+        self.dir.join(&id[..2]).join(format!("{id}.key"))
     }
 
     /// Counts a share against its address before its body is read, so one
@@ -340,10 +370,17 @@ impl Reports {
         };
         let path = self.path(&id, gzipped);
         let known = tokio::fs::metadata(self.path(&id, false)).await.is_ok() || tokio::fs::metadata(self.path(&id, true)).await.is_ok();
+        // Only a new share gives a key: a report anyone can read, sent again,
+        // must not let them delete it.
+        let mut delete = None;
         if !known {
+            let Ok(key) = new_key() else {
+                return (StatusCode::INTERNAL_SERVER_ERROR, "could not store it").into_response();
+            };
             let tmp = path.with_extension(format!("tmp{}-{}", std::process::id(), TMP.fetch_add(1, Ordering::Relaxed)));
             let ok = async {
                 tokio::fs::create_dir_all(path.parent().unwrap()).await?;
+                tokio::fs::write(self.key_path(&id), key_hash(&key)).await?;
                 tokio::fs::write(&tmp, &body).await?;
                 tokio::fs::rename(&tmp, &path).await
             }
@@ -354,8 +391,45 @@ impl Reports {
                 return (StatusCode::INTERNAL_SERVER_ERROR, "could not store it").into_response();
             }
             tracing::info!(id, size = body.len(), gzipped, "shared");
+            delete = Some(key);
         }
-        (StatusCode::CREATED, [(header::CONTENT_TYPE, "application/json")], format!("{{\"id\":\"{id}\"}}")).into_response()
+        let answer = match delete {
+            Some(key) => serde_json::json!({ "id": id, "delete": key }),
+            None => serde_json::json!({ "id": id }),
+        };
+        (StatusCode::CREATED, [(header::CACHE_CONTROL, "no-store")], axum::Json(answer)).into_response()
+    }
+
+    /// Deletes a share, for who holds the key its upload was given.
+    pub async fn delete(&self, id: &str, headers: &HeaderMap) -> Response {
+        if let Err(e) = same_site(headers) {
+            return e.into_response();
+        }
+        if !valid_id(id) {
+            return StatusCode::NOT_FOUND.into_response();
+        }
+        let files = [self.path(id, false), self.path(id, true)];
+        if tokio::fs::metadata(&files[0]).await.is_err() && tokio::fs::metadata(&files[1]).await.is_err() {
+            return (StatusCode::NOT_FOUND, "no such report").into_response();
+        }
+        // A share from before keys has none: nobody can delete it here.
+        let key = headers.get(DELETE_KEY).and_then(|v| v.to_str().ok());
+        let kept = tokio::fs::read_to_string(self.key_path(id)).await.ok();
+        if !key.zip(kept).is_some_and(|(key, kept)| key_hash(key) == kept) {
+            return (StatusCode::FORBIDDEN, "not this report's delete link").into_response();
+        }
+        // The report first: if that fails, its key still works.
+        for f in files.into_iter().chain([self.key_path(id)]) {
+            match tokio::fs::remove_file(&f).await {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                    tracing::error!(error = %e, "deleting a share");
+                    return (StatusCode::INTERNAL_SERVER_ERROR, "could not delete it").into_response();
+                }
+                _ => {}
+            }
+        }
+        tracing::info!(id, "deleted");
+        StatusCode::NO_CONTENT.into_response()
     }
 
     /// A share, streamed from its file: however many read it, and however
@@ -379,10 +453,12 @@ impl Reports {
         };
         let Ok(res) = ServeFile::new(path).oneshot(req).await;
         let mut res = res.map(Body::new);
+        res.headers_mut().insert(NOINDEX.0, NOINDEX.1);
         if res.status().is_success() {
             let h = res.headers_mut();
             h.insert(header::CONTENT_TYPE, HeaderValue::from_static("application/json"));
-            h.insert(header::CACHE_CONTROL, HeaderValue::from_static("public, max-age=31536000, immutable"));
+            // It never changes, but it can be deleted: always asked again.
+            h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
             if gzipped {
                 h.insert(header::CONTENT_ENCODING, HeaderValue::from_static("gzip"));
             }

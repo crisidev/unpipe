@@ -153,6 +153,10 @@ async fn shared(State(app): State<Arc<App>>, Path(id): Path<String>, req: Reques
     app.reports.get(&id, req).await
 }
 
+async fn unshare(State(app): State<Arc<App>>, Path(id): Path<String>, headers: HeaderMap) -> Response {
+    app.reports.delete(&id, &headers).await
+}
+
 /// A validator for the files that keep their name across builds (the page,
 /// machines.json). ServeDir's is the file's mtime and size, but in the Nix
 /// store every mtime is 1970: a new build's file of the same size passed for
@@ -366,10 +370,12 @@ pub fn router(cfg: Config) -> Router {
         router = router
             .route("/api/config", get(config))
             .route("/api/reports", post(share))
-            .route("/api/reports/{id}", get(shared))
+            .route("/api/reports/{id}", get(shared).delete(unshare))
             .route_service(
                 "/r/{id}",
-                page(Router::new().fallback_service(ServeFile::new(cfg.site_dir.join("shared.html")))).layer(middleware::from_fn_with_state(site_root.clone(), site_cache)),
+                page(Router::new().fallback_service(ServeFile::new(cfg.site_dir.join("shared.html"))))
+                    .layer(middleware::from_fn_with_state(site_root.clone(), site_cache))
+                    .layer(SetResponseHeaderLayer::overriding(reports::NOINDEX.0, reports::NOINDEX.1)),
             )
             .nest_service(
                 "/files",

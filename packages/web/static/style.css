@@ -227,6 +227,8 @@ table.procs { width: 100%; border-collapse: collapse; margin-top: 1.8rem; font-s
 .verdict .facts { margin-top: 0.15rem; color: var(--dim); font-size: 12px; overflow-wrap: anywhere; }
 .ok { color: var(--green); }
 .share-link { margin-top: 0.75rem; font-size: 12px; overflow-wrap: anywhere; }
+.share-link .panel { font-size: 14px; margin-top: 1.2rem; }
+.share-link p + p { margin-top: 0.5rem; }
 
 h2.label { margin: 2.6rem 0 0.9rem; font-size: inherit; font-weight: 400; color: var(--dim); }
 h2.label b { color: var(--fg); font-weight: 700; margin-right: 0.75rem; }

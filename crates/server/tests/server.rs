@@ -195,6 +195,11 @@ async fn http(addr: SocketAddr, req: String) -> (u16, String) {
     (status, body)
 }
 
+/// The id a share was given.
+fn shared_id(body: &str) -> String {
+    serde_json::from_str::<serde_json::Value>(body).unwrap()["id"].as_str().unwrap().to_string()
+}
+
 #[tokio::test]
 async fn shares_reports_and_names() {
     let (addr, _) = server(1 << 20).await;
@@ -205,7 +210,7 @@ async fn shares_reports_and_names() {
     let post = |body: &str| format!("POST /api/reports HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
     let (status, body) = http(addr, post(&doc)).await;
     assert_eq!(status, 201, "{body}");
-    let id = body.split('"').nth(3).unwrap().to_string();
+    let id = shared_id(&body);
     let (status, got) = http(addr, format!("GET /api/reports/{id} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")).await;
     assert_eq!((status, got.as_str()), (200, doc.as_str()));
     assert_eq!(http(addr, post(r#"{"report":{"schema":1}}"#)).await.0, 400);
@@ -221,6 +226,52 @@ async fn shares_reports_and_names() {
     assert_eq!((status, names.as_str()), (200, "[]"));
     let (status, page) = http(addr, "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n".into()).await;
     assert_eq!((status, page.as_str()), (200, "<!DOCTYPE html>page"));
+}
+
+#[tokio::test]
+async fn only_who_shared_a_report_deletes_it() {
+    let (addr, dir) = server(1 << 20).await;
+    let doc = format!(
+        r#"{{"report":{{"unpipe":"0.0.0","schema":2,"script":{{"sha256":"{}"}},"environment":{{}},"run":{{}},"processes":[],"files":{{}},"network":{{}},"findings":[],"output":{{}}}}}}"#,
+        "ef".repeat(32)
+    );
+    let post = || format!("POST /api/reports HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{doc}", doc.len());
+    let (status, body) = http(addr, post()).await;
+    assert_eq!(status, 201, "{body}");
+    let first: serde_json::Value = serde_json::from_str(&body).unwrap();
+    let (id, key) = (first["id"].as_str().unwrap().to_string(), first["delete"].as_str().unwrap().to_string());
+    assert_eq!(key.len(), 32);
+    // The key itself is not kept.
+    let kept = std::fs::read_to_string(dir.join(format!("reports/{}/{id}.key", &id[..2]))).unwrap();
+    assert!(!kept.contains(&key));
+    // Anyone can read the report and send it again: that gives them no key, and leaves the first one's.
+    let again: serde_json::Value = serde_json::from_str(&http(addr, post()).await.1).unwrap();
+    assert_eq!(again, serde_json::json!({ "id": id }));
+
+    let get = || format!("GET /api/reports/{id} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n");
+    let delete = |id: &str, extra: &str| format!("DELETE /api/reports/{id} HTTP/1.1\r\nHost: x\r\n{extra}Connection: close\r\n\r\n");
+    assert_eq!(http(addr, delete(&id, "")).await.0, 403);
+    assert_eq!(http(addr, delete(&id, &format!("X-Delete-Key: {}\r\n", "0".repeat(32)))).await.0, 403);
+    assert_eq!(http(addr, delete(&id, &format!("X-Delete-Key: {kept}\r\n"))).await.0, 403, "the hash is no key");
+    assert_eq!(http(addr, delete(&id, &format!("X-Delete-Key: {key}\r\nOrigin: https://evil.example\r\n"))).await.0, 403);
+    assert_eq!(http(addr, delete(&"0".repeat(64), &format!("X-Delete-Key: {key}\r\n"))).await.0, 404);
+    assert_eq!(http(addr, delete("..%2F..%2Fetc", &format!("X-Delete-Key: {key}\r\n"))).await.0, 404);
+    // Read again each time, so a deleted one is gone; and never indexed.
+    let h = head(addr, &format!("/api/reports/{id}"), "").await;
+    assert!(h.starts_with("http/1.1 200") && h.contains("cache-control: no-cache") && h.contains("x-robots-tag: noindex"), "{h}");
+    let h = head(addr, &format!("/r/{id}"), "").await;
+    assert!(h.contains("x-robots-tag: noindex"), "{h}");
+    let h = head(addr, "/", "").await;
+    assert!(!h.contains("x-robots-tag"), "{h}");
+
+    let ours = format!("X-Delete-Key: {key}\r\n");
+    assert_eq!(http(addr, delete(&id, &ours)).await.0, 204);
+    assert_eq!(http(addr, get()).await.0, 404);
+    assert_eq!(http(addr, delete(&id, &ours)).await.0, 404);
+    assert_eq!(std::fs::read_dir(dir.join(format!("reports/{}", &id[..2]))).unwrap().count(), 0, "nothing is left of it");
+    // Shared anew, it has another key.
+    let anew: serde_json::Value = serde_json::from_str(&http(addr, post()).await.1).unwrap();
+    assert!(anew["delete"].as_str().is_some_and(|k| k != key));
 }
 
 #[tokio::test]
@@ -244,7 +295,7 @@ async fn shares_gzipped_reports_as_sent() {
     let mut out = String::new();
     s.read_to_string(&mut out).await.unwrap();
     assert!(out.starts_with("HTTP/1.1 201"), "{out}");
-    let id = out.split('"').nth(3).unwrap().to_string();
+    let id = shared_id(out.split_once("\r\n\r\n").unwrap().1);
     let want = { use sha2::Digest; hex::encode(sha2::Sha256::digest(doc.as_bytes())) };
     assert_eq!(id, want, "the id is the report's, gzipped or not");
     // Served as it was sent, gzipped, for the browser to unzip.

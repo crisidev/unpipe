@@ -367,7 +367,7 @@ function showReport(rep: Report, names: { source: string; command: string }) {
   const json = el("button", "btn", "↓ JSON"), share = el("button", "btn primary", "share");
   json.id = "download";
   share.id = "share";
-  share.title = "Uploads the report, with the script in it: anyone with the link can read both.";
+  share.title = "Uploads the report, with the script in it. Asks first.";
   json.addEventListener("click", () => download(rep));
   let link: string | undefined;
   const line = $("shared");
@@ -379,19 +379,52 @@ function showReport(rep: Report, names: { source: string; command: string }) {
       setTimeout(() => (share.textContent = "copy link"), 1500);
       return;
     }
-    share.disabled = true;
-    const r = await upload(rep);
-    share.disabled = false;
-    if ("error" in r) line.replaceChildren(el("span", "bad", `Could not share it: ${r.error}`));
-    else {
+    ask();
+  });
+  // Said before anything is uploaded: what goes, who can read it, and what to look for.
+  const ask = () => {
+    const panel = el("section", "panel", "");
+    const go = el("button", "btn primary", "upload it"), no = el("button", "btn", "cancel");
+    go.id = "share-go";
+    no.id = "share-cancel";
+    const row = el("div", "row panel-row", "");
+    row.append(go, no);
+    panel.append(
+      el("h2", "", "Share this report?"),
+      el("p", "", `It uploads to ${location.host}: the script, its arguments, all it printed, and every file, command and connection. Anyone with the link can read it.`),
+      el("p", "", "Look for passwords and tokens in it first."),
+    );
+    if (rep.script.args?.length) panel.append(el("p", "", `Its arguments: ${rep.script.args.map(shellQuote).join(" ")}`));
+    if (rep.run.input?.typed) panel.append(el("p", "", "You typed in its terminal: what it echoed is in the output."));
+    panel.append(row);
+    no.addEventListener("click", () => {
+      line.hidden = true;
+      share.disabled = false;
+    });
+    go.addEventListener("click", async () => {
+      go.disabled = no.disabled = true;
+      const r = await upload(rep);
+      share.disabled = false;
+      if ("error" in r) return line.replaceChildren(el("span", "bad", `Could not share it: ${r.error}`));
       link = r.link;
       const a = el("a", "", link);
       a.href = link;
-      line.replaceChildren("Shared: ", a, document.createElement("br"), el("span", "dim", "Anyone with the link can read it, script included."));
+      const shared = el("p", "", "Shared: ");
+      shared.append(a, document.createElement("br"), el("span", "dim", "Anyone with the link can read it, script included."));
+      const unshare = el("p", "", "");
+      if (r.deleteLink) {
+        const d = el("a", "", r.deleteLink);
+        d.href = r.deleteLink;
+        d.id = "delete-link";
+        unshare.append("To delete it: ", d, document.createElement("br"), el("span", "dim", "Shown only now: keep it to yourself, and somewhere safe."));
+      } else unshare.append(el("span", "dim", "This same report was already shared: only its first delete link works."));
+      line.replaceChildren(shared, unshare);
       share.textContent = "copy link";
-    }
+    });
+    share.disabled = true;
+    line.replaceChildren(panel);
     line.hidden = false;
-  });
+  };
   // A pasted one-liner is shown as it was typed: the report itself does not record its words.
   const oneLiner = rep.script.source !== "stdin" && !names.command.startsWith(`${rep.script.shell} install.sh`);
   renderReportView($("report"), rep, { actions: [json, share], ...(oneLiner ? names : {}) });
@@ -410,7 +443,7 @@ function download(rep: Report) {
 /** The largest share the server takes, as sent (crates/server/src/reports.rs MAX_SHARE). */
 const MAX_SHARE = 4 << 20;
 
-async function upload(rep: Report): Promise<{ link: string } | { error: string }> {
+async function upload(rep: Report): Promise<{ link: string; deleteLink?: string } | { error: string }> {
   try {
     // Gzipped: a report is mostly paths and names, and shrinks about tenfold.
     const json = new Blob([JSON.stringify({ report: rep })]);
@@ -418,8 +451,9 @@ async function upload(rep: Report): Promise<{ link: string } | { error: string }
     if (body.byteLength > MAX_SHARE) return { error: `the report is ${(body.byteLength / 2 ** 20).toFixed(1)} MiB gzipped, over the ${MAX_SHARE / 2 ** 20} MiB a share can be` };
     const r = await fetch("/api/reports", { method: "POST", headers: { "Content-Type": "application/json", "Content-Encoding": "gzip" }, body });
     if (!r.ok) return { error: `${r.status} ${(await r.text()).slice(0, 200)}` };
-    const { id } = (await r.json()) as { id: string };
-    return { link: new URL(`/r/${encodeURIComponent(id)}`, location.href).href };
+    const got = (await r.json()) as { id: string; delete?: string };
+    const link = new URL(`/r/${encodeURIComponent(got.id)}`, location.href).href;
+    return got.delete ? { link, deleteLink: `${link}#d=${got.delete}` } : { link };
   } catch (e) {
     return { error: e instanceof Error ? e.message : String(e) };
   }
