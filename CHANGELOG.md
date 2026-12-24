@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `curl -fsSL https://unpipe.crisidev.org/install.sh | sh` installs the command. Yes, really.
+
 ## 0.2.2 - 2026-12-23
 
 - UDP works through the `unpipe` command. A server's proxy carries it only with `UNPIPE_WISP_UDP_STREAMS` set.

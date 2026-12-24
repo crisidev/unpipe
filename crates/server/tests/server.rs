@@ -369,6 +369,15 @@ async fn caches_machine_files_for_good() {
 }
 
 #[tokio::test]
+async fn the_installer_is_text_to_read() {
+    let (addr, dir) = server(1 << 20).await;
+    std::fs::write(dir.join("site/install.sh"), "#!/bin/sh\necho hi\n").unwrap();
+    let res = raw(addr, "GET /install.sh HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n".into()).await;
+    assert!(res.starts_with("http/1.1 200") && res.ends_with("#!/bin/sh\necho hi\n"), "{res}");
+    assert!(res.contains("content-type: text/plain; charset=utf-8") && res.contains("cache-control: no-cache"), "{res}");
+}
+
+#[tokio::test]
 async fn the_proxy_is_off_unless_asked_for() {
     let get = |path: &str| format!("GET {path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n");
     let (off, _) = server_with(1 << 20, false).await;

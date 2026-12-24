@@ -45,6 +45,9 @@
     <section id="install">
       <h2>Install the command</h2>
       <p>The page works without it. The <code>unpipe</code> command adds two things: it hands a script to the page from your terminal, and it gives the run your own internet connection.</p>
+      <h3>With curl | sh</h3>
+      <p>Yes, really. <a href="/install.sh">Read it first</a>: it downloads the latest release binary, checks it against the release's <code>SHA256SUMS</code> and puts it in <code>~/.local/bin</code>, or in <code>UNPIPE_BIN_DIR</code>. It needs no sudo and does not touch your shell's files.</p>
+<pre class="code"><span class="p">$</span> curl -fsSL https://unpipe.crisidev.org/install.sh | sh</pre>
       <h3>With cargo</h3>
 <pre class="code"><span class="p">$</span> cargo install unpipe</pre>
       <h3>A release binary</h3>
@@ -56,7 +59,7 @@
 <pre class="code"><span class="p">$</span> sha256sum -c --ignore-missing SHA256SUMS
 <span class="p">$</span> install -m 755 unpipe-*-linux-x86_64 ~/.local/bin/unpipe</pre>
       <h3>With nix</h3>
-<pre class="code"><span class="p">$</span> nix run github:crisidev/unpipe -- install.sh</pre>
+<pre class="code"><span class="p">$</span> nix run github:crisidev/unpipe</pre>
     </section>
 
     <section id="use">

@@ -377,6 +377,14 @@ pub fn router(cfg: Config) -> Router {
                     .layer(middleware::from_fn_with_state(site_root.clone(), site_cache))
                     .layer(SetResponseHeaderLayer::overriding(reports::NOINDEX.0, reports::NOINDEX.1)),
             )
+            // As text: a browser shows it to who wants to read it first, not saves it.
+            .route_service(
+                "/install.sh",
+                Router::new()
+                    .fallback_service(ServeFile::new(cfg.site_dir.join("install.sh")))
+                    .layer(middleware::from_fn_with_state(site_root.clone(), site_cache))
+                    .layer(SetResponseHeaderLayer::overriding(header::CONTENT_TYPE, HeaderValue::from_static("text/plain; charset=utf-8"))),
+            )
             .nest_service(
                 "/files",
                 Router::new()

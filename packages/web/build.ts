@@ -148,7 +148,7 @@ await build({
   logLevel: "warning",
   plugins: [{ name: "sdk", setup: (b) => b.onResolve({ filter: /^unkernel$/ }, () => ({ path: "/sdk/web.mjs", external: true })) }],
 });
-for (const f of ["index.html", "shared.html", "how-it-works.html", "docs.html", "style.css", "logo.svg", "card.png"]) await copyFile(join(HERE, "static", f), join(SITE, f));
+for (const f of ["index.html", "shared.html", "how-it-works.html", "docs.html", "install.sh", "style.css", "logo.svg", "card.png"]) await copyFile(join(HERE, "static", f), join(SITE, f));
 // The shell's terminal (shell.ts loads it with itself).
 await copyFile(join(ROOT, "node_modules/@xterm/xterm/css/xterm.css"), join(SITE, "xterm.css"));
 const sdk = join(ROOT, "node_modules/unkernel/dist");

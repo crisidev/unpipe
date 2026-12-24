@@ -77,13 +77,16 @@ curl -sSf https://sh.rustup.rs | unpipe -- -y   # arguments for the script, as s
 unpipe --site https://your.host install.sh      # your own server
 ```
 
-Install it with Cargo, or take a binary from a
-[release](https://github.com/crisidev/unpipe/releases) (Linux on x86_64 and
-arm64, macOS on Apple silicon; on an Intel Mac, use Cargo), or run it with Nix:
+Install it with, yes, `curl | sh`
+([read it first](packages/web/static/install.sh)), which puts the
+[release](https://github.com/crisidev/unpipe/releases) binary in
+`~/.local/bin` (Linux on x86_64 and arm64, macOS on Apple silicon; on an Intel
+Mac, use Cargo). Or use Cargo, or run it with Nix:
 
 ```sh
+curl -fsSL https://unpipe.crisidev.org/install.sh | sh
 cargo install unpipe
-nix run github:crisidev/unpipe -- install.sh
+nix run github:crisidev/unpipe
 ```
 
 It works with Chrome and Firefox. Safari does not let a page reach a local
