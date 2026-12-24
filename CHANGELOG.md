@@ -23,4 +23,9 @@
 
 ## 0.2.0 - 2026-12-22
 
-- First tagged release: the page, the `unpipe` command and the server image.
+- Runs an install script in a throwaway Debian 13 machine in the browser, on x86_64 or arm64.
+- Reports the programs, files, connections and services, with findings for what looks wrong.
+- The kernel does the tracing, out of the script's reach.
+- The `unpipe` command sends a script from the terminal and gives the run your own connection.
+- Reports can be shared with a link.
+- A Docker image to host your own.
