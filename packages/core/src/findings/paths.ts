@@ -37,10 +37,21 @@ const RULES: { id: string; severity: Severity; title: string; explain: string; t
 /** The rule a path counts for. */
 export const pathRule = (path: string) => RULES.find((x) => x.test.test(path))?.id;
 
+// A folder made a link brings in files from elsewhere, and their own paths say
+// nothing: such a link counts as what it stands for, itself or a folder below.
+const BELOW = ["/", "/system/", "/systemd/user/", "/fish/config.fish"];
+const linkRule = (path: string) => {
+  const own = pathRule(path);
+  return own && own !== "system.config" ? own : (BELOW.map((b) => pathRule(path + b)).find((id) => id && id !== "system.config") ?? own);
+};
+
 export const pathDetectors: Detector[] = RULES.map(({ id, severity, title, explain }) => ({
   id,
   severity,
   title,
   explain,
-  detect: (ctx) => ctx.changed.filter((p) => pathRule(p) === id).map((path) => ({ text: path, path })),
+  detect: (ctx) => {
+    const links = new Set([...ctx.created, ...ctx.modified].filter((c) => c.type === "l").map((c) => c.path));
+    return ctx.changed.filter((p) => (links.has(p) ? linkRule(p) : pathRule(p)) === id).map((path) => ({ text: path, path }));
+  },
 }));

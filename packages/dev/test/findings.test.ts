@@ -153,7 +153,7 @@ const proc = (pid: number, execs: [exe: string, ...argv: string[]][] = []): Proc
 });
 const file = (path: string): Change => ({ path, src: path, content: true, trusted: true, type: "f", mode: "644", size: 1, uid: 0 });
 
-function run(parts: { procs?: Proc[]; calls?: Omit<Call, "strs" | "t">[]; created?: string[]; modified?: string[]; extra?: Partial<RunResult> }) {
+function run(parts: { procs?: Proc[]; calls?: Omit<Call, "strs" | "t">[]; created?: string[]; modified?: string[]; links?: string[]; extra?: Partial<RunResult> }) {
   const procs = parts.procs ?? [proc(500, [["/usr/bin/bash"]])];
   const calls = (parts.calls ?? []).map((c) => ({ t: "5", strs: [], ...c }));
   const r = {
@@ -173,7 +173,7 @@ function run(parts: { procs?: Proc[]; calls?: Omit<Call, "strs" | "t">[]; create
   } as unknown as RunResult;
   const report = (paths: string[] = []) => paths.map((p) => ({ ...file(p), by: "bash (pid 500)" }));
   const processes = procs.map((p) => ({ pid: p.pid, exe: p.execs.at(-1)?.path, execs: p.execs.map((e) => ({ exe: e.path, argv: e.argv })) }));
-  return detect(makeContext(r, { processes, leftovers: [], created: report(parts.created), modified: report(parts.modified), deleted: [] }));
+  return detect(makeContext(r, { processes, leftovers: [], created: [...report(parts.created), ...report(parts.links).map((c) => ({ ...c, type: "l" }))], modified: report(parts.modified), deleted: [] }));
 }
 const texts = (findings: Finding[], id: string) => finding(findings, id)?.evidence.map((e) => e.text) ?? [];
 
@@ -218,6 +218,17 @@ describe("on made-up runs", () => {
     const f = run({ procs: [proc(500, [["/usr/bin/wget2", "-qO-", "https://x.example"]])], created: paths });
     assert.deepEqual(texts(f, "exec.download"), ["wget2 -qO- https://x.example"]);
     assert.deepEqual(texts(f, "persistence.shellrc"), paths);
+  });
+  test("a watched folder made a link to another place", () => {
+    const f = run({
+      links: ["/home/user/.bashrc.d", "/home/user/.config", "/root/.ssh", "/etc/profile.d", "/etc/systemd", "/etc/yum.repos.d", "/etc/alternatives/vi", "/home/user/notes"],
+      created: ["/etc/zsh", "/home/user/.local"],
+    });
+    assert.deepEqual(texts(f, "persistence.shellrc"), ["/home/user/.bashrc.d", "/etc/profile.d"]);
+    assert.deepEqual(texts(f, "persistence.systemd"), ["/home/user/.config", "/etc/systemd"]);
+    assert.deepEqual(texts(f, "access.ssh"), ["/root/.ssh"]);
+    assert.deepEqual(texts(f, "packages.sources"), ["/etc/yum.repos.d"]);
+    assert.deepEqual(texts(f, "system.config"), ["/etc/zsh", "/etc/alternatives/vi"]);
   });
   test("a program a process ran before another exec still counts", () => {
     // pkexec runs its command in place: the process's last program hides it.

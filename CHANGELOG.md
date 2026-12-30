@@ -5,6 +5,7 @@
 - Runs scripts on Ubuntu 26.04 and Fedora 45 too: pick one in the settings, or `unpipe --distro fedora`.
 - `unpipe --cpus` and `--memory` set up the machine, as the page's settings do.
 - `dnf`, `rpm` and Fedora's package sources are in the findings.
+- A startup, SSH or systemd folder replaced by a link to another place is in the findings.
 - Fixed: names that share an address (Ubuntu's mirrors) were reported as a disguise.
 - `curl -fsSL https://unpipe.crisidev.org/install.sh | sh` installs the command. Yes, really.
 

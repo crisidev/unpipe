@@ -91,7 +91,7 @@ const MASK = [
   "proc-sys-fs-binfmt_misc.automount",
 ];
 /** Timers off, so nothing fires in the middle of a run. */
-const TIMERS = ["apt-daily.timer", "apt-daily-upgrade.timer", "dpkg-db-backup.timer", "dnf-makecache.timer", "fstrim.timer", "systemd-tmpfiles-clean.timer"];
+const TIMERS = ["apt-daily.timer", "apt-daily-upgrade.timer", "dpkg-db-backup.timer", "dnf-makecache.timer", "e2scrub_all.timer", "motd-news.timer", "fstrim.timer", "systemd-tmpfiles-clean.timer"];
 
 /** Guest shell, as root on the base disk: install the distribution's packages (distro.ts) and switch to systemd. */
 export const baseSetup = (distro: Distro): string => `set -e
