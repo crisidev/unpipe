@@ -18,7 +18,7 @@ const RULES: { id: string; severity: Severity; title: string; explain: string; t
     severity: "warn",
     title: "changes shell startup files",
     explain: "Shell startup files run in every new terminal. A line added here runs as you, each time you open a shell: a common way to stay on a machine.",
-    test: /^\/(home\/[^/]+|root)\/\.(bashrc|bash_profile|bash_login|profile|zshrc|zshenv|zprofile|config\/fish\/config\.fish)$|^\/etc\/(profile|profile\.d\/|bash\.bashrc|zsh\/|environment$)/,
+    test: /^\/(home\/[^/]+|root)\/\.(bashrc|bash_profile|bash_login|profile|zshrc|zshenv|zprofile|config\/fish\/config\.fish)$|^\/(home\/[^/]+|root)\/\.bashrc\.d\/|^\/etc\/(profile|profile\.d\/|bash\.bashrc|bashrc$|zsh\/|z(shrc|shenv|profile|login)$|environment$)/,
   },
   { id: "access.ssh", severity: "warn", title: "changes SSH keys or config", explain: "SSH keys and config decide who can log in and how. An added key lets someone in without a password.", test: /^\/(home\/[^/]+|root)\/\.ssh\/|^\/etc\/ssh\// },
   { id: "access.sudoers", severity: "warn", title: "changes sudo rules", explain: "sudo rules decide who can become root. A new rule can give root to a user or a program without a password.", test: /^\/etc\/sudoers/ },

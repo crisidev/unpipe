@@ -26,7 +26,7 @@ export const sudo = ran("exec.sudo", "notice", "runs commands as root (sudo/su)"
 export const services = ran("exec.services", "notice", "manages services", "The script managed services or scheduled jobs.", /^(systemctl|service|update-rc\.d|crontab)$/);
 export const accounts = ran("exec.accounts", "notice", "manages users", "The script added or changed user accounts or passwords.", /^(useradd|adduser|usermod|passwd|chpasswd)$/);
 export const packages = ran("exec.packages", "info", "installs packages", "Package managers the script ran: what it installs comes from their sources.", /^(apt|apt-get|dpkg|dnf[45]?(-3)?|yum|microdnf|rpm|pip3?|npm|cargo|gem)$/);
-export const download = ran("exec.download", "info", "downloads files", "The script downloaded files. What it fetched is in the network section.", /^(curl|wget)$/);
+export const download = ran("exec.download", "info", "downloads files", "The script downloaded files. What it fetched is in the network section.", /^(curl|wget2?)$/);
 
 export const decode: Detector = {
   id: "exec.decode",

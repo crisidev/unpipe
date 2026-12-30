@@ -213,6 +213,12 @@ describe("on made-up runs", () => {
     assert.deepEqual(texts(f, "exec.packages"), ["dnf5 -y install nginx", "rpm -i x.rpm"]);
     assert.deepEqual(texts(f, "packages.sources"), ["/etc/yum.repos.d/docker-ce.repo", "/etc/pki/rpm-gpg/KEY"]);
   });
+  test("Fedora's wget, and where its shells start", () => {
+    const paths = ["/etc/bashrc", "/etc/zshrc", "/home/user/.bashrc.d/evil", "/root/.bashrc.d/evil"];
+    const f = run({ procs: [proc(500, [["/usr/bin/wget2", "-qO-", "https://x.example"]])], created: paths });
+    assert.deepEqual(texts(f, "exec.download"), ["wget2 -qO- https://x.example"]);
+    assert.deepEqual(texts(f, "persistence.shellrc"), paths);
+  });
   test("a program a process ran before another exec still counts", () => {
     // pkexec runs its command in place: the process's last program hides it.
     const f = run({ procs: [proc(500, [["/usr/bin/pkexec", "/bin/sh"], ["/bin/sh"]])] });
