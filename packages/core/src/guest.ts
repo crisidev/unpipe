@@ -1,16 +1,18 @@
 // The guest's init: systemd as PID 1, as on a server, so installers that need
 // it (get.k3s.io: "Can not find systemd or openrc") run to the end.
 //
-// unkernel's Debian image boots its own PID 1, /usr/local/sbin/kw-init (bash,
-// sysv-rc), and pins systemd-sysv away. The base disk replaces kw-init with
+// The images (images/distro.nix) start with the PID 1 of unkernel's Debian
+// image, /usr/local/sbin/kw-init (bash). The base disk replaces kw-init with
 // one that does unkernel's early setup and then execs systemd; unkernel's own
 // services (the network, and kwtty, which vm.exec talks to) become units.
-// The initramfs starts kw-init by its path, so the base disk also lifts the
-// pin and installs systemd-sysv, as on any Debian server: packages that
-// depend on it (Docker's, through libpam-systemd) install, and /sbin/init is
-// systemd for scripts that look.
+// The initramfs starts kw-init by its path, so the base disk also has
+// systemd-sysv, as on any Debian server: packages that depend on it
+// (Docker's, through libpam-systemd) install, and /sbin/init is systemd for
+// scripts that look.
 // The forensic VM boots the pristine image (kw.root=initramfs), so it keeps
 // unkernel's kw-init.
+
+import { DISTROS, type Distro } from "./distro.ts";
 
 /** PID 1: unkernel's early setup (as its kw-init does), then systemd. */
 const KW_INIT = String.raw`#!/bin/bash
@@ -89,43 +91,18 @@ const MASK = [
   "proc-sys-fs-binfmt_misc.automount",
 ];
 /** Timers off, so nothing fires in the middle of a run. */
-const TIMERS = ["apt-daily.timer", "apt-daily-upgrade.timer", "dpkg-db-backup.timer", "fstrim.timer", "systemd-tmpfiles-clean.timer"];
+const TIMERS = ["apt-daily.timer", "apt-daily-upgrade.timer", "dpkg-db-backup.timer", "dnf-makecache.timer", "fstrim.timer", "systemd-tmpfiles-clean.timer"];
 
-/**
- * What a slim image (images/debian.nix) lacks and scripts take for granted,
- * and systemd. Installed from the .deb files pinned in images/debs-ARCH.json
- * (packages/dev/src/lock-debs.ts writes them; Nix fetches them), mounted
- * at DEBS_DIR: the base setup needs no network.
- */
-export const BASE_PACKAGES = [
-  "sudo", "curl", "wget", "ca-certificates", "procps", "iproute2", "xz-utils", "zstd", "unzip", "less", "libatomic1", "dbus-daemon",
-  "systemd", "systemd-sysv", "kmod",
-];
-export const DEBS_DIR = "/run/unpipe-debs";
-
-/** Guest shell, as root on the base disk: install and switch to systemd. */
-export const BASE_SETUP = `set -e
-export DEBIAN_FRONTEND=noninteractive
-# dpkg configures what it unpacked at the end of a pass, so a package that
-# pre-depends on another of the set (systemd on libsystemd-shared,
-# systemd-sysv on systemd) goes in on a later pass.
-ok=
-for pass in 1 2 3 4 5; do
-  if dpkg -i --skip-same-version --force-confnew ${DEBS_DIR}/*.deb >/tmp/dpkg.log 2>&1; then ok=1; break; fi
-done
-[ -n "$ok" ] || { cat /tmp/dpkg.log >&2; exit 1; }
-rm -f /tmp/dpkg.log
-# Docker's Debian image turns apt's package cache off, to stay small: apt then
-# builds it again for every command (a fifth of a Docker install's time). No
-# other Debian does that.
-rm -f /etc/apt/apt.conf.d/docker-clean
+/** Guest shell, as root on the base disk: install the distribution's packages (distro.ts) and switch to systemd. */
+export const baseSetup = (distro: Distro): string => `set -e
+${DISTROS[distro].install}
 cp -p /usr/local/sbin/kw-init /usr/local/sbin/kw-init.sysv
 install -m 755 /run/unpipe-base/kw-init /usr/local/sbin/kw-init
 install -m 644 /run/unpipe-base/kw-net.service /run/unpipe-base/kwtty.service /etc/systemd/system/
 install -d /etc/systemd/journald.conf.d
 install -m 644 /run/unpipe-base/journald.conf /etc/systemd/journald.conf.d/unpipe.conf
 systemctl -q enable kw-net.service kwtty.service
-systemctl -q mask ${MASK.join(" ")}
+systemctl -q mask ${[...MASK, ...DISTROS[distro].mask].join(" ")}
 systemctl -q disable ${TIMERS.join(" ")} 2>/dev/null || true
 systemctl -q set-default multi-user.target
 `;

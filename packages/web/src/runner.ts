@@ -5,7 +5,7 @@
 // the script's output as it comes, its exit, then the report. One worker
 // serves every run of a page, so the compiled kernel is kept between runs.
 import type { Pty } from "unkernel";
-import { Keyboard, runOn, type Arch, type HostCounters, type KeptMachine, type ScriptEnd } from "../../core/src/engine.ts";
+import { Keyboard, runOn, type HostCounters, type KeptMachine, type MachineId, type ScriptEnd } from "../../core/src/engine.ts";
 import { unshared, type Sample } from "../../core/src/ktrace.ts";
 import { buildReport, DISK_UNREADABLE, type Report } from "../../core/src/report.ts";
 import { loadMachine, type Fetched, type MachineIndex } from "./machine.ts";
@@ -15,7 +15,7 @@ import { sha256, utf8 } from "./script.ts";
 /** What the page asks for: one run. */
 export interface RunRequest {
   index: MachineIndex;
-  arch: Arch;
+  machine: MachineId;
   mib: number;
   cpus: number;
   /** The script's own arguments: sh -s -- ARGS. */
@@ -165,7 +165,7 @@ function onShell(q: ShellRequest) {
 async function run(q: RunRequest) {
   // Its memory is the next machine's.
   await kept?.stop();
-  const machine = await loadMachine(q.index, q.arch, q.cpus, q.mib, {
+  const machine = await loadMachine(q.index, q.machine, q.cpus, q.mib, {
     progress: (got, total) => post({ t: "progress", got, total }),
     fetched: (f) => post({ t: "fetched", f }),
     compiled: (ms) => post({ t: "compiled", ms }),
@@ -189,7 +189,7 @@ async function run(q: RunRequest) {
         args: q.args,
         timeoutMs: q.timeoutMs,
         graceMs: q.graceMs,
-        arch: q.arch,
+        arch: machine.arch,
         progress: () => {},
         onSample: (s, st) => post({ t: "sample", s, st }),
         // On a terminal, as under `curl … | sh` typed at one: programs draw their colours and progress.

@@ -52,18 +52,33 @@
           else
             [ ];
         unkernel = pkgs.callPackage ./kernel/unkernel.nix { patches = kernelPatches; };
-        # The distro images createKernel({ distro }) boots, one per architecture.
-        image-amd64 = pkgs.callPackage ./images/debian.nix {
-          unkernelSrc = unkernel.src;
-          arch = "amd64";
+        # The machines a script can run on (packages/core/src/distro.ts).
+        machines = lib.cartesianProduct {
+          distro = [
+            "debian"
+            "ubuntu"
+            "fedora"
+          ];
+          arch = [
+            "amd64"
+            "arm64"
+          ];
         };
-        image-arm64 = pkgs.callPackage ./images/debian.nix {
-          unkernelSrc = unkernel.src;
-          arch = "arm64";
-        };
-        # The packages the base setup installs in each, pinned (images/debs-ARCH.json).
-        debs-amd64 = pkgs.callPackage ./images/debs.nix { arch = "amd64"; };
-        debs-arm64 = pkgs.callPackage ./images/debs.nix { arch = "arm64"; };
+        # The distro images createKernel({ distro }) boots: DISTRO-ARCH.erofs.
+        images = pkgs.linkFarm "unpipe-images" (
+          map (m: {
+            name = "${m.distro}-${m.arch}.erofs";
+            path = pkgs.callPackage ./images/distro.nix (m // { unkernelSrc = unkernel.src; });
+          }) machines
+        );
+        # The packages the base setup installs in each, once
+        # packages/dev/src/lock-packages.ts has pinned them: DISTRO-ARCH/.
+        packages = pkgs.linkFarm "unpipe-packages" (
+          map (m: {
+            name = "${m.distro}-${m.arch}";
+            path = pkgs.callPackage ./images/packages.nix m;
+          }) (builtins.filter (m: builtins.pathExists (./images + "/packages-${m.distro}-${m.arch}.json")) machines)
+        );
 
         # The Rust workspace (crates/): static musl binaries on Linux, so the
         # CLI runs on any distribution and the server's image holds one file.
@@ -243,18 +258,17 @@
         };
 
         # What the page boots, under /files/: our kernel (the SMP one, for any
-        # number of CPUs) and, per architecture, the distro, the saved machine
-        # with the default CPUs and memory, and the base the page boots other
-        # choices from (packages/web/build.ts): our image made from the pinned
-        # Debian packages, booted, set up and saved, all without the network.
+        # number of CPUs) and, per distribution and architecture, the distro,
+        # the saved machine with the default CPUs and memory, and the base the
+        # page boots other choices from (packages/web/build.ts): our image made
+        # from the pinned packages, booted, set up and saved, all without the
+        # network.
         files = npmPackage {
           pname = "unpipe-files";
           nativeBuildInputs = [ pkgs.erofs-utils ];
           UNPIPE_KERNEL = "${unkernel.bundleSmp}/unkernel.wasm";
-          UNPIPE_IMAGE_AMD64 = "${image-amd64}/debianamd64.erofs";
-          UNPIPE_IMAGE_ARM64 = "${image-arm64}/debianarm64.erofs";
-          UNPIPE_DEBS_AMD64 = debs-amd64;
-          UNPIPE_DEBS_ARM64 = debs-arm64;
+          UNPIPE_IMAGES = images;
+          UNPIPE_PACKAGES = packages;
           buildPhase = ''
             runHook preBuild
             export HOME=$TMPDIR XDG_CACHE_HOME=$TMPDIR/cache
@@ -309,10 +323,8 @@
           # The same with the SMP kernel (more than one CPU).
           kernel-smp = unkernel.bundleSmp;
           inherit
-            image-amd64
-            image-arm64
-            debs-amd64
-            debs-arm64
+            images
+            packages
             ;
           # What CI joins the images with (pinned by flake.lock, like the rest).
           inherit (pkgs) regclient;
@@ -374,17 +386,8 @@
             # use, straight from the store (packages/dev/src/vm.ts). The SMP
             # kernel: machines have 1, 2 or 4 CPUs (engine.ts CPU_PRESETS).
             UNPIPE_KERNEL = "${unkernel.bundleSmp}/unkernel.wasm";
-            UNPIPE_IMAGE_AMD64 = "${image-amd64}/debianamd64.erofs";
-            UNPIPE_IMAGE_ARM64 = "${image-arm64}/debianarm64.erofs";
-          }
-          # Once packages/dev/src/lock-debs.ts has pinned them.
-          // lib.optionalAttrs (builtins.pathExists ./images/debs-amd64.json) {
-            UNPIPE_DEBS_AMD64 = debs-amd64;
-          }
-          // lib.optionalAttrs (builtins.pathExists ./images/debs-arm64.json) {
-            UNPIPE_DEBS_ARM64 = debs-arm64;
-          }
-          // {
+            UNPIPE_IMAGES = images;
+            UNPIPE_PACKAGES = packages;
             packages = [
               nodejs
               pkgs.typescript-language-server

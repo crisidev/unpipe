@@ -29,7 +29,7 @@ const RULES: { id: string; severity: Severity; title: string; explain: string; t
     severity: "notice",
     title: "adds a package source or signing key",
     explain: "A new package source or signing key lets its owner ship updates to this machine from now on, installed as root by the package manager.",
-    test: /^\/etc\/apt\/(sources\.list|trusted\.gpg|keyrings\/|preferences)|^\/usr\/share\/keyrings\//,
+    test: /^\/etc\/apt\/(sources\.list|trusted\.gpg|keyrings\/|preferences)|^\/usr\/share\/keyrings\/|^\/(etc\/yum\.repos\.d|usr\/share\/dnf5\/repos\.d|(etc|usr\/share)\/pki\/rpm-gpg)\//,
   },
   { id: "system.config", severity: "info", title: "changes system configuration in /etc", explain: "Configuration under /etc that matched no more specific rule. Usually the packages the script installed; listed so nothing in /etc goes unseen.", test: /^\/etc\// },
 ];

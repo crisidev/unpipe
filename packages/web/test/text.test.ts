@@ -97,8 +97,8 @@ test("a run's name and the command at its prompt", () => {
 });
 
 test("the settings line and the download note", () => {
-  assert.equal(settingsSummary({ arch: "x86_64", cpus: 1, memoryMiB: 2048, timeoutS: 600, graceS: 10 }), "x86_64 · 1 CPU · 2 GiB · 600 s · 10 s after exit");
-  assert.equal(settingsSummary({ arch: "arm64", cpus: 1, memoryMiB: 1024, timeoutS: 30, graceS: 0 }), "arm64 · 1 CPU · 1 GiB · 30 s · 0 s after exit");
+  assert.equal(settingsSummary({ distro: "Debian 13", arch: "x86_64", cpus: 1, memoryMiB: 2048, timeoutS: 600, graceS: 10 }), "Debian 13 · x86_64 · 1 CPU · 2 GiB · 600 s · 10 s after exit");
+  assert.equal(settingsSummary({ distro: "Debian 13", arch: "arm64", cpus: 1, memoryMiB: 1024, timeoutS: 30, graceS: 0 }), "Debian 13 · arm64 · 1 CPU · 1 GiB · 30 s · 0 s after exit");
   assert.equal(downloadNote({ cached: true, bytes: 1, boots: false }), "machine cached");
   assert.equal(downloadNote({ cached: false, bytes: 17.6e6, boots: false }), "first run downloads ~18 MB");
   assert.equal(downloadNote({ cached: false, bytes: 2.2e6, boots: true }), "first run boots this machine here (once) and downloads ~2 MB");
@@ -170,10 +170,13 @@ test("the report's verdict lines", () => {
   assert.deepEqual(reportNames({ ...script, url: "https://get.docker.com" }), { source: "https://get.docker.com", command: "curl -fsSL https://get.docker.com | sh" });
 
   const rep = { unpipe: "0.1.0", script, environment: { arch: "aarch64", image: "i", user: "user", network: "none", cpus: 1, memoryMiB: 4096 } } as unknown as Report;
-  assert.equal(factsLine(rep), "sha256 b758dc5c7949… · 769 bytes · sh · arm64 · 1 CPU · 4 GiB · unpipe 0.1.0");
+  assert.equal(factsLine(rep), "sha256 b758dc5c7949… · 769 bytes · sh · Debian 13 · arm64 · 1 CPU · 4 GiB · unpipe 0.1.0");
+  assert.match(factsLine({ ...rep, environment: { ...rep.environment, distro: "fedora" } }), / · sh · Fedora 45 · arm64 · /);
+  // A shared report is a stranger's: what is no distribution here is not shown.
+  assert.match(factsLine({ ...rep, environment: { ...rep.environment, distro: "<b>" } }), / · Debian 13 · /);
   // A report from before presets: the one machine there was.
   const old = { ...rep, environment: { arch: "x86_64" } } as unknown as Report;
-  assert.equal(factsLine(old), "sha256 b758dc5c7949… · 769 bytes · sh · x86_64 · 1 CPU · 2 GiB · unpipe 0.1.0");
+  assert.equal(factsLine(old), "sha256 b758dc5c7949… · 769 bytes · sh · Debian 13 · x86_64 · 1 CPU · 2 GiB · unpipe 0.1.0");
 });
 
 test("arguments are split as a shell splits them, and quoted back", () => {
@@ -188,5 +191,5 @@ test("arguments are split as a shell splits them, and quoted back", () => {
 
 test("the prompt and the settings show the arguments", () => {
   assert.equal(runNames("#!/bin/sh\necho\n", true, "sh", ["-y", "a b"]).command, "sh install.sh -y 'a b'");
-  assert.equal(settingsSummary({ arch: "x86_64", cpus: 2, memoryMiB: 2048, timeoutS: 600, graceS: 10, args: ["-y"] }), "x86_64 · 2 CPU · 2 GiB · 600 s · 10 s after exit · -- -y");
+  assert.equal(settingsSummary({ distro: "Debian 13", arch: "x86_64", cpus: 2, memoryMiB: 2048, timeoutS: 600, graceS: 10, args: ["-y"] }), "Debian 13 · x86_64 · 2 CPU · 2 GiB · 600 s · 10 s after exit · -- -y");
 });

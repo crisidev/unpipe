@@ -9,6 +9,7 @@ import pkg from "../../../package.json" with { type: "json" };
 import { saveRun } from "./record.ts";
 import { TermFilter } from "./termfilter.ts";
 import { buildReport, renderReport } from "../../core/src/report.ts";
+import { DISTRO_IDS, isDistro } from "../../core/src/distro.ts";
 import { ARCHES, type Arch, Keyboard, run } from "./vm.ts";
 
 const USAGE = `unpipe ${pkg.version}: see what an install script does before you pipe it to sh
@@ -18,7 +19,7 @@ usage:
   unpipe [options] URL|FILE [-- script args]
 
 The script runs as an unprivileged user (with passwordless sudo, like most
-desktops) in a throwaway Debian VM (unkernel), traced by its kernel,
+desktops) in a throwaway VM (unkernel), traced by its kernel,
 out of the script's reach.
 It reaches the public internet, and every lookup and connection is logged;
 it never reaches loopback, private or link-local addresses (your LAN, cloud
@@ -26,6 +27,7 @@ metadata), CGNAT (tailnets), reserved ranges, or SMTP, whatever names
 resolve to.
 
 options:
+  --distro NAME       debian, ubuntu or fedora (default debian)
   --arch x86_64|arm64 the machine to run it on (default x86_64): what uname -m
                       says, and so which downloads and packages it picks
   --memory MIB        the machine's memory: 1024, 2048 or 4096 (default 2048;
@@ -101,6 +103,7 @@ async function main(): Promise<number> {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
+      distro: { type: "string", default: "debian" },
       arch: { type: "string", default: "x86_64" },
       memory: { type: "string", default: "2048" },
       cpus: { type: "string", default: "2" },
@@ -156,11 +159,15 @@ async function main(): Promise<number> {
   const arch = values.arch === "amd64" ? "x86_64" : values.arch === "aarch64" ? "arm64" : values.arch;
   if (!ARCHES.includes(arch as Arch)) throw new Error(`--arch must be one of ${ARCHES.join(", ")}`);
 
+  const distro = values.distro;
+  if (!isDistro(distro)) throw new Error(`--distro must be one of ${DISTRO_IDS.join(", ")}`);
+
   const memoryMiB = Number(values.memory);
   const tty = values.terminal ? await terminalOptions(source === "stdin") : {};
   const result = await run({
     ...tty,
     script,
+    distro,
     arch: arch as Arch,
     memoryMiB,
     cpus: Number(values.cpus),

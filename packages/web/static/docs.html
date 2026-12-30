@@ -77,7 +77,10 @@
       <table>
         <thead><tr><th>option</th><th>what it does</th></tr></thead>
         <tbody>
+          <tr><td><code>--distro NAME</code></td><td><code>debian</code>, <code>ubuntu</code> or <code>fedora</code> (the page's default: debian)</td></tr>
           <tr><td><code>--arch x86_64|arm64</code></td><td>the machine to run it on (the page's default: x86_64)</td></tr>
+          <tr><td><code>--cpus 1|2|4</code></td><td>the machine's CPUs (the page's default: 2)</td></tr>
+          <tr><td><code>--memory 1|2|4</code></td><td>its memory in GiB (the page's default: 2)</td></tr>
           <tr><td><code>--no-open</code></td><td>print the URL instead of opening a browser</td></tr>
           <tr><td><code>--site URL</code></td><td>the page to open (default https://unpipe.crisidev.org)</td></tr>
           <tr><td><code>-- ARGS</code></td><td>arguments for the script, as <code>sh -s -- ARGS</code>: <code>curl -sSf https://sh.rustup.rs | unpipe -- -y</code>. The page shows them under settings, where they can be changed.</td></tr>
@@ -116,6 +119,7 @@
       <table>
         <thead><tr><th>setting</th><th>default</th><th>what it is</th></tr></thead>
         <tbody>
+          <tr><td>distro</td><td>Debian 13</td><td>Debian 13, Ubuntu 26.04 or Fedora 45. Many installers do something else on each: pick yours, or the nearest. For Mint, choose Ubuntu; for RHEL, Rocky or Alma, Fedora.</td></tr>
           <tr><td>machine</td><td>x86_64</td><td>x86_64 or arm64. Pick the one you would run the script on: installers download different files for each.</td></tr>
           <tr><td>memory</td><td>2 GiB</td><td>1, 2 or 4 GiB.</td></tr>
           <tr><td>CPUs</td><td>2</td><td>1, 2 or 4.</td></tr>
@@ -123,7 +127,7 @@
           <tr><td>after exit</td><td>10 s</td><td>0 to 120 s. How long the machine is watched once the script ends, for what it left running. It ends early when nothing the script started is still running.</td></tr>
         </tbody>
       </table>
-      <p>CPUs and memory come in presets because a run restores a saved machine, which keeps the CPUs and memory it was saved with. The page comes with one, at 2 CPUs and 2 GiB. The first run with any other choice boots that machine in your browser, in a few seconds, and keeps it in the browser's cache for the next runs. 4 GiB may not fit in a phone's browser. The report records the machine it ran on.</p>
+      <p>CPUs and memory come in presets because a run restores a saved machine, which keeps the CPUs and memory it was saved with. The page comes with one for each distro and architecture, at 2 CPUs and 2 GiB. The first run with any other choice boots that machine in your browser, in a few seconds, and keeps it in the browser's cache for the next runs. 4 GiB may not fit in a phone's browser. The report records the machine it ran on.</p>
     </section>
 
     <section id="server">

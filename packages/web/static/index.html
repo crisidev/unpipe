@@ -52,8 +52,14 @@ or paste the script itself"></textarea>
   <div class="row">
     <button class="btn primary" id="run">run</button>
     <details class="settings" id="settings">
-      <summary id="summary">x86_64 · 2 CPU · 2 GiB · 600 s · 10 s after exit</summary>
+      <summary id="summary">Debian 13 · x86_64 · 2 CPU · 2 GiB · 600 s · 10 s after exit</summary>
       <div class="fields">
+        <span class="k">distro</span>
+        <span class="seg" role="radiogroup" aria-label="distro">
+          <label><input type="radio" name="distro" value="debian" checked><span>Debian 13</span></label>
+          <label><input type="radio" name="distro" value="ubuntu"><span>Ubuntu 26.04</span></label>
+          <label><input type="radio" name="distro" value="fedora"><span>Fedora 45</span></label>
+        </span>
         <span class="k">machine</span>
         <span class="seg" role="radiogroup" aria-label="machine">
           <label><input type="radio" name="arch" value="x86_64" checked><span>x86_64</span></label>

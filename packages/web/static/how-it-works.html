@@ -34,7 +34,7 @@
   <section class="topic">
     <h2>The machine</h2>
     <div>
-      <p>The script runs on Debian 13 with systemd, booted by a Linux kernel compiled to WebAssembly (<a href="https://unkernel.dev">unkernel</a>). You pick x86_64 or arm64. It has 2 CPUs and 2 GiB of memory by default; you can choose 1, 2 or 4 of each.</p>
+      <p>The script runs on Debian 13, Ubuntu 26.04 or Fedora 45, with systemd, booted by a Linux kernel compiled to WebAssembly (<a href="https://unkernel.dev">unkernel</a>). You pick x86_64 or arm64. It has 2 CPUs and 2 GiB of memory by default; you can choose 1, 2 or 4 of each.</p>
       <p>The page restores a saved machine instead of booting one, so it is ready in about a second. The first visit downloads that machine, about 19 MB; after that it comes from your browser's cache.</p>
       <p>A saved machine keeps the CPUs and memory it was saved with, so only the default one comes with the page. Any other choice boots once in your browser, which takes a few seconds, and is then kept in its cache, so the next run is as quick as the default. The CPUs are real threads: two or four let a script's programs run side by side, as they would on your machine.</p>
       <p>Every run starts from its saved machine and is thrown away when you close the tab.</p>
@@ -126,7 +126,7 @@
       <ul>
         <li>A script can tell it is in a sandbox and behave. unpipe shows what a script did here, not what it would do on your machine.</li>
         <li>unpipe watches until the script exits or reaches the time limit, plus the grace time. A job scheduled for later is reported as scheduled; what it would run is not watched.</li>
-        <li>The machine is Debian 13 with at most 4 CPUs and 4 GiB. A script that branches on the distribution, needs a GPU or real hardware, or loads kernel modules takes another path here, or fails.</li>
+        <li>The machine is Debian, Ubuntu or Fedora with at most 4 CPUs and 4 GiB, each a small install: no snap on Ubuntu, and SELinux is off on Fedora. A script that wants another distribution, needs a GPU or real hardware, or loads kernel modules takes another path here, or fails.</li>
         <li>There is no IPv6. A script that needs it takes another path here, or fails.</li>
         <li>The machine's own resolver looks up IPv4 addresses only. A question for anything else (a TXT record, say) gets an empty answer and is not in the report.</li>
         <li>The rules are fixed. Something harmful that matches none of them shows up only in the lists of files, programs and connections.</li>

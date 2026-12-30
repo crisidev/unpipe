@@ -2,7 +2,8 @@
 // this tab, then its report. Three views in one document: start, running,
 // report. Guest strings reach the DOM as text only.
 import pkg from "../../../package.json" with { type: "json" };
-import type { Arch, ScriptEnd } from "../../core/src/engine.ts";
+import { DISTROS, isDistro, type Distro } from "../../core/src/distro.ts";
+import type { Arch, MachineId, ScriptEnd } from "../../core/src/engine.ts";
 import type { Report } from "../../core/src/report.ts";
 import { downloadEstimate, forgetOld, isKept, isSaved, machineIndex, type MachineIndex } from "./machine.ts";
 import { Monitor } from "./monitor.ts";
@@ -75,6 +76,8 @@ function show(view: View) {
 const picked = (name: string) => document.querySelector<HTMLInputElement>(`input[name=${name}]:checked`)?.value ?? "";
 const radios = (name: string) => [...document.querySelectorAll<HTMLInputElement>(`input[name=${name}]`)];
 const archNow = () => picked("arch") as Arch;
+const distroNow = () => picked("distro") as Distro;
+const machineNow = (): MachineId => `${distroNow()}-${archNow()}`;
 const memNow = () => Number(picked("mem"));
 const cpusNow = () => Number(picked("cpus"));
 /** The script's arguments, as typed in the settings, or why they cannot be. */
@@ -92,22 +95,22 @@ const number = (id: string) => {
 
 /** The settings line and, beside the button, what the chosen machine's first run downloads. */
 async function settingsChanged(index: MachineIndex | null) {
-  const arch = archNow();
+  const machine = machineNow();
   const mib = memNow();
   const cpus = cpusNow();
   const args = argsNow();
-  $("summary").textContent = settingsSummary({ arch, cpus, memoryMiB: mib, timeoutS: number("timeout"), graceS: number("grace"), args: Array.isArray(args) ? args : [] });
+  $("summary").textContent = settingsSummary({ distro: DISTROS[distroNow()].name, arch: archNow(), cpus, memoryMiB: mib, timeoutS: number("timeout"), graceS: number("grace"), args: Array.isArray(args) ? args : [] });
   const hint = $("args-hint");
   hint.textContent = Array.isArray(args) ? "for the script, as sh -s -- ARGS" : `arguments: ${args.error}`;
   hint.classList.toggle("bad", !Array.isArray(args));
-  if (!index?.machines[arch]) return void ($("progress").textContent = "");
-  const kept = await isKept(index, arch, cpus, mib);
+  if (!index?.machines[machine]) return void ($("progress").textContent = "");
+  const kept = await isKept(index, machine, cpus, mib);
   // The reader may have chosen again while the cache was asked.
-  if (arch !== archNow() || mib !== memNow() || cpus !== cpusNow()) return;
+  if (machine !== machineNow() || mib !== memNow() || cpus !== cpusNow()) return;
   $("progress").textContent = downloadNote({
     cached: kept.machine && kept.kernel,
-    bytes: downloadEstimate(index, arch, cpus, mib, kept.kernel),
-    boots: !kept.machine && !isSaved(index, arch, cpus, mib),
+    bytes: downloadEstimate(index, machine, cpus, mib, kept.kernel),
+    boots: !kept.machine && !isSaved(index, machine, cpus, mib),
   });
 }
 
@@ -160,7 +163,7 @@ async function start(job: Job) {
   $<HTMLButtonElement>("run").disabled = false;
   if (chosen.why) {
     pending = job;
-    showPanel($("nonet"), job.text, archNow(), chosen.why, args);
+    showPanel($("nonet"), job.text, { distro: distroNow(), arch: archNow(), cpus: cpusNow(), memoryMiB: memNow() }, chosen.why, args);
     return;
   }
   await run(job, chosen.network, chosen);
@@ -171,7 +174,8 @@ async function run(job: Job, network: Network, found: { foundMs?: number; silent
   running = true;
   kept = false;
   const { script, source, text } = job;
-  const arch = archNow();
+  const arch = archNow(), distro = distroNow();
+  const name = `${DISTROS[distro].name} ${arch}`;
   const graceS = number("grace"), timeoutS = number("timeout");
   const shell = shellOf(script);
   const typed = argsNow();
@@ -181,7 +185,7 @@ async function run(job: Job, network: Network, found: { foundMs?: number; silent
   w.__report = undefined;
 
   $("run-title").textContent = names.source;
-  $("run-meta").textContent = `${script.length.toLocaleString("en")} bytes · ${shell} · ${arch}`;
+  $("run-meta").textContent = `${script.length.toLocaleString("en")} bytes · ${shell} · ${name}`;
   $("next").hidden = true;
   term ??= new Term($("term"));
   monitor ??= new Monitor($("monitor"));
@@ -201,7 +205,7 @@ async function run(job: Job, network: Network, found: { foundMs?: number; silent
     const index = await machineIndex();
     step.set({ tag: "ok", text: "Checked the browser", took: took(step.elapsed) });
 
-    const loading = (step = tm.step({ tag: "wait", text: `Loading the ${arch} machine` }));
+    const loading = (step = tm.step({ tag: "wait", text: `Loading the ${name} machine` }));
     let compiling: Step | undefined;
     let restoring: Step | undefined;
     let memoryMiB = memNow();
@@ -229,9 +233,9 @@ async function run(job: Job, network: Network, found: { foundMs?: number; silent
         const m = ev.data;
         switch (m.t) {
           case "progress":
-            return loading.set(downloadingLine(arch, m.got, m.total));
+            return loading.set(downloadingLine(name, m.got, m.total));
           case "fetched":
-            loading.set(machineLine(arch, m.f, loading.elapsed));
+            loading.set(machineLine(name, m.f, loading.elapsed));
             step = compiling = tm.step({ tag: "wait", text: "Compiling the kernel" });
             return;
           // Compiled once per page: a later run has no time to say.
@@ -302,7 +306,7 @@ async function run(job: Job, network: Network, found: { foundMs?: number; silent
               line.set(networkLine(network.kind, await probing));
             }
             // 3. The machine is ready: the command, then what the script prints.
-            tm.ready("/logo.svg", `Ready in ${seconds(performance.now() - t0)}`, `${arch} · Debian 13 · ${cpus} CPU · ${gib(memoryMiB)}`);
+            tm.ready("/logo.svg", `Ready in ${seconds(performance.now() - t0)}`, `${DISTROS[distro].name} · ${arch} · ${cpus} CPU · ${gib(memoryMiB)}`);
             tm.prompt(names.command);
           })();
         }
@@ -321,7 +325,7 @@ async function run(job: Job, network: Network, found: { foundMs?: number; silent
       };
       const req: RunRequest = {
         index,
-        arch,
+        machine: `${distro}-${arch}`,
         mib: memNow(),
         cpus: cpusNow(),
         args,
@@ -500,6 +504,7 @@ interface SharedRun {
   source: string;
   sha256: string;
   args: string[];
+  distro: Distro;
   arch: Arch;
   mem: number;
   cpus: number;
@@ -520,7 +525,7 @@ async function sharedRun(id: string): Promise<SharedRun | { error: string }> {
   }
   const args = Array.isArray(s.args) && s.args.every((a) => typeof a === "string") ? (checkArgs(s.args) ?? []) : [];
   const env = rep.environment ?? {};
-  return { text, source: String(s.source), sha256: s.sha256, args, arch: env.arch === "aarch64" ? "arm64" : "x86_64", mem: Number(env.memoryMiB), cpus: Number(env.cpus) };
+  return { text, source: String(s.source), sha256: s.sha256, args, distro: isDistro(env.distro) ? env.distro : "debian", arch: env.arch === "aarch64" ? "arm64" : "x86_64", mem: Number(env.memoryMiB), cpus: Number(env.cpus) };
 }
 
 async function main() {
@@ -565,14 +570,21 @@ async function main() {
 
   const index = await machineIndex().catch(() => null);
   const params = new URLSearchParams(location.search);
-  for (const r of radios("arch")) r.disabled = !!index && !index.machines[r.value as Arch];
-  const arch = params.get("arch");
-  if (arch) for (const r of radios("arch")) if (r.value === arch && !r.disabled) r.checked = true;
-  if (index && !index.machines[archNow()]) for (const r of radios("arch")) if (!r.disabled) r.checked = true;
-  const mem = params.get("mem");
-  if (mem) for (const r of radios("mem")) if (r.value === mem) r.checked = true;
-  const cpusParam = params.get("cpus");
-  if (cpusParam) for (const r of radios("cpus")) if (r.value === cpusParam) r.checked = true;
+  // What this server has no machine for cannot be chosen.
+  const listed = Object.values(index?.machines ?? {});
+  const pick = (name: string, value: string | null | undefined) => {
+    for (const r of radios(name)) if (r.value === value && !r.disabled) r.checked = true;
+  };
+  for (const name of ["distro", "arch"] as const) {
+    for (const r of radios(name)) r.disabled = !!index && !listed.some((m) => m?.[name] === r.value);
+    pick(name, params.get(name));
+  }
+  if (index && !index.machines[machineNow()]) {
+    pick("distro", listed[0]?.distro);
+    pick("arch", listed[0]?.arch);
+  }
+  pick("mem", params.get("mem"));
+  pick("cpus", params.get("cpus"));
   if (index) void forgetOld(index);
   refreshNote = () => void settingsChanged(index);
   refreshNote();
@@ -625,9 +637,7 @@ async function main() {
   if (!shared) return;
   const got = await sharedRun(shared);
   if ("error" in got) return lead(got.error);
-  const pick = (name: string, value: string) => {
-    for (const r of radios(name)) if (r.value === value && !r.disabled) r.checked = true;
-  };
+  pick("distro", got.distro);
   pick("arch", got.arch);
   pick("mem", String(got.mem));
   pick("cpus", String(got.cpus));

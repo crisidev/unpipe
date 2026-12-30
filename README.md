@@ -37,9 +37,9 @@ never reaches a server unless you share the report.
 ## How it works
 
 The machine is a Linux kernel compiled to WebAssembly
-([unkernel](https://unkernel.dev)), booting Debian 13 with systemd on x86_64
-or arm64, with 1, 2 or 4 CPUs and 1, 2 or 4 GiB of memory. The page restores
-a saved machine, so it is ready in about a second.
+([unkernel](https://unkernel.dev)), booting Debian 13, Ubuntu 26.04 or Fedora 45
+with systemd on x86_64 or arm64, with 1, 2 or 4 CPUs and 1, 2 or 4 GiB of
+memory. The page restores a saved machine, so it is ready in about a second.
 
 The kernel itself records every program started, file written and connection
 made, where the script cannot hide or stop it. When the run ends, the disk is
@@ -72,7 +72,7 @@ connection, through a proxy on `127.0.0.1` that only that page can use.
 ```sh
 curl -fsSL https://get.docker.com | unpipe
 unpipe install.sh
-unpipe --arch arm64 install.sh
+unpipe --distro fedora --arch arm64 install.sh  # Debian on x86_64 by default
 curl -sSf https://sh.rustup.rs | unpipe -- -y   # arguments for the script, as sh -s -- -y
 unpipe --site https://your.host install.sh      # your own server
 ```
@@ -112,7 +112,7 @@ own addresses in `UNPIPE_REFUSE`.
 ## Develop
 
 Everything builds with Nix; `nix develop` (or direnv) gives the toolchain,
-the kernel and the Debian images.
+the kernel and the distro images.
 
 ```sh
 nix flake check                 # builds, Rust tests and clippy, TS checks and tests

@@ -1,0 +1,659 @@
+{
+  "snapshot": "20261220T000000Z",
+  "packages": [
+    {
+      "name": "container-selinux-2.251.0-1.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/c/container-selinux-2.251.0-1.fc45.noarch.rpm",
+      "size": 60109,
+      "sha256": "0600813f4524e1d6418bf6a9ed888eef8dce0ad9d8a2954a15a5258d32a76055"
+    },
+    {
+      "name": "diffutils-3.12-6.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/d/diffutils-3.12-6.fc45.aarch64.rpm",
+      "size": 401699,
+      "sha256": "2242509a2df2a696fc960810c846689d2adbb0991f6b965b3714caec700a41bd"
+    },
+    {
+      "name": "dns-root-data-2026260100-5.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/d/dns-root-data-2026260100-5.fc45.noarch.rpm",
+      "size": 16675,
+      "sha256": "ce616e5fa0075b4ee6150b96f35532ef87fce6bead6a170cffdae5ad5e4b9b7f"
+    },
+    {
+      "name": "expat-2.11.0-1.fc45.aarch64.rpm",
+      "url": "https://fedoraproject-updates-archive.fedoraproject.org/fedora/45/aarch64/expat-2.11.0-1.fc45.aarch64.rpm",
+      "size": 142474,
+      "sha256": "c545df719e60adc4df70f1d12765416da19275c345d50e8a20a80ae4aa8a637d"
+    },
+    {
+      "name": "gnutls-3.8.14-1.fc45.aarch64.rpm",
+      "url": "https://fedoraproject-updates-archive.fedoraproject.org/fedora/45/aarch64/gnutls-3.8.14-1.fc45.aarch64.rpm",
+      "size": 1379038,
+      "sha256": "1fdd38b8649f9ab4a8c480c6f07d7edfd178a482f1357d923662e38583f6faea"
+    },
+    {
+      "name": "gnutls-dane-3.8.14-1.fc45.aarch64.rpm",
+      "url": "https://fedoraproject-updates-archive.fedoraproject.org/fedora/45/aarch64/gnutls-dane-3.8.14-1.fc45.aarch64.rpm",
+      "size": 53920,
+      "sha256": "97df4c717db0d99690fabd4f75e6e0c2602771f77e208fe098371a8b69a81e2a"
+    },
+    {
+      "name": "gpgme-2.3.1-1.fc45.aarch64.rpm",
+      "url": "https://fedoraproject-updates-archive.fedoraproject.org/fedora/45/aarch64/gpgme-2.3.1-1.fc45.aarch64.rpm",
+      "size": 229198,
+      "sha256": "d37332a53be94ea9e337924dfe60a407562dea7bf6767f0583c4a2253b49ebe3"
+    },
+    {
+      "name": "groff-base-1.24.1-2.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/g/groff-base-1.24.1-2.fc45.aarch64.rpm",
+      "size": 1236933,
+      "sha256": "1f8cbbacd78eedb9f031b667eb1df024b0afc38f8f7fc21bda39b5440ce0d144"
+    },
+    {
+      "name": "hiredis-1.2.0-10.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/h/hiredis-1.2.0-10.fc45.aarch64.rpm",
+      "size": 50529,
+      "sha256": "0f26534940101c71af7de5f88a3bce5873db7ae50ebd5b3bff89d8bc2a2d5719"
+    },
+    {
+      "name": "hostname-3.25-5.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/h/hostname-3.25-5.fc45.aarch64.rpm",
+      "size": 28244,
+      "sha256": "d276aa427ba2572667f6a48ac12db3f3a504fed25aa663fbbd3ef99ae93f84db"
+    },
+    {
+      "name": "iproute-7.0.0-2.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/i/iproute-7.0.0-2.fc45.aarch64.rpm",
+      "size": 910132,
+      "sha256": "5ba15ced76fc58dfb6bc9d79f09edc6b6ddf91d218783eec375334c4d899acd1"
+    },
+    {
+      "name": "iptables-libs-1.8.13-3.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/i/iptables-libs-1.8.13-3.fc45.aarch64.rpm",
+      "size": 435055,
+      "sha256": "85d0c82ac8a785ac0efc37ff89213aebaf6c6d3a2d883c33a603e076f5d23fac"
+    },
+    {
+      "name": "iptables-nft-1.8.13-3.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/i/iptables-nft-1.8.13-3.fc45.aarch64.rpm",
+      "size": 188421,
+      "sha256": "83265f09f7ab0208fd0f367e61a44ba9b540f61cf684dc87b6307a5297c0f0c9"
+    },
+    {
+      "name": "kmod-34.2-6.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/k/kmod-34.2-6.fc45.aarch64.rpm",
+      "size": 135672,
+      "sha256": "53c5c292822ba56361aedd21996d482b5c062e1d13cbc9ef5f34b1234a80a2d0"
+    },
+    {
+      "name": "less-710-2.fc45.aarch64.rpm",
+      "url": "https://fedoraproject-updates-archive.fedoraproject.org/fedora/45/aarch64/less-710-2.fc45.aarch64.rpm",
+      "size": 231619,
+      "sha256": "513e318b6ea67982c52a9e4aa1fcf49fe0ebf312cde694b76a525e8eb1524a8b"
+    },
+    {
+      "name": "libatomic-16.2.1-3.fc45.aarch64.rpm",
+      "url": "https://fedoraproject-updates-archive.fedoraproject.org/fedora/45/aarch64/libatomic-16.2.1-3.fc45.aarch64.rpm",
+      "size": 60197,
+      "sha256": "2c6953c1d4f7ca6f90dd6b11dc6f6d70374b7d3fc02375ab9e7d1fc9bd0ce020"
+    },
+    {
+      "name": "libbpf-1.7.0-2.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/l/libbpf-1.7.0-2.fc45.aarch64.rpm",
+      "size": 199040,
+      "sha256": "e7209a04b39994a57925b933a57d99facbf392ad4582a0e2c48901913352b109"
+    },
+    {
+      "name": "libfdisk-2.42.4-1.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/l/libfdisk-2.42.4-1.fc45.aarch64.rpm",
+      "size": 159843,
+      "sha256": "c42f61a854ad2905f3ae5c7771c583b8fba58a4a752e03653e8cb4e6e80dca66"
+    },
+    {
+      "name": "liblastlog2-2.42.4-1.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/l/liblastlog2-2.42.4-1.fc45.aarch64.rpm",
+      "size": 25492,
+      "sha256": "de0e560f657499857f39ae0b9bceef4d48fcf3a96393f0678dcfb2212169a406"
+    },
+    {
+      "name": "libmnl-1.0.5-10.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/l/libmnl-1.0.5-10.fc45.aarch64.rpm",
+      "size": 28529,
+      "sha256": "f7dfcb712f5bbc1c8cdbcf926c651ae99fd324c7cd99c40e4b3022eaeeee84af"
+    },
+    {
+      "name": "libnetfilter_conntrack-1.1.1-2.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/l/libnetfilter_conntrack-1.1.1-2.fc45.aarch64.rpm",
+      "size": 61186,
+      "sha256": "7396c02ce4c2b0e37c0489aa288124b5ac811178f96e3a4568bc181bf3da2a5b"
+    },
+    {
+      "name": "libnfnetlink-1.0.2-2.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/l/libnfnetlink-1.0.2-2.fc45.aarch64.rpm",
+      "size": 28774,
+      "sha256": "ffa5d918c600fd945df4dd1fd7b2424c55488e5c51e6f4a4cf1fc405a039ab9c"
+    },
+    {
+      "name": "libnftnl-1.3.1-3.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/l/libnftnl-1.3.1-3.fc45.aarch64.rpm",
+      "size": 87050,
+      "sha256": "fa14174f8538d029b5e85f93cf21296defe8376359ec3f7756afaee84e0e8f88"
+    },
+    {
+      "name": "libpkgconf-2.5.1-2.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/l/libpkgconf-2.5.1-2.fc45.aarch64.rpm",
+      "size": 41675,
+      "sha256": "8b55cd866a9779d02c7c424f569067947233ffa97c3840d08fb537ccea52beaf"
+    },
+    {
+      "name": "libseccomp-2.6.1-3.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/l/libseccomp-2.6.1-3.fc45.aarch64.rpm",
+      "size": 77319,
+      "sha256": "b7ee7dcd77ca1b324dbc47943c355f01293766063466cdfa2d94fbb81a5796d6"
+    },
+    {
+      "name": "libselinux-utils-3.11-5.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/l/libselinux-utils-3.11-5.fc45.aarch64.rpm",
+      "size": 130092,
+      "sha256": "6fc1661853af7fa661e4b3b700aad96772779c849e10e72322db73a48eeeb831"
+    },
+    {
+      "name": "mpdecimal-4.0.1-4.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/m/mpdecimal-4.0.1-4.fc45.aarch64.rpm",
+      "size": 97718,
+      "sha256": "96f533428ddbcbeac929a51d889f751c68715d0e3b6798ea16d2c9c600286924"
+    },
+    {
+      "name": "ncurses-6.6-3.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/n/ncurses-6.6-3.fc45.aarch64.rpm",
+      "size": 439076,
+      "sha256": "cc68fa842cbb6f0fdd288ebf8aa59a58c40f3b0766bf07c8d7d3ffea7f551cf2"
+    },
+    {
+      "name": "perl-AutoLoader-5.74-527.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-AutoLoader-5.74-527.fc45.noarch.rpm",
+      "size": 21437,
+      "sha256": "f9bca2ebc10c6178c714b98a7ef1e05017d096486dad5d84f0252a5fff329b5b"
+    },
+    {
+      "name": "perl-B-1.92-527.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-B-1.92-527.fc45.aarch64.rpm",
+      "size": 186469,
+      "sha256": "69e73f9406be5a9c2b8341912ae28db1e78d12a8d50cdd2f9f1a5da8d1ecea98"
+    },
+    {
+      "name": "perl-Carp-1.54-527.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-Carp-1.54-527.fc45.noarch.rpm",
+      "size": 29242,
+      "sha256": "093462239df5d34e636679d81098b2525e6ac962261f5c4f2179d98a79bee3ce"
+    },
+    {
+      "name": "perl-Class-Struct-0.68-527.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-Class-Struct-0.68-527.fc45.noarch.rpm",
+      "size": 22280,
+      "sha256": "725b32aa6b2852ba3380853128007095e035963c4f535238df6121bf1d5c9438"
+    },
+    {
+      "name": "perl-Data-Dumper-2.192-528.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-Data-Dumper-2.192-528.fc45.aarch64.rpm",
+      "size": 56321,
+      "sha256": "cd5adec07d4dbdf340205166b0f2017ab35fa8ee0f225969f6c22a2e79d5ff7c"
+    },
+    {
+      "name": "perl-Digest-1.20-527.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-Digest-1.20-527.fc45.noarch.rpm",
+      "size": 25361,
+      "sha256": "2608ab1a3ae06549a0fc4faab130e46299fa63c4b330b9c64f8906ab6a0ddc8a"
+    },
+    {
+      "name": "perl-Digest-MD5-2.59-527.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-Digest-MD5-2.59-527.fc45.aarch64.rpm",
+      "size": 36338,
+      "sha256": "7ec4a46e641f144d491a2c2574b62c87d7f6e48e4dbb9ff957c6bb4ea6fcc402"
+    },
+    {
+      "name": "perl-DynaLoader-1.57-527.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-DynaLoader-1.57-527.fc45.aarch64.rpm",
+      "size": 26261,
+      "sha256": "1e1d251e81b1cf0ae7c84bf1e3c01d170a7a3deb4f1de424d40a72ae31cfba5b"
+    },
+    {
+      "name": "perl-Encode-3.24-527.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-Encode-3.24-527.fc45.aarch64.rpm",
+      "size": 1094687,
+      "sha256": "eafa11286993a3023aef7a7a9f13255cd27d6f71d2e3122cdfbecef510205693"
+    },
+    {
+      "name": "perl-Errno-1.39-527.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-Errno-1.39-527.fc45.aarch64.rpm",
+      "size": 14949,
+      "sha256": "544ccebb55bbd133b0d367c7cdaa32729e335029a6ba2a9cb8542651153b6391"
+    },
+    {
+      "name": "perl-Exporter-5.79-527.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-Exporter-5.79-527.fc45.noarch.rpm",
+      "size": 31346,
+      "sha256": "8e1e55802c0b732197818480f5ef40ce9a722cb7f8b324971ac3987f687c43a5"
+    },
+    {
+      "name": "perl-Fcntl-1.20-527.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-Fcntl-1.20-527.fc45.aarch64.rpm",
+      "size": 30222,
+      "sha256": "ac492e6b4747972603dff7704d34e3ee29fe4a54494946f64d8d1afb7b1bc062"
+    },
+    {
+      "name": "perl-File-Basename-2.86-527.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-File-Basename-2.86-527.fc45.noarch.rpm",
+      "size": 17247,
+      "sha256": "627f995f7720902abfd8eccd1ba29c1d312844cb75f2dbf8f1e9d64c8e84f015"
+    },
+    {
+      "name": "perl-File-Path-2.23-1.fc45.noarch.rpm",
+      "url": "https://fedoraproject-updates-archive.fedoraproject.org/fedora/45/aarch64/perl-File-Path-2.23-1.fc45.noarch.rpm",
+      "size": 37210,
+      "sha256": "945420bb819c1ac4037f808e623a03834837fc3a80596fe624ad7b8c65afc151"
+    },
+    {
+      "name": "perl-File-Temp-0.231.200-527.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-File-Temp-0.231.200-527.fc45.noarch.rpm",
+      "size": 60696,
+      "sha256": "15c724a5bb5cc5a4ea836606d20c14d601146c2e7a5487c49c0323c827e0f43b"
+    },
+    {
+      "name": "perl-File-stat-1.15-527.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-File-stat-1.15-527.fc45.noarch.rpm",
+      "size": 17601,
+      "sha256": "015533a6945dd0521a06b1c86b07d7bebacda420aea43f96e8770756ea67c79b"
+    },
+    {
+      "name": "perl-FileHandle-2.05-527.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-FileHandle-2.05-527.fc45.noarch.rpm",
+      "size": 15552,
+      "sha256": "82a955bb946efaa3bb6d85e4e7486c078f4f9264658025670ef0e65cbb58dedb"
+    },
+    {
+      "name": "perl-Getopt-Long-2.58-527.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-Getopt-Long-2.58-527.fc45.noarch.rpm",
+      "size": 64720,
+      "sha256": "2ca9277ce2fc2a3376008f4c5b360977ad406cd3e981877cbbae23caaeb91a2f"
+    },
+    {
+      "name": "perl-Getopt-Std-1.15-527.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-Getopt-Std-1.15-527.fc45.noarch.rpm",
+      "size": 15726,
+      "sha256": "adaf191a08322920af53ed7b9edbbebef0cb992ce0b6de719b053008479d8a73"
+    },
+    {
+      "name": "perl-HTTP-Tiny-0.096-528.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-HTTP-Tiny-0.096-528.fc45.noarch.rpm",
+      "size": 59754,
+      "sha256": "e3e47c724c77b13e43c373122cc9fae3932a9943e352909df57aea40a1dda6f7"
+    },
+    {
+      "name": "perl-IO-1.56-527.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-IO-1.56-527.fc45.aarch64.rpm",
+      "size": 85036,
+      "sha256": "84333b3dcef77a53a08a687db8616c5bcc124ec216282d49c92d7c1103e8e2db"
+    },
+    {
+      "name": "perl-IO-Socket-IP-0.44-527.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-IO-Socket-IP-0.44-527.fc45.noarch.rpm",
+      "size": 43039,
+      "sha256": "31456209590bee06164cc4318ace25e7da86a6e986a654c359bace5a6c00a873"
+    },
+    {
+      "name": "perl-IO-Socket-SSL-2.099-2.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-IO-Socket-SSL-2.099-2.fc45.noarch.rpm",
+      "size": 241838,
+      "sha256": "716b28181f08be32b55e1c68c512ce130653b76dab367a8b85f20a8b7e3e837e"
+    },
+    {
+      "name": "perl-IPC-Open3-1.24-527.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-IPC-Open3-1.24-527.fc45.noarch.rpm",
+      "size": 24292,
+      "sha256": "dfeff888c60f1d0745ffd2162f53c5ef8439b13f4e98078c7bddcaab9437bb0b"
+    },
+    {
+      "name": "perl-MIME-Base32-1.303-26.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-MIME-Base32-1.303-26.fc45.noarch.rpm",
+      "size": 20940,
+      "sha256": "eaa0e533dccc5e5ba90b6ca9a46778c2029195d5ee364d12fd5a21106262d535"
+    },
+    {
+      "name": "perl-MIME-Base64-3.16-527.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-MIME-Base64-3.16-527.fc45.aarch64.rpm",
+      "size": 30515,
+      "sha256": "678bdc53b478256a9e400c95a71aacf8f15fd92ab4d5669d017d33b91d7c660e"
+    },
+    {
+      "name": "perl-Net-SSLeay-1.96-5.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-Net-SSLeay-1.96-5.fc45.aarch64.rpm",
+      "size": 387870,
+      "sha256": "45da02fc6e9bea2821b12519753bed293bbefbc293f65e867e19d73ee4ec6a71"
+    },
+    {
+      "name": "perl-POSIX-2.26-527.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-POSIX-2.26-527.fc45.aarch64.rpm",
+      "size": 98789,
+      "sha256": "b19de9dc4bab3bac169d32ec8c1a3953a769cae1b49bd6f66ea92bf7bc630cd4"
+    },
+    {
+      "name": "perl-PathTools-3.95-527.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-PathTools-3.95-527.fc45.aarch64.rpm",
+      "size": 90140,
+      "sha256": "5ac7e3ec576a8558b89fd9d23d5a54920653976c978a40e18a6f3feeb1273158"
+    },
+    {
+      "name": "perl-Pod-Escapes-1.07-527.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-Pod-Escapes-1.07-527.fc45.noarch.rpm",
+      "size": 20027,
+      "sha256": "07f07a643eb690e47dde6f27d8e12a807482736bb96db6b87b02a0223f4ce671"
+    },
+    {
+      "name": "perl-Pod-Perldoc-3.28.01-527.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-Pod-Perldoc-3.28.01-527.fc45.noarch.rpm",
+      "size": 86696,
+      "sha256": "f996d6e4cb1cd54c744030c94a26fad798aa4f5896de9331acd247d0156411fb"
+    },
+    {
+      "name": "perl-Pod-Simple-3.48-527.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-Pod-Simple-3.48-527.fc45.noarch.rpm",
+      "size": 227348,
+      "sha256": "33ef664d4b1d3bafc97e480132c35d0b62ee6ce0a4cc5ef0da0327092a3fdc26"
+    },
+    {
+      "name": "perl-Pod-Usage-2.05-527.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-Pod-Usage-2.05-527.fc45.noarch.rpm",
+      "size": 41353,
+      "sha256": "b7f479b43794cc35a2f18a1473251f9b57d844bddb0a0dfb0fd50089fffa9096"
+    },
+    {
+      "name": "perl-Scalar-List-Utils-1.70-527.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-Scalar-List-Utils-1.70-527.fc45.aarch64.rpm",
+      "size": 75491,
+      "sha256": "a97db296733fef9b32cd7d23ed5cda043a7f1da610e3a0c7685d5935ea7a4079"
+    },
+    {
+      "name": "perl-SelectSaver-1.03-527.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-SelectSaver-1.03-527.fc45.noarch.rpm",
+      "size": 11614,
+      "sha256": "4abd2c78deed3223110eb3a89d97c98abe155d8ed82f41f2d610338a91b030e7"
+    },
+    {
+      "name": "perl-Socket-2.043-1.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-Socket-2.043-1.fc45.aarch64.rpm",
+      "size": 56770,
+      "sha256": "4cbaf2fd42bb7e4a8e2ecd79d7b163fa4f82fead7fb51095984528c7daededc7"
+    },
+    {
+      "name": "perl-Storable-3.41-527.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-Storable-3.41-527.fc45.aarch64.rpm",
+      "size": 98027,
+      "sha256": "7cdcd5eff56798dbeb4890d51e60c248f4951ba68731b859e7e130f898a1a513"
+    },
+    {
+      "name": "perl-Symbol-1.09-527.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-Symbol-1.09-527.fc45.noarch.rpm",
+      "size": 14222,
+      "sha256": "fc2db31237235080e4087ea966e254a29f127d84e4775f14bb78e5b00cbf7d52"
+    },
+    {
+      "name": "perl-Term-ANSIColor-5.01-527.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-Term-ANSIColor-5.01-527.fc45.noarch.rpm",
+      "size": 48467,
+      "sha256": "3e9ef2aab509f54df4da29ba533597720508773991218eef2a4cee76cf87d2d9"
+    },
+    {
+      "name": "perl-Term-Cap-1.18-527.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-Term-Cap-1.18-527.fc45.noarch.rpm",
+      "size": 22242,
+      "sha256": "33dc957dc91ecfe48109d48dd768918c3d874c69a0e775bc997755c70b586efc"
+    },
+    {
+      "name": "perl-Text-ParseWords-3.31-527.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-Text-ParseWords-3.31-527.fc45.noarch.rpm",
+      "size": 16580,
+      "sha256": "f1931de66d4f532391085fb8bb95bf1a3be2c6ed3a2b686c14e8e8e6297d5227"
+    },
+    {
+      "name": "perl-Text-Tabs+Wrap-2024.001-527.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-Text-Tabs%2BWrap-2024.001-527.fc45.noarch.rpm",
+      "size": 22064,
+      "sha256": "972c3a60db7d2cc4b24f64e8e254fb4841fac9223fb9e9d50f5b22839bf928c5"
+    },
+    {
+      "name": "perl-Time-HiRes-1.9780-527.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-Time-HiRes-1.9780-527.fc45.aarch64.rpm",
+      "size": 58574,
+      "sha256": "a6e3cc73d68f24583e6b86885d3d18771722cc9dcf4a819d476aaa712f5c9ecb"
+    },
+    {
+      "name": "perl-Time-Local-1.350-527.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-Time-Local-1.350-527.fc45.noarch.rpm",
+      "size": 35047,
+      "sha256": "e895c9c8e651b139b7036eaaedf4ff7d125ac944982a2d4abde276b0091fb9c0"
+    },
+    {
+      "name": "perl-URI-5.40-1.fc45.noarch.rpm",
+      "url": "https://fedoraproject-updates-archive.fedoraproject.org/fedora/45/aarch64/perl-URI-5.40-1.fc45.noarch.rpm",
+      "size": 155546,
+      "sha256": "de626b5c94daadec568e1e327feda65a723aafcdd1106150a2cf493b79d3dfc7"
+    },
+    {
+      "name": "perl-Unicode-Normalize-1.32-527.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-Unicode-Normalize-1.32-527.fc45.aarch64.rpm",
+      "size": 73842,
+      "sha256": "e280707e16f6ff35510cfb6a28c3ca56b49920a1eb7c253af83f27d01ba84e2b"
+    },
+    {
+      "name": "perl-base-2.27-527.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-base-2.27-527.fc45.noarch.rpm",
+      "size": 16278,
+      "sha256": "15a66ae9597b0f6accf88051dae215fc134b5f55e3de8f13ebab4f85caeb2d6b"
+    },
+    {
+      "name": "perl-constant-1.33-528.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-constant-1.33-528.fc45.noarch.rpm",
+      "size": 23272,
+      "sha256": "180093f94bf21f3fdae36a49946642570cde7c602a94753f4e4546e2bf49175a"
+    },
+    {
+      "name": "perl-if-0.61.000-527.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-if-0.61.000-527.fc45.noarch.rpm",
+      "size": 14012,
+      "sha256": "92cd44f065e5264c37b10ceb358c10da46b6471ed0469becd316091ca6284276"
+    },
+    {
+      "name": "perl-interpreter-5.44.0-527.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-interpreter-5.44.0-527.fc45.aarch64.rpm",
+      "size": 74499,
+      "sha256": "ac22a71c1bdd4bdfa83a98fb213c8740ddc3f0067e5f40167d967438a717ced6"
+    },
+    {
+      "name": "perl-libnet-3.18-1.fc45.noarch.rpm",
+      "url": "https://fedoraproject-updates-archive.fedoraproject.org/fedora/45/aarch64/perl-libnet-3.18-1.fc45.noarch.rpm",
+      "size": 133825,
+      "sha256": "00e13d3c809a1900895dfe6ac909bad701172abaa2303509d17793dfa874a194"
+    },
+    {
+      "name": "perl-libs-5.44.0-527.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-libs-5.44.0-527.fc45.aarch64.rpm",
+      "size": 2680782,
+      "sha256": "27ba6f5a9f23997195d2621af1c4ba781ff836c30548092e07849224d47d479d"
+    },
+    {
+      "name": "perl-locale-1.13-527.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-locale-1.13-527.fc45.noarch.rpm",
+      "size": 13501,
+      "sha256": "b1dfd28cbc56d7b7bd049e8fba278bbb822c6218f6189bf17ffec4713028887e"
+    },
+    {
+      "name": "perl-mro-1.30-527.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-mro-1.30-527.fc45.aarch64.rpm",
+      "size": 29633,
+      "sha256": "79d7583ff9d79deabc5375956a6df868cdd6d31738a2be2c4dfe41d97f4558c5"
+    },
+    {
+      "name": "perl-overload-1.40-527.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-overload-1.40-527.fc45.noarch.rpm",
+      "size": 46325,
+      "sha256": "6a165f71a2191bc9e2a5475c7a8debe33c7a1499fd01fa938c2c79a28204a3fb"
+    },
+    {
+      "name": "perl-overloading-0.03-527.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-overloading-0.03-527.fc45.noarch.rpm",
+      "size": 12835,
+      "sha256": "8bbcd287b66595d3d4aec1d293c9db59c70efe46e3386cc94cb66e35496c1df9"
+    },
+    {
+      "name": "perl-parent-0.244-527.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-parent-0.244-527.fc45.noarch.rpm",
+      "size": 15084,
+      "sha256": "a5594bb7a8bb1f3ef3daa6ec2fbdf510aba5f2f1ed49bbde62e71028e2fda8d5"
+    },
+    {
+      "name": "perl-podlators-6.1.1-1.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-podlators-6.1.1-1.fc45.noarch.rpm",
+      "size": 135552,
+      "sha256": "1f7358505dce0d87ae1451a22c8b74a1e848f5b5f2224e47c5fc990c35a3f8a7"
+    },
+    {
+      "name": "perl-vars-1.05-527.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/perl-vars-1.05-527.fc45.noarch.rpm",
+      "size": 12973,
+      "sha256": "38e53d44fb269bf28d1335bb30e68a75f7d7cdbe76f50df542b00cdbafbc4a54"
+    },
+    {
+      "name": "pkgconf-2.5.1-2.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/pkgconf-2.5.1-2.fc45.aarch64.rpm",
+      "size": 49588,
+      "sha256": "3a0eabd15c6c5e8dcd5cb4bd9dc32aeae0b13274665b545ca7e1a05c22c13b71"
+    },
+    {
+      "name": "pkgconf-m4-2.5.1-2.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/pkgconf-m4-2.5.1-2.fc45.noarch.rpm",
+      "size": 14139,
+      "sha256": "3ef180886cf97f9548b91c11fc0ee59a117495897d9b0417813a9fd2b801487a"
+    },
+    {
+      "name": "pkgconf-pkg-config-2.5.1-2.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/pkgconf-pkg-config-2.5.1-2.fc45.aarch64.rpm",
+      "size": 9719,
+      "sha256": "a516119a47410365d0e6fe0160c8b757d87ef9ec7cb48b20fbd11b31be136468"
+    },
+    {
+      "name": "policycoreutils-3.11-2.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/policycoreutils-3.11-2.fc45.aarch64.rpm",
+      "size": 268601,
+      "sha256": "eb8ec79aebe2b1af8d9e81b38d00e014e351c4530771040c4370bba00c60a865"
+    },
+    {
+      "name": "procps-ng-4.0.6-2.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/procps-ng-4.0.6-2.fc45.aarch64.rpm",
+      "size": 404205,
+      "sha256": "ef9f00b8c825a4af40abc7d28481cd5d21a414ab1cf861165edf29b882caf8d1"
+    },
+    {
+      "name": "protobuf3-c-1.5.2-52.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/protobuf3-c-1.5.2-52.fc45.aarch64.rpm",
+      "size": 32689,
+      "sha256": "d1bc491a32887a7b63f2a8629e2de3ab11b1fbd80dbb98306c3b23e7e1904e14"
+    },
+    {
+      "name": "psmisc-23.7-9.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/psmisc-23.7-9.fc45.aarch64.rpm",
+      "size": 336417,
+      "sha256": "2c6bb9ee88c91cbd7cfe41a0d786ba88473c1094806e06bee417c077ff7f3884"
+    },
+    {
+      "name": "python-pip-wheel-26.1.2-5.fc45.noarch.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/p/python-pip-wheel-26.1.2-5.fc45.noarch.rpm",
+      "size": 1232289,
+      "sha256": "f93313670cd7a8116c52a828bffff6ff40a8861695ec53893e492155c08bbe2f"
+    },
+    {
+      "name": "python3-libs-3.15.3-1.fc45.aarch64.rpm",
+      "url": "https://fedoraproject-updates-archive.fedoraproject.org/fedora/45/aarch64/python3-libs-3.15.3-1.fc45.aarch64.rpm",
+      "size": 11455677,
+      "sha256": "34b0ab87e1bedd1b6e0b6f142f744551e5fbfbd2092753edc2f53251a2017a46"
+    },
+    {
+      "name": "rpm-plugin-selinux-6.1.0-1.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/r/rpm-plugin-selinux-6.1.0-1.fc45.aarch64.rpm",
+      "size": 18376,
+      "sha256": "5ac60e43407c57e4f565046044f0af2157b874c8fc78e198d679b36f441517e6"
+    },
+    {
+      "name": "selinux-policy-45.34-1.fc45.noarch.rpm",
+      "url": "https://fedoraproject-updates-archive.fedoraproject.org/fedora/45/aarch64/selinux-policy-45.34-1.fc45.noarch.rpm",
+      "size": 49713,
+      "sha256": "e2e28c63845126de8921801ec629a15c6536526edeed52871f99698adb624d28"
+    },
+    {
+      "name": "selinux-policy-targeted-45.34-1.fc45.noarch.rpm",
+      "url": "https://fedoraproject-updates-archive.fedoraproject.org/fedora/45/aarch64/selinux-policy-targeted-45.34-1.fc45.noarch.rpm",
+      "size": 7168171,
+      "sha256": "db1ad7ec86ed0018fc5c19e8b010b149a2143f9d66b81f347fcc233b15b67765"
+    },
+    {
+      "name": "systemd-262.2-1.fc45.aarch64.rpm",
+      "url": "https://fedoraproject-updates-archive.fedoraproject.org/fedora/45/aarch64/systemd-262.2-1.fc45.aarch64.rpm",
+      "size": 4653637,
+      "sha256": "805a8c38584b9271793ee334c6ac75795074e79e38915ca0930cf484c7a5e63e"
+    },
+    {
+      "name": "systemd-libs-262.2-1.fc45.aarch64.rpm",
+      "url": "https://fedoraproject-updates-archive.fedoraproject.org/fedora/45/aarch64/systemd-libs-262.2-1.fc45.aarch64.rpm",
+      "size": 903001,
+      "sha256": "96af0418db943713d8db169a0f6d211d0af61313561c8ddee3e8f98276e8441f"
+    },
+    {
+      "name": "systemd-shared-262.2-1.fc45.aarch64.rpm",
+      "url": "https://fedoraproject-updates-archive.fedoraproject.org/fedora/45/aarch64/systemd-shared-262.2-1.fc45.aarch64.rpm",
+      "size": 2147405,
+      "sha256": "68219ee725d3c803d20bc72dbed42685b6aab71e045e810858105209eba4b43c"
+    },
+    {
+      "name": "unbound-libs-1.26.3-1.fc45.aarch64.rpm",
+      "url": "https://fedoraproject-updates-archive.fedoraproject.org/fedora/45/aarch64/unbound-libs-1.26.3-1.fc45.aarch64.rpm",
+      "size": 576478,
+      "sha256": "ef2d04025a5fd5e07aeab89baf3e828f69417a49ba59bf548a23406577576d3c"
+    },
+    {
+      "name": "unzip-6.0-71.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/u/unzip-6.0-71.fc45.aarch64.rpm",
+      "size": 203842,
+      "sha256": "69fc2c4622d99167135a38f2a0d2124268ed7f147224d4347e192d4487f527de"
+    },
+    {
+      "name": "util-linux-2.42.4-1.fc45.aarch64.rpm",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/u/util-linux-2.42.4-1.fc45.aarch64.rpm",
+      "size": 1304403,
+      "sha256": "6f3a027be164f022b3958df87275764e936dc855d772c016b1a79502762402f3"
+    },
+    {
+      "name": "wget2-2.3.0-3.fc45.aarch64.rpm",
+      "url": "https://fedoraproject-updates-archive.fedoraproject.org/fedora/45/aarch64/wget2-2.3.0-3.fc45.aarch64.rpm",
+      "size": 309055,
+      "sha256": "309dd3c9f7e9d78e35af94bde50c2caefd34a3137633629cb7108e06054df014"
+    },
+    {
+      "name": "wget2-libs-2.3.0-3.fc45.aarch64.rpm",
+      "url": "https://fedoraproject-updates-archive.fedoraproject.org/fedora/45/aarch64/wget2-libs-2.3.0-3.fc45.aarch64.rpm",
+      "size": 150428,
+      "sha256": "3049b47f1c26f060e532019038c889999c9e5800f4e3680971a08614ddf8faec"
+    },
+    {
+      "name": "wget2-wget-2.3.0-3.fc45.aarch64.rpm",
+      "url": "https://fedoraproject-updates-archive.fedoraproject.org/fedora/45/aarch64/wget2-wget-2.3.0-3.fc45.aarch64.rpm",
+      "size": 9131,
+      "sha256": "88a8fc21f51bfbcfde38f862fae0f10598691406c7257ed6a737f4db08258eab"
+    },
+    {
+      "name": "which-2.26-1.fc45.aarch64.rpm",
+      "url": "https://fedoraproject-updates-archive.fedoraproject.org/fedora/45/aarch64/which-2.26-1.fc45.aarch64.rpm",
+      "size": 42647,
+      "sha256": "136686e4da4c2658eda9b750bb5dfacd447a7d0533341af60ecce000b302b4f7"
+    }
+  ]
+}

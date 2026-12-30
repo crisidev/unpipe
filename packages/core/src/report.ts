@@ -99,7 +99,8 @@ export interface Report {
   schema: number;
   /** text: the script itself, when it is UTF-8 (a shared report can be run again from it). */
   script: { source: string; url?: string; sha256: string; size: number; shell: string; args: string[]; text?: string };
-  environment: { arch: string; image: string; user: string; network: NetworkKind; cpus: number; memoryMiB: number };
+  /** distro: absent in reports from before there was a choice (Debian). */
+  environment: { distro?: string; arch: string; image: string; user: string; network: NetworkKind; cpus: number; memoryMiB: number };
   run: {
     durationMs: number;
     exitCode?: number;
@@ -316,6 +317,7 @@ export function buildReport(run: RunResult, meta: ReportMeta): Report {
     schema: SCHEMA,
     script: { source: meta.source, url: meta.url, sha256: meta.sha256, size: meta.size, shell: meta.shell, args: meta.args, ...(meta.text !== undefined ? { text: meta.text } : {}) },
     environment: {
+      ...(r.distro ? { distro: r.distro } : {}),
       arch: r.arch === "x86_64" ? "x86_64" : "aarch64",
       image: r.image,
       user: "user",

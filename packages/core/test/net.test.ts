@@ -141,3 +141,19 @@ test("IPv6 addresses as text, and what they are for", () => {
   assert.equal(hostPort("::1", 80), "[::1]:80");
   assert.equal(hostPort("a.example", 80), "a.example:80");
 });
+
+test("a name that shares its address with another is not a disguise", async () => {
+  const names: Record<string, string[]> = { "security.example": ["5.6.7.8"], "archive.example": ["5.6.7.8"], "real.example": ["9.9.9.9"] };
+  const net = createNet({ ...fake().backend, lookup: async (n) => names[n] ?? [] });
+  const dial = async (name: string) => {
+    net.backend.connect({ host: "5.6.7.8", port: 80 }, { onConnect() {}, onData() {}, onEnd() {}, onDrain() {}, onClose() {} }).write(bytes(`GET / HTTP/1.1\r\nHost: ${name}\r\n\r\n`));
+    await settle();
+    return net.connections.at(-1)!;
+  };
+  await net.backend.lookup("security.example");
+  await net.backend.lookup("archive.example");
+  for (const name of ["security.example", "archive.example"]) assert.equal((await dial(name)).mismatch, undefined, name);
+  // Looked up too, but elsewhere: the address is not its.
+  await net.backend.lookup("real.example");
+  assert.equal((await dial("real.example")).mismatch, true);
+});

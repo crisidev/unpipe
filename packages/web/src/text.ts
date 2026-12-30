@@ -2,6 +2,7 @@
 // settings line, the running terminal's status lines, and how the report
 // shows what the guest chose. Everything here is plain strings, so it is
 // tested (test/text.test.ts) without a browser.
+import { DISTROS, isDistro } from "../../core/src/distro.ts";
 import type { ScriptEnd } from "../../core/src/engine.ts";
 import type { NetworkKind, Report } from "../../core/src/report.ts";
 
@@ -126,6 +127,8 @@ export function shellWords(line: string): string[] | { error: string } {
 export const gib = (mib: number): string => `${mib / 1024} GiB`;
 
 export interface Settings {
+  /** The distribution, as people say it. */
+  distro: string;
   arch: string;
   cpus: number;
   memoryMiB: number;
@@ -137,7 +140,7 @@ export interface Settings {
 
 /** The settings as one line. */
 export const settingsSummary = (s: Settings): string =>
-  `${s.arch} · ${s.cpus} CPU · ${gib(s.memoryMiB)} · ${s.timeoutS} s · ${s.graceS} s after exit${s.args?.length ? ` · -- ${s.args.map(shellQuote).join(" ")}` : ""}`;
+  `${s.distro} · ${s.arch} · ${s.cpus} CPU · ${gib(s.memoryMiB)} · ${s.timeoutS} s · ${s.graceS} s after exit${s.args?.length ? ` · -- ${s.args.map(shellQuote).join(" ")}` : ""}`;
 
 /**
  * What the first run with the chosen machine downloads, or that it is kept.
@@ -173,13 +176,13 @@ export const took = (ms: number): string => (ms < 1000 ? `${Math.max(0, Math.rou
 export const seconds = (ms: number): string => `${(ms / 1000).toFixed(1)} s`;
 const mb = (bytes: number): string => `${(bytes / 1e6).toFixed(1)} MB`;
 
-export function machineLine(arch: string, o: { cached: boolean; bytes: number }, ms: number): StatusLine {
-  return { tag: "ok", text: o.cached ? `Found the ${arch} machine in this browser's cache` : `Downloaded the ${arch} machine, ${mb(o.bytes)}`, took: took(ms) };
+export function machineLine(name: string, o: { cached: boolean; bytes: number }, ms: number): StatusLine {
+  return { tag: "ok", text: o.cached ? `Found the ${name} machine in this browser's cache` : `Downloaded the ${name} machine, ${mb(o.bytes)}`, took: took(ms) };
 }
 
-export const downloadingLine = (arch: string, got: number, total: number): StatusLine => ({
+export const downloadingLine = (name: string, got: number, total: number): StatusLine => ({
   tag: "wait",
-  text: total > 0 ? `Downloading the ${arch} machine, ${(Math.min(got, total) / 1e6).toFixed(1)} of ${mb(total)}` : `Downloading the ${arch} machine`,
+  text: total > 0 ? `Downloading the ${name} machine, ${(Math.min(got, total) / 1e6).toFixed(1)} of ${mb(total)}` : `Downloading the ${name} machine`,
 });
 
 /**
@@ -265,11 +268,14 @@ export function reportNames(s: Report["script"]): { source: string; command: str
   return { source: s.source === "stdin" ? "script from your terminal" : "pasted script", command: [esc(s.shell), "install.sh", ...args].join(" ") };
 }
 
+/** A report's distribution, as people say it: Debian in reports from before there was a choice. */
+export const distroName = (d: unknown): string => DISTROS[isDistro(d) ? d : "debian"].name;
+
 /** The dim line under the verdict: the script's hash and size, the shell, the machine, the version. */
 export function factsLine(rep: Report): string {
   const s = rep.script, e = rep.environment;
   const arch = e.arch === "aarch64" ? "arm64" : esc(e.arch);
   const cpus = Number(e.cpus) || 1;
   const mem = Number(e.memoryMiB) || 2048;
-  return [`sha256 ${esc(String(s.sha256).slice(0, 12))}…`, plural(Number(s.size) || 0, "byte"), esc(s.shell), arch, `${cpus} CPU`, gib(mem), `unpipe ${esc(rep.unpipe)}`].join(" · ");
+  return [`sha256 ${esc(String(s.sha256).slice(0, 12))}…`, plural(Number(s.size) || 0, "byte"), esc(s.shell), distroName(e.distro), arch, `${cpus} CPU`, gib(mem), `unpipe ${esc(rep.unpipe)}`].join(" · ");
 }

@@ -1,6 +1,6 @@
 {
   "snapshot": "20261220T000000Z",
-  "debs": [
+  "packages": [
     {
       "name": "ca-certificates_20250419+deb13u1_all.deb",
       "url": "https://snapshot.debian.org/archive/debian/20261220T000000Z/pool/main/c/ca-certificates/ca-certificates_20250419%2bdeb13u1_all.deb",

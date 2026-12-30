@@ -1,9 +1,18 @@
 // The panel shown before a run that would have no network: run it so, or
 // from the terminal through the unpipe command (crates/cli), whose proxy
 // gives the run the user's own connection. Text only into the DOM.
-import type { Arch } from "../../core/src/engine.ts";
+import type { Distro } from "../../core/src/distro.ts";
+import { CPUS, MEMORY_MIB, type Arch } from "../../core/src/engine.ts";
 import { checkArgs, UNSAFE_ARG } from "./script.ts";
 import { shellQuote, shellWords } from "./text.ts";
+
+/** The machine a run is to have. */
+export interface Which {
+  distro: Distro;
+  arch: Arch;
+  cpus: number;
+  memoryMiB: number;
+}
 
 /**
  * The command that gives this script a network: for a pasted one-liner
@@ -11,8 +20,14 @@ import { shellQuote, shellWords } from "./text.ts";
  * gave the script (sh -s -- ARGS); for a script, unpipe on a saved copy, with
  * args.
  */
-export function cliCommand(text: string, arch: Arch, args: string[] = []): { command: string; fromUrl: boolean } {
-  const flag = arch === "arm64" ? " --arch arm64" : "";
+export function cliCommand(text: string, which: Which, args: string[] = []): { command: string; fromUrl: boolean } {
+  // The page's defaults go without saying.
+  const flag = [
+    which.distro !== "debian" && ` --distro ${which.distro}`,
+    which.arch !== "x86_64" && ` --arch ${which.arch}`,
+    which.cpus !== CPUS && ` --cpus ${which.cpus}`,
+    which.memoryMiB !== MEMORY_MIB && ` --memory ${which.memoryMiB / 1024}`,
+  ].filter(Boolean).join("");
   const one = text.trim();
   const m = one.includes("\n") ? null : /^(?:curl|wget)\b[^|;&`$]*?(https?:\/\/[^\s'"|;&`$]+)[^|;&`$]*\|\s*(?:sudo\s+(?:-\S+\s+)*)?(?:ba|z|da)?sh\b(.*)$/.exec(one);
   // Only arguments that read as what they are go in a command to paste (checkArgs).
@@ -33,8 +48,8 @@ export function cliCommand(text: string, arch: Arch, args: string[] = []): { com
 export type NoNetwork = { kind: "server" } | { kind: "command"; port: number };
 
 /** The panel's words for `text`: why there is no network, what to do, and the command. */
-export function panelText(text: string, arch: Arch, reason: NoNetwork, args: string[] = []): { why: string; how: string; command: string } {
-  const { command, fromUrl } = cliCommand(text, arch, args);
+export function panelText(text: string, which: Which, reason: NoNetwork, args: string[] = []): { why: string; how: string; command: string } {
+  const { command, fromUrl } = cliCommand(text, which, args);
   if (reason.kind === "command")
     return {
       why: `The unpipe command on 127.0.0.1:${reason.port} did not answer: it has stopped, or the browser was not allowed to reach it.`,
@@ -49,8 +64,8 @@ export function panelText(text: string, arch: Arch, reason: NoNetwork, args: str
 }
 
 /** Shows the panel for `text`, saying why there is no network. */
-export function showPanel(el: HTMLElement, text: string, arch: Arch, reason: NoNetwork, args: string[] = []): void {
-  const t = panelText(text, arch, reason, args);
+export function showPanel(el: HTMLElement, text: string, which: Which, reason: NoNetwork, args: string[] = []): void {
+  const t = panelText(text, which, reason, args);
   const q = <T extends HTMLElement>(sel: string) => el.querySelector(sel) as T;
   q("#why").textContent = t.why;
   q("#how").textContent = t.how;

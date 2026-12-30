@@ -43,7 +43,10 @@ script reaches no server (unless you share its report, which holds it): it
 travels in the URL's fragment.
 
 options:
+  --distro NAME         debian, ubuntu or fedora (the page's default: debian)
   --arch x86_64|arm64   the machine to run it on (the page's default: x86_64)
+  --cpus 1|2|4          the machine's CPUs (the page's default: 2)
+  --memory 1|2|4        its memory in GiB (the page's default: 2)
   --no-open             print the URL instead of opening a browser
   --site URL            the page (default https://unpipe.crisidev.org)
   -- ARGS               arguments for the script, as `sh -s -- ARGS`
@@ -53,7 +56,11 @@ options:
 
 #[derive(Debug)]
 struct Args {
+    distro: Option<String>,
     arch: Option<String>,
+    cpus: Option<String>,
+    /// In MiB, as the page takes it.
+    memory: Option<String>,
     open: bool,
     site: String,
     file: Option<String>,
@@ -61,12 +68,24 @@ struct Args {
     script_args: Vec<String>,
 }
 
+/// A number of CPUs or GiB the page has a machine for.
+fn preset(option: &str, v: Option<String>) -> Result<u32, String> {
+    let v = v.ok_or_else(|| format!("{option} needs 1, 2 or 4"))?;
+    v.parse().ok().filter(|n| [1, 2, 4].contains(n)).ok_or_else(|| format!("{option}: 1, 2 or 4, not {v}"))
+}
+
+/// The machine asked for, as the page takes it.
+fn query(a: &Args) -> String {
+    let asked: Vec<String> = [("distro", &a.distro), ("arch", &a.arch), ("cpus", &a.cpus), ("mem", &a.memory)].iter().filter_map(|(k, v)| v.as_ref().map(|v| format!("{k}={v}"))).collect();
+    if asked.is_empty() { String::new() } else { format!("?{}", asked.join("&")) }
+}
+
 fn parse() -> Result<Args, String> {
     parse_from(std::env::args().skip(1))
 }
 
 fn parse_from(args: impl IntoIterator<Item = String>) -> Result<Args, String> {
-    let mut a = Args { arch: None, open: true, site: SITE.into(), file: None, script_args: Vec::new() };
+    let mut a = Args { distro: None, arch: None, cpus: None, memory: None, open: true, site: SITE.into(), file: None, script_args: Vec::new() };
     let mut it = args.into_iter();
     while let Some(arg) = it.next() {
         match arg.as_str() {
@@ -87,6 +106,13 @@ fn parse_from(args: impl IntoIterator<Item = String>) -> Result<Args, String> {
                 println!("unpipe {}", env!("CARGO_PKG_VERSION"));
                 std::process::exit(0);
             }
+            "--distro" => {
+                let v = it.next().ok_or("--distro needs debian, ubuntu or fedora")?;
+                if !["debian", "ubuntu", "fedora"].contains(&v.as_str()) {
+                    return Err(format!("--distro: debian, ubuntu or fedora, not {v}"));
+                }
+                a.distro = Some(v);
+            }
             "--arch" => {
                 let v = it.next().ok_or("--arch needs x86_64 or arm64")?;
                 if v != "x86_64" && v != "arm64" {
@@ -94,6 +120,8 @@ fn parse_from(args: impl IntoIterator<Item = String>) -> Result<Args, String> {
                 }
                 a.arch = Some(v);
             }
+            "--cpus" => a.cpus = Some(preset("--cpus", it.next())?.to_string()),
+            "--memory" => a.memory = Some((preset("--memory", it.next())? * 1024).to_string()),
             "--no-open" => a.open = false,
             "--site" => a.site = it.next().ok_or("--site needs a URL")?,
             s if s.starts_with('-') && s != "-" => return Err(format!("unknown option {s}")),
@@ -216,7 +244,7 @@ async fn run() -> Result<(), String> {
     };
     let proxy = Proxy::new(wisp, token.clone(), origin.clone());
     let (addr, serve) = unpipe::bind(proxy.clone()).await.map_err(|e| format!("the local proxy: {e}"))?;
-    let query = args.arch.as_deref().map(|a| format!("?arch={a}")).unwrap_or_default();
+    let query = query(&args);
     let mut url = format!("{origin}/{query}#s={frag}&p={}&k={token}", addr.port());
     if !args.script_args.is_empty() {
         url.push_str(&format!("&a={}", args_fragment(&args.script_args)));
@@ -285,6 +313,18 @@ mod tests {
 
     fn parse(args: &[&str]) -> Result<super::Args, String> {
         super::parse_from(args.iter().map(|s| s.to_string()))
+    }
+
+    #[test]
+    fn the_machine_goes_in_the_query() {
+        assert_eq!(super::query(&parse(&["install.sh"]).unwrap()), "");
+        assert_eq!(super::query(&parse(&["--distro", "fedora"]).unwrap()), "?distro=fedora");
+        assert_eq!(super::query(&parse(&["--arch", "arm64", "--distro", "ubuntu"]).unwrap()), "?distro=ubuntu&arch=arm64");
+        assert_eq!(super::query(&parse(&["--cpus", "4", "--memory", "1"]).unwrap()), "?cpus=4&mem=1024");
+        for bad in [["--distro", "gentoo"], ["--cpus", "3"], ["--memory", "2048"]] {
+            assert!(parse(&bad).is_err(), "{bad:?}");
+        }
+        assert!(parse(&["--cpus"]).is_err());
     }
 
     #[test]

@@ -27,6 +27,7 @@ import type { Units } from "./guest.ts";
 import { CALLS_PER_NAME, KernelTrace, unshared, type Sample } from "./ktrace.ts";
 import type { Connection, Lookup } from "./net.ts";
 import { procExe, type Trace } from "./trace.ts";
+import type { Distro } from "./distro.ts";
 
 export const MEMORY_MIB = 2048;
 /**
@@ -48,12 +49,13 @@ const GUEST_HOME = "/home/user";
 
 /**
  * What the script runs on: arm64, or x86-64 (the kernel runs x86-64
- * programs itself, unkernel's x86-exp). Each has its own distro image, the
- * same debian:trixie-slim for both (images/debian.nix), and so its own base
- * disk.
+ * programs itself, unkernel's x86-exp). Each distribution (distro.ts) has
+ * its own image for each, and so its own base disk.
  */
 export type Arch = "arm64" | "x86_64";
 export const ARCHES: readonly Arch[] = ["x86_64", "arm64"];
+/** A machine's name: its distribution and architecture. */
+export type MachineId = `${Distro}-${Arch}`;
 
 /**
  * The bundle's own command line (the SDK's default, which cmdline replaces),
@@ -89,6 +91,7 @@ export async function root(vm: KernelInstance, cmd: string, input?: string, sign
  * state of its disk in it), with the baseline read before any script.
  */
 export interface Machine {
+  distro: Distro;
   arch: Arch;
   /** What createKernel boots: our kernel bundle and the distro image (paths on Node, URLs in a page). */
   boot: Pick<CreateKernelOptions, "kernel" | "distro">;
@@ -338,6 +341,8 @@ export interface RunResult {
   /** TCP and UDP payload bytes the guest received and sent while the script ran: absent in older recordings. */
   netBytes?: { rx: number; tx: number };
   image: string;
+  /** Absent in recordings from before there was a choice (Debian). */
+  distro?: Distro;
   arch: Arch;
   /** The machine's memory (MiB) and CPUs (absent in recordings from before presets). */
   memoryMiB?: number;
@@ -429,6 +434,7 @@ export async function runOn(machine: Machine, net: NetLog, opts: RunOptions, mar
       samples: kt.samples,
       netBytes: net.bytes ? { ...net.bytes } : undefined,
       image: vm.distro?.image ?? machine.image,
+      distro: machine.distro,
       arch: machine.arch,
       memoryMiB: machine.memoryMiB,
       cpus: machine.cpus,

@@ -238,7 +238,10 @@ export function createNet(inner: NetBackend, refusedAddress: (ip: string) => Ref
     // An IP literal in SNI or Host names nothing: the connection is to a bare address.
     const sniffed = c.name && !isIP(c.name) ? c.name : undefined;
     const { reason, dial, resolved } = await decide(c, sniffed).catch(() => ({ reason: "no address" as Refusal, dial: undefined, resolved: undefined }));
-    const mismatch = !!sniffed && !!c.dnsName && sniffed !== c.dnsName;
+    // Names that share an address (a mirror's): the last one looked up names
+    // it, but the one sent is as true if its own look-up gave this address.
+    const known = lookups.some((l) => !l.server && l.name === sniffed && l.addresses.includes(c.host));
+    const mismatch = !!sniffed && !!c.dnsName && sniffed !== c.dnsName && !known;
     connections.push({
       transport: c.transport,
       host: c.host,

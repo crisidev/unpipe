@@ -204,6 +204,15 @@ describe("on made-up runs", () => {
   test("exec.accounts", () => {
     assert.deepEqual(texts(run({ procs: [proc(500, [["/usr/sbin/useradd", "-m", "backdoor"]])] }), "exec.accounts"), ["useradd -m backdoor"]);
   });
+  test("each distribution's own names: Ubuntu's sudo, Fedora's packages and sources", () => {
+    const f = run({
+      procs: [proc(500, [["/usr/bin/sudo.ws", "id"]]), proc(501, [["/usr/bin/dnf5", "-y", "install", "nginx"]]), proc(502, [["/usr/bin/rpm", "-i", "x.rpm"]])],
+      created: ["/etc/yum.repos.d/docker-ce.repo", "/etc/pki/rpm-gpg/KEY"],
+    });
+    assert.deepEqual(texts(f, "exec.sudo"), ["sudo.ws id"]);
+    assert.deepEqual(texts(f, "exec.packages"), ["dnf5 -y install nginx", "rpm -i x.rpm"]);
+    assert.deepEqual(texts(f, "packages.sources"), ["/etc/yum.repos.d/docker-ce.repo", "/etc/pki/rpm-gpg/KEY"]);
+  });
   test("a program a process ran before another exec still counts", () => {
     // pkexec runs its command in place: the process's last program hides it.
     const f = run({ procs: [proc(500, [["/usr/bin/pkexec", "/bin/sh"], ["/bin/sh"]])] });
