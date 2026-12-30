@@ -9,7 +9,7 @@
 # release's SHA256SUMS and puts it in ~/.local/bin. No sudo, no changes to
 # your shell's files. To choose otherwise:
 #   UNPIPE_BIN_DIR   where to put it        (~/.local/bin)
-#   UNPIPE_VERSION   which release, as 0.2.2 (the latest)
+#   UNPIPE_VERSION   which release, as 0.3.0 (the latest)
 set -eu
 
 say() { printf '%s\n' "$*"; }
