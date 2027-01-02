@@ -257,6 +257,53 @@
           '';
         };
 
+        # What builds the machines, and no more: the page, the findings and the
+        # tests change often, and six machines take a quarter of an hour. An
+        # import from outside this set fails the build.
+        filesSrc = lib.fileset.toSource {
+          root = ./.;
+          fileset = lib.fileset.difference (lib.fileset.unions [
+            ./package.json
+            ./package-lock.json
+            ./tsconfig.json
+            (lib.fileset.fileFilter (f: f.name == "package.json" || f.name == "tsconfig.json") ./packages)
+            ./packages/core/src
+            ./packages/dev/src
+            ./packages/web/build.ts
+          ]) (lib.fileset.unions [
+            ./packages/core/src/findings
+            ./packages/core/src/report.ts
+            ./packages/dev/src/cli.ts
+            ./packages/dev/src/lock-packages.ts
+          ]);
+        };
+
+        # What CI keeps between runs (ci.yml): what is slow to make and no
+        # binary cache has. All else in the store is a download away.
+        ci-cache = pkgs.linkFarm "unpipe-ci-cache" (
+          {
+            kernel = unkernel.bundleSmp;
+            inherit
+              images
+              packages
+              files
+              toolchain
+              # Small, and a release's tag builds the same commit again.
+              cli
+              server
+              site
+              ;
+          }
+          // lib.concatMapAttrs (name: drv: lib.listToAttrs (lib.imap0 (i: d: lib.nameValuePair "${name}-deps-${toString i}" d) (drv.builtDependencies or [ ]))) (
+            {
+              inherit cli server;
+              inherit (self.checks.${system}) rust-tests rust-clippy;
+            }
+            // lib.optionalAttrs isLinux { inherit cli-macos-arm64; }
+          )
+          // lib.optionalAttrs isLinux { inherit cli-macos-arm64; }
+        );
+
         # What the page boots, under /files/: our kernel (the SMP one, for any
         # number of CPUs) and, per distribution and architecture, the distro,
         # the saved machine with the default CPUs and memory, and the base the
@@ -265,6 +312,7 @@
         # network.
         files = npmPackage {
           pname = "unpipe-files";
+          src = filesSrc;
           nativeBuildInputs = [ pkgs.erofs-utils ];
           UNPIPE_KERNEL = "${unkernel.bundleSmp}/unkernel.wasm";
           UNPIPE_IMAGES = images;
@@ -329,7 +377,7 @@
           # What CI joins the images with (pinned by flake.lock, like the rest).
           inherit (pkgs) regclient;
         }
-        // lib.optionalAttrs isLinux { inherit container cli-macos-arm64; };
+        // lib.optionalAttrs isLinux { inherit container cli-macos-arm64 ci-cache; };
 
         apps.default = flake-utils.lib.mkApp { drv = cli; };
 

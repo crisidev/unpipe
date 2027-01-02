@@ -73,7 +73,7 @@ jobs:
       - uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
         with:
           # ci.yml's cache from main, restored only.
-          primary-key: nix-${{ matrix.arch }}-${{ hashFiles('**/*.nix', 'flake.lock', 'Cargo.lock', 'package-lock.json', 'images/*.json') }}
+          primary-key: nix-${{ matrix.arch }}-${{ hashFiles('**/*.nix', 'flake.lock', 'Cargo.lock', 'package-lock.json', 'images/*', 'kernel/**', 'packages/core/src/*.ts', 'packages/dev/src/*.ts', 'packages/web/build.ts') }}
           restore-prefixes-first-match: nix-${{ matrix.arch }}-
           save: false
       - name: Checks and the CLI
@@ -116,7 +116,7 @@ jobs:
       - uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
         with:
           # ci.yml's cache from main, restored only.
-          primary-key: nix-${{ matrix.arch }}-${{ hashFiles('**/*.nix', 'flake.lock', 'Cargo.lock', 'package-lock.json', 'images/*.json') }}
+          primary-key: nix-${{ matrix.arch }}-${{ hashFiles('**/*.nix', 'flake.lock', 'Cargo.lock', 'package-lock.json', 'images/*', 'kernel/**', 'packages/core/src/*.ts', 'packages/dev/src/*.ts', 'packages/web/build.ts') }}
           restore-prefixes-first-match: nix-${{ matrix.arch }}-
           save: false
       - name: Build and push :${{ needs.version.outputs.version }}-${{ matrix.arch }}

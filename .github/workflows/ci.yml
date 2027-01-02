@@ -7,10 +7,10 @@ name: ci
 # docker.io/crisidev/unpipe:main (both architectures). Everything is built
 # with Nix: the runners get Nix and nothing else.
 #
-# The Nix store is cached per architecture, keyed by what the slow builds
-# depend on (the Nix files and the lock files): the unkernel kernel and lld,
-# the pinned packages and the Rust dependencies are built once, and a cache
-# is saved only when that key changes, from main (release.yml restores it).
+# What is slow to build is cached per architecture (flake.nix, ci-cache): the
+# kernel, the distro images and pinned packages, the machines, the Rust
+# toolchain and dependencies. The key is what those depend on, and a cache is
+# saved only when it changes, from main (release.yml restores it).
 
 on:
   push:
@@ -65,7 +65,7 @@ jobs:
 
       - uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
         with:
-          primary-key: nix-${{ matrix.arch }}-${{ hashFiles('**/*.nix', 'flake.lock', 'Cargo.lock', 'package-lock.json', 'images/*.json') }}
+          primary-key: nix-${{ matrix.arch }}-${{ hashFiles('**/*.nix', 'flake.lock', 'Cargo.lock', 'package-lock.json', 'images/*', 'kernel/**', 'packages/core/src/*.ts', 'packages/dev/src/*.ts', 'packages/web/build.ts') }}
           restore-prefixes-first-match: nix-${{ matrix.arch }}-
           # From main only (a pull request's cache is its own, and would only
           # crowd main's out of the 10 GB): the new one, and the older ones gone.
@@ -99,6 +99,17 @@ jobs:
           printf '{"auths":{"docker.io":{"auth":"%s"}}}' "$(printf '%s:%s' "${DOCKERHUB_USERNAME}" "${DOCKERHUB_TOKEN}" | base64 -w0)" > "${auth}"
           nix run .#container.copyTo -- --dest-authfile "${auth}" "docker://${IMAGE}:main-${{ matrix.arch }}"
           rm -f "${auth}"
+
+      # The cache is the whole store, and GitHub keeps 10 GB for both
+      # architectures: compilers and sources go, which are downloads. Last, as
+      # the push above needs more than is kept.
+      - name: Keep in the cache only what is slow to build
+        if: github.event_name == 'push'
+        run: |
+          nix build -L .#ci-cache --out-link "${RUNNER_TEMP}/ci-cache"
+          nix store gc --quiet
+          nix path-info -S "$(readlink -f "${RUNNER_TEMP}/ci-cache")"
+          du -sh /nix/store
 
   main-image:
     needs: check
