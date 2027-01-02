@@ -225,7 +225,18 @@
             ./testdata
           ];
         };
-        npmDeps = pkgs.importNpmLock { npmRoot = npmSrc; };
+        # From the manifests only: with the sources in it, every edit would
+        # build the machines (files, below) again.
+        npmDeps = pkgs.importNpmLock {
+          npmRoot = lib.fileset.toSource {
+            root = ./.;
+            fileset = lib.fileset.unions [
+              ./package.json
+              ./package-lock.json
+              (lib.fileset.fileFilter (f: f.name == "package.json") ./packages)
+            ];
+          };
+        };
         npmPackage =
           args:
           pkgs.buildNpmPackage (
