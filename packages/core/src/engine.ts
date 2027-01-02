@@ -49,7 +49,7 @@ const GUEST_HOME = "/home/user";
 
 /**
  * What the script runs on: arm64, or x86-64 (the kernel runs x86-64
- * programs itself, unkernel's x86-exp). Each distribution (distro.ts) has
+ * programs itself, unkernel's x86 front end). Each distribution (distro.ts) has
  * its own image for each, and so its own base disk.
  */
 export type Arch = "arm64" | "x86_64";

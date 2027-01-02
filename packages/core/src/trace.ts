@@ -1,7 +1,7 @@
 // What the kernel's trace (src/ktrace.ts) records, as the report reads it:
 // processes, file changes and connection attempts.
 
-/** What a program is built for, when it is not arm64 (the kernel's x86 front end, unkernel's x86-exp). */
+/** What a program is built for, when it is not arm64 (unkernel's x86 front end). */
 export type Isa = "x86-64" | "i386";
 
 /**

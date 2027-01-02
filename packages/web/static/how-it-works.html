@@ -35,7 +35,7 @@
     <h2>The machine</h2>
     <div>
       <p>The script runs on Debian 13, Ubuntu 26.04 or Fedora 45, with systemd, booted by a Linux kernel compiled to WebAssembly (<a href="https://unkernel.dev">unkernel</a>). You pick x86_64 or arm64. It has 2 CPUs and 2 GiB of memory by default; you can choose 1, 2 or 4 of each.</p>
-      <p>The page restores a saved machine instead of booting one, so it is ready in about a second. The first visit downloads that machine, about 19 MB; after that it comes from your browser's cache.</p>
+      <p>The page restores a saved machine instead of booting one, so it is ready in about a second. The first visit downloads that machine, about 20 MB; after that it comes from your browser's cache.</p>
       <p>A saved machine keeps the CPUs and memory it was saved with, so only the default one comes with the page. Any other choice boots once in your browser, which takes a few seconds, and is then kept in its cache, so the next run is as quick as the default. The CPUs are real threads: two or four let a script's programs run side by side, as they would on your machine.</p>
       <p>Every run starts from its saved machine and is thrown away when you close the tab.</p>
 <pre class="diagram">

@@ -5,7 +5,7 @@
 # checkouts; here each step is a derivation with the same pins:
 #   lld     nixpkgs' lld 22.1.8 with unkernel's wasm-ld patches
 #   kwemu   the aarch64 user-mode emulator (zig build, Zig 0.16)
-#   kernel  Linux v7.3.8 + unkernel's series + ours: vmlinux and the
+#   kernel  Linux v7.4 + unkernel's series + ours: vmlinux and the
 #           32-bit-memory vmlinux32.wasm the runtime loads
 #   bundle  that kernel with the released bundle's base initramfs and data
 #           disk template: what createKernel({ kernel }) takes. Distro
@@ -35,31 +35,28 @@
   patches ? [ ],
 }:
 let
-  # The kernel and kwemu: unkernel's x86-exp branch (x86-64 and i386
-  # programs as tasks of their own, beside arm64's), followed until it is
-  # merged into main; nix/update-unkernel.sh moves this pin. That branch has
-  # no release: the initramfs, the data disk template and the arm64 distro
-  # image are npm's unkernel@${releaseVersion}, the release x86-exp branched
-  # from (the fixtures check that they still boot together): the one
-  # package-lock.json pins for the SDK, so the two never part.
-  lock = (lib.importJSON ../package-lock.json).packages."node_modules/unkernel";
-  releaseVersion = lock.version;
-  rev = "81da182fb05da2259df2f1fc886f75b24cbddd40";
-  version = "${releaseVersion}-x86exp-${builtins.substring 0 7 rev}";
+  # The kernel and kwemu: a commit of unkernel's main that has a release of
+  # its base bundle, whose initramfs and data disk template we take;
+  # kernel/update-unkernel.sh moves these pins together. The SDK is npm's,
+  # older than the kernel until npm has a new one (the fixtures check that
+  # they still work together).
+  rev = "85a488a9c90dfaba7468cf91147462e9ed69773f";
+  baseRelease = "v270102-85a488a";
+  version = baseRelease;
   src = fetchFromGitHub {
     owner = "pithings";
     repo = "unkernel";
     inherit rev;
-    hash = "sha256-YxJ4A3lf1aokz53uByDQZkwoZ0/INJu69QlaldfMvMY=";
+    hash = "sha256-14hOjBsv2ZgivQKGruXgfaxwI96rtINfQsh2f4YzFoE=";
   };
-  # kernel/build.sh: LINUX_BASE 5c986616994475d0e5f56f22dfddd2fadcd2c07b = v7.3.8.
+  # kernel/build.sh: LINUX_BASE 87b69755cfd30f028f8f8822a7f1ea88036f7d88 = v7.4.
   linuxSrc = fetchurl {
-    url = "https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.3.8.tar.xz";
-    hash = "sha256-kuEY837JlxuyD5EUTMWQf6xK94mfYBCWgc4kYuDiLuw=";
+    url = "https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.4.tar.xz";
+    hash = "sha256-WeSkSScQEgwru7QwiiMBN9QOXDrd/aZW70QxU/AsXbY=";
   };
   released = fetchurl {
-    url = lock.resolved;
-    hash = lock.integrity;
+    url = "https://github.com/pithings/unkernel/releases/download/base-${baseRelease}/unkernel-smp.wasm";
+    hash = "sha256-7B2hwIIk6RHbZ+3SflAv5VBQdjro0Tz5KLHww2Slicg=";
   };
 
   llvm = llvmPackages_22;
@@ -85,6 +82,7 @@ let
     dontFixup = true;
     buildPhase = ''
       runHook preBuild
+      cd kwemu
       export ZIG_GLOBAL_CACHE_DIR=$TMPDIR/zig-global ZIG_LOCAL_CACHE_DIR=$TMPDIR/zig-local
       zig build -Dkwemu-jit=true ${lib.optionalString smp "-Dkwemu-atomics=true"} --prefix $out
       runHook postBuild
@@ -101,10 +99,9 @@ let
     ln -s ${lld}/bin/wasm-ld $out/wasm-ld
   '';
 
-  # The wasm-opt that lowers the kernel to 32-bit memory. Up to 133 its -O2
-  # deletes every atomic.fence (WebAssembly/binaryen#9379), which leaves the
-  # SMP kernel no memory barriers; nixpkgs has 133. Its own tests are long,
-  # and the kernel's fences are checked below.
+  # The wasm-opt that lowers the kernel to 32-bit memory. Upstream refuses
+  # one before 134 (its -O2 deletes atomic.fence, WebAssembly/binaryen#9379);
+  # nixpkgs has 133. Its own tests are long.
   binaryen' =
     if lib.versionAtLeast binaryen.version "134" then
       binaryen
@@ -148,8 +145,8 @@ let
         git apply --whitespace=nowarn "${src}/kernel/patches/linux/$p"
       done < ${src}/kernel/patches/linux/series
       ${lib.concatMapStrings (p: "git apply --whitespace=nowarn ${p}\n") patches}
-      # kernel/build.sh: include/kw_emu.h is the emulator contract's source of truth.
-      cp ${src}/include/kw_emu.h arch/wasm/include/asm/kw_emu.h
+      # kernel/build.sh: kwemu/include/kw_emu.h is the emulator contract's source of truth.
+      cp ${src}/kwemu/include/kw_emu.h arch/wasm/include/asm/kw_emu.h
       cp -a ${src}/kernel/tools/fake-llvm $TMPDIR/fake-llvm
       chmod -R u+w $TMPDIR/fake-llvm
       patchShebangs $TMPDIR/fake-llvm
@@ -176,13 +173,7 @@ let
     buildPhase = ''
       runHook preBuild
       make "''${makeFlags[@]}" -j$NIX_BUILD_CORES vmlinux
-      ${binaryen'}/bin/wasm-opt out/vmlinux -g --memory64-lowering --table64-lowering -O2 -o out/vmlinux32.wasm
-      ${lib.optionalString smp ''
-        # The memory barriers must survive the lowering: about 2,800 of them.
-        fences=$(${binaryen'}/bin/wasm-dis --all-features out/vmlinux32.wasm | grep -c 'atomic\.fence' || true)
-        echo "vmlinux32.wasm: $fences atomic.fence"
-        [ "$fences" -ge 2000 ] || { echo "wasm-opt dropped the SMP kernel's fences" >&2; exit 1; }
-      ''}
+      ${binaryen'}/bin/wasm-opt out/vmlinux -g --strip-dwarf --memory64-lowering --table64-lowering --no-inline=kw_x64_run -O2 -o out/vmlinux32.wasm
       runHook postBuild
     '';
     installPhase = ''
@@ -207,8 +198,7 @@ let
     };
   } ''
     mkdir parts $out
-    tar xzf ${released} package/dist/unkernel.wasm
-    node ${./bundle-parts.mjs} package/dist/unkernel.wasm parts
+    node ${./bundle-parts.mjs} ${released} parts
     node ${src}/kernel/tools/bundle.mjs ${if smp then kernelSmp else kernel}/vmlinux32.wasm parts/base.cpio -o $out/unkernel.wasm \
       --cmdline "$(cat parts/cmdline)" --no-gzip --datadisk parts/kwdata.kwsparse.gz
   '';
@@ -218,7 +208,6 @@ in
 {
   inherit
     src
-    releaseVersion
     lld
     kwemu
     kernel

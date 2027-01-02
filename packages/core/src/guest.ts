@@ -24,7 +24,7 @@ export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
 case " $(cat /proc/cmdline) " in *" kw.root=initramfs "*) exec /usr/local/sbin/kw-init.sysv ;; esac
 /usr/lib/kw/rc
 # No binfmt_misc entry for x86: the kernel runs x86-64 programs itself
-# (unkernel's x86-exp), on either distro.
+# (unkernel's x86 front end), on either distro.
 exec /usr/lib/systemd/systemd
 `;
 

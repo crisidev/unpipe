@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The kernel is unkernel's main branch now, on Linux 7.4.
+
 ## 0.3.0 - 2026-12-30
 
 - Runs scripts on Ubuntu 26.04 and Fedora 45 too: pick one in the settings, or `unpipe --distro fedora`.

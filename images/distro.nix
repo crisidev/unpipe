@@ -3,7 +3,7 @@
 # from the same multi-arch index), made bootable by images/tree.py. The base
 # setup (packages/core/src/guest.ts) installs systemd, sudo and the rest in
 # the machine itself. On x86_64 the kernel runs its programs as x86-64 tasks
-# (unkernel's x86-exp). arch is Nix's and Debian's name for it: amd64 or arm64.
+# (beside arm64's). arch is Nix's and Debian's name for it: amd64 or arm64.
 #
 # Inside, an image names itself (/usr/lib/kw-distro): where its upper layer
 # lives on the data disk.
@@ -71,8 +71,8 @@ let
 in
 runCommand "${distro}-${arch}-${short}.erofs" { nativeBuildInputs = [ python3 erofs-utils ]; } ''
   python3 -I ${./tree.py} ${image} \
-    ${unkernelSrc}/guest/distro/debian/rootfs/usr/local/sbin/kw-init \
-    ${unkernelSrc}/guest/distro/debian/rootfs/etc/sudoers.d/kw-user \
+    ${unkernelSrc}/distros/debian/rootfs/usr/local/sbin/kw-init \
+    ${unkernelSrc}/distros/debian/rootfs/etc/sudoers.d/kw-user \
     ${name} ${imageId} tree.tar
   mkfs.erofs --quiet --tar=f -L kwroot -U ${builtins.substring 7 8 digest}-0000-4000-8000-000000000000 \
     -T 1765411006 $out tree.tar

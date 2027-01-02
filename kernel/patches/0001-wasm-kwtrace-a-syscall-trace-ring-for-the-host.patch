@@ -36,21 +36,19 @@ arguments as passed, flagged KW_TRACE_IA32.
  arch/wasm/Kconfig               |   13 +
  arch/wasm/Makefile              |    1 +
  arch/wasm/configs/kw_defconfig  |    2 +
- arch/wasm/include/asm/kwtrace.h |  174 ++++
+ arch/wasm/include/asm/kwtrace.h |  174 +++++
  arch/wasm/kernel/Makefile       |    1 +
- arch/wasm/kernel/kwtrace.c      | 1430 +++++++++++++++++++++++++++++++
+ arch/wasm/kernel/kwtrace.c      | 1430 +++++++++++++++++++++++++++++++++++++++
  arch/wasm/kernel/process.c      |    3 +
  arch/wasm/kernel/setup.c        |    2 +
  arch/wasm/kernel/traps.c        |   17 +-
  9 files changed, 1642 insertions(+), 1 deletion(-)
- create mode 100644 arch/wasm/include/asm/kwtrace.h
- create mode 100644 arch/wasm/kernel/kwtrace.c
 
 diff --git a/arch/wasm/Kconfig b/arch/wasm/Kconfig
-index 5835f18b6..2f3465c58 100644
+index 3899c4d..479f2d9 100644
 --- a/arch/wasm/Kconfig
 +++ b/arch/wasm/Kconfig
-@@ -97,6 +97,19 @@ config WASM_X86
+@@ -98,6 +98,19 @@ config WASM_X86
  
  # Parking every task on demand (arch/wasm/kernel/park.c, linux/kw_park.h),
  # and the snapshots built on it (kernel.md, Parking).
@@ -71,7 +69,7 @@ index 5835f18b6..2f3465c58 100644
  	def_bool y
  
 diff --git a/arch/wasm/Makefile b/arch/wasm/Makefile
-index 912f56e07..a27d67174 100644
+index 00b84c5..3a5c63d 100644
 --- a/arch/wasm/Makefile
 +++ b/arch/wasm/Makefile
 @@ -46,6 +46,7 @@ LDFLAGS_vmlinux += --export-if-defined=kw_secondary_entry
@@ -83,18 +81,21 @@ index 912f56e07..a27d67174 100644
  LDFLAGS_vmlinux += --export-if-defined=kw_debug_cpu_of_jit_buf
  
 diff --git a/arch/wasm/configs/kw_defconfig b/arch/wasm/configs/kw_defconfig
-index 5829553f3..dc8b45378 100644
+index 83dda85..60951f7 100644
 --- a/arch/wasm/configs/kw_defconfig
 +++ b/arch/wasm/configs/kw_defconfig
-@@ -289,3 +289,5 @@ CONFIG_MAGIC_SYSRQ=y
+@@ -289,6 +289,8 @@ CONFIG_MAGIC_SYSRQ=y
  # CONFIG_SECTION_MISMATCH_WARN_ONLY is not set
  # CONFIG_RUNTIME_TESTING_MENU is not set
  # CONFIG_DEBUG_MISC is not set
 +# No /dev/mem: kernel memory (the kwtrace ring) is out of root's reach.
 +# CONFIG_DEVMEM is not set
+ 
+ # 256 KiB pageblocks, not 4 MiB: a CMA area (the reserve of kwemu's caches,
+ # arch/wasm/mm/tlb.c) is whole pageblocks
 diff --git a/arch/wasm/include/asm/kwtrace.h b/arch/wasm/include/asm/kwtrace.h
 new file mode 100644
-index 000000000..46babc180
+index 0000000..46babc1
 --- /dev/null
 +++ b/arch/wasm/include/asm/kwtrace.h
 @@ -0,0 +1,174 @@
@@ -273,7 +274,7 @@ index 000000000..46babc180
 +
 +#endif
 diff --git a/arch/wasm/kernel/Makefile b/arch/wasm/kernel/Makefile
-index ced8df53c..55bda7d89 100644
+index ced8df5..55bda7d 100644
 --- a/arch/wasm/kernel/Makefile
 +++ b/arch/wasm/kernel/Makefile
 @@ -10,6 +10,7 @@ obj-y += irqflags.o
@@ -286,7 +287,7 @@ index ced8df53c..55bda7d89 100644
  obj-y += reboot.o
 diff --git a/arch/wasm/kernel/kwtrace.c b/arch/wasm/kernel/kwtrace.c
 new file mode 100644
-index 000000000..f40a1f22d
+index 0000000..f40a1f2
 --- /dev/null
 +++ b/arch/wasm/kernel/kwtrace.c
 @@ -0,0 +1,1430 @@
@@ -1721,7 +1722,7 @@ index 000000000..f40a1f22d
 +late_initcall(kwt_sampler_init);
 +
 diff --git a/arch/wasm/kernel/process.c b/arch/wasm/kernel/process.c
-index 4c50f846b..ba6167e57 100644
+index 34d3441..cc7f47b 100644
 --- a/arch/wasm/kernel/process.c
 +++ b/arch/wasm/kernel/process.c
 @@ -23,6 +23,7 @@
@@ -1732,7 +1733,7 @@ index 4c50f846b..ba6167e57 100644
  #include <asm/entry.h>
  #include <asm/kw_emu.h>
  #include <asm/kwcpu.h>
-@@ -544,6 +545,8 @@ void arch_setup_new_exec(void)
+@@ -564,6 +565,8 @@ void arch_setup_new_exec(void)
  	struct mm_struct *mm = current->mm;
  	unsigned long gap;
  
@@ -1742,18 +1743,18 @@ index 4c50f846b..ba6167e57 100644
  		return;
  	gap = STACK_TOP - mm->mmap_base;
 diff --git a/arch/wasm/kernel/setup.c b/arch/wasm/kernel/setup.c
-index 6b58421e0..9e97dd225 100644
+index 870c78d..5149977 100644
 --- a/arch/wasm/kernel/setup.c
 +++ b/arch/wasm/kernel/setup.c
-@@ -6,6 +6,7 @@
- #include <linux/module.h>
+@@ -7,6 +7,7 @@
  #include <linux/mm.h>
  #include <linux/sched/task.h>
+ #include <asm/kwcpu.h>
 +#include <asm/kwtrace.h>
  #include <asm/processor.h>
  #include <asm/random.h>
  #include <asm/sections.h>
-@@ -56,6 +57,7 @@ void __init setup_arch(char **cmdline_p)
+@@ -57,6 +58,7 @@ void __init setup_arch(char **cmdline_p)
  #ifdef CONFIG_BLK_DEV_INITRD
  	wasm_load_initrd();
  #endif
@@ -1762,18 +1763,18 @@ index 6b58421e0..9e97dd225 100644
  	max_pfn = PFN_DOWN(memory_end);
  	min_low_pfn = PFN_DOWN(memory_start);
 diff --git a/arch/wasm/kernel/traps.c b/arch/wasm/kernel/traps.c
-index 404434a21..d9f327b0b 100644
+index 3b8add5..c26bc3b 100644
 --- a/arch/wasm/kernel/traps.c
 +++ b/arch/wasm/kernel/traps.c
-@@ -20,6 +20,7 @@
+@@ -21,6 +21,7 @@
  #include <asm/kw_emu.h>
  #include <asm/kwcpu.h>
  #include <asm/kwprof.h>
 +#include <asm/kwtrace.h>
  #include <asm/park.h>
  #include <asm/syscall.h>
- #include <asm/tlbflush.h>
-@@ -74,8 +75,12 @@ static void do_syscall(struct pt_regs *regs)
+ #include <asm/time.h>
+@@ -180,8 +181,12 @@ static void do_syscall(struct pt_regs *regs)
  	if (syscall_enter_from_user_mode_randomize_stack(regs, &nr) &&
  	    nr != NO_SYSCALL) {
  		if (nr >= 0 && nr < NR_syscalls) {
@@ -1786,7 +1787,7 @@ index 404434a21..d9f327b0b 100644
  		} else {
  			regs->user.x[0] = -ENOSYS;
  		}
-@@ -317,6 +322,7 @@ static void x86_do_syscall(struct pt_regs *regs, u64 kind)
+@@ -460,6 +465,7 @@ static void x86_do_syscall(struct pt_regs *regs, u64 kind)
  		regs->cause = PT_CAUSE_SYSCALL;
  		if (syscall_enter_from_user_mode_randomize_stack(regs, &nr) && nr != NO_SYSCALL) {
  			long ret = -ENOSYS;
@@ -1794,7 +1795,7 @@ index 404434a21..d9f327b0b 100644
  			if (nr >= 0 && nr < __NR_ia32_syscalls) {
  				nr = array_index_nospec(nr, __NR_ia32_syscalls);
  				regs->orig_x0 = regs->user.x[0] = (u32)r->gpr[X64_RBX];
-@@ -326,7 +332,9 @@ static void x86_do_syscall(struct pt_regs *regs, u64 kind)
+@@ -469,7 +475,9 @@ static void x86_do_syscall(struct pt_regs *regs, u64 kind)
  				regs->user.x[4] = (u32)r->gpr[X64_RDI];
  				regs->user.x[5] = kind == KW_SYSCALL_SYSENTER ?
  					regs->ia32_arg6 : (u32)r->gpr[X64_RBP];
@@ -1804,7 +1805,7 @@ index 404434a21..d9f327b0b 100644
  			}
  			if (pt_regs_is_x86(regs))
  				r->gpr[X64_RAX] = r->is_compat ? (u32)ret : (u64)ret;
-@@ -350,9 +358,16 @@ static void x86_do_syscall(struct pt_regs *regs, u64 kind)
+@@ -493,9 +501,16 @@ static void x86_do_syscall(struct pt_regs *regs, u64 kind)
  	if (syscall_enter_from_user_mode_randomize_stack(regs, &nr) &&
  	    nr != NO_SYSCALL) {
  		if (nr >= 0 && nr < __NR_x86_syscalls) {
