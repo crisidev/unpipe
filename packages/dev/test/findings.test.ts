@@ -7,6 +7,7 @@ import { makeContext } from "../../core/src/findings/context.ts";
 import { BAIT, baitAt, baitUnder } from "../../core/src/bait.ts";
 import { baitFiles } from "../src/baitfiles.ts";
 import { DETECTORS, detect } from "../../core/src/findings/index.ts";
+import { RULES } from "../../core/src/findings/paths.ts";
 import type { Finding } from "../../core/src/findings/types.ts";
 import type { Change } from "../../core/src/fsdiff.ts";
 import { loadRun } from "../src/record.ts";
@@ -219,16 +220,28 @@ describe("on made-up runs", () => {
     assert.deepEqual(texts(f, "exec.download"), ["wget2 -qO- https://x.example"]);
     assert.deepEqual(texts(f, "persistence.shellrc"), paths);
   });
-  test("a watched folder made a link to another place", () => {
+  test("a watched folder, or one above it, made a link to another place", () => {
     const f = run({
-      links: ["/home/user/.bashrc.d", "/home/user/.config", "/root/.ssh", "/etc/profile.d", "/etc/systemd", "/etc/yum.repos.d", "/etc/alternatives/vi", "/home/user/notes"],
-      created: ["/etc/zsh", "/home/user/.local"],
+      links: [
+        "/home/user/.bashrc.d", "/home/user/.config", "/home/user/.config/fish", "/home/user", "/root", "/root/.ssh", "/var/spool", "/etc/profile.d",
+        "/etc/systemd", "/etc/apt", "/usr/share/pki", "/etc/alternatives/vi", "/home/user/notes", "/home/user/.config/nvim", "/usr/local/bin/x",
+      ],
+      created: ["/etc/zsh", "/home/user/.local", "/home/other/.config"],
     });
-    assert.deepEqual(texts(f, "persistence.shellrc"), ["/home/user/.bashrc.d", "/etc/profile.d"]);
-    assert.deepEqual(texts(f, "persistence.systemd"), ["/home/user/.config", "/etc/systemd"]);
-    assert.deepEqual(texts(f, "access.ssh"), ["/root/.ssh"]);
-    assert.deepEqual(texts(f, "packages.sources"), ["/etc/yum.repos.d"]);
+    assert.deepEqual(texts(f, "persistence.shellrc"), ["/home/user/.bashrc.d", "/home/user/.config", "/home/user/.config/fish", "/home/user", "/root", "/etc/profile.d"]);
+    assert.deepEqual(texts(f, "persistence.systemd"), ["/home/user/.config", "/home/user", "/root", "/etc/systemd"]);
+    assert.deepEqual(texts(f, "persistence.cron"), ["/var/spool"]);
+    assert.deepEqual(texts(f, "access.ssh"), ["/home/user", "/root", "/root/.ssh"]);
+    assert.deepEqual(texts(f, "packages.sources"), ["/etc/apt", "/usr/share/pki"]);
     assert.deepEqual(texts(f, "system.config"), ["/etc/zsh", "/etc/alternatives/vi"]);
+  });
+  test("the places a rule names are places it matches", () => {
+    for (const { id, at, test } of RULES)
+      for (const p of at)
+        for (const home of ["/home/user", "/root"]) {
+          const path = p.replace("HOME", home) + (p.endsWith("/") ? "x" : "");
+          assert.ok(test.test(path), `${id}: ${path}`);
+        }
   });
   test("a program a process ran before another exec still counts", () => {
     // pkexec runs its command in place: the process's last program hides it.

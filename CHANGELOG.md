@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The kernel is unkernel's main branch now, on Linux 7.4.
+- A link in place of a folder above a watched one (`~/.config`, `/root`, `/var/spool`) is in the findings too.
 
 ## 0.3.0 - 2026-12-30
 
